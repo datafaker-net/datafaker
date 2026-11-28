@@ -10,20 +10,19 @@ import java.time.format.DateTimeFormatter;
 
 import static net.datafaker.idnumbers.Utils.gender;
 import static net.datafaker.idnumbers.Utils.birthday;
+import static net.datafaker.idnumbers.Utils.mod11TwoStageChecksum;
 import static net.datafaker.idnumbers.Utils.randomGender;
 
 /**
  * Estonian personal identification number ("Isikukood" in Estonian)
  * <p>
- * The number is 11 digits, with modulus 11 checksum digit.
+ * The number is 11 digits, with modulus 11 checksum digit (see {@link Utils#mod11TwoStageChecksum(String)}).
  * There is fixed list of valid first digits to signify gender and birth century
  * <p>
  * and <a href="https://en.wikipedia.org/wiki/National_identification_number#Estonia">Estonian identification number</a>
  */
 public class EstonianIdNumber implements IdNumberGenerator {
     private static final DateTimeFormatter BIRTHDAY_FORMAT = DateTimeFormatter.ofPattern("yyMMdd");
-    private static final int[] CHECKSUM_COEFFICIENTS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 1};
-    private static final int[] CHECKSUM_COEFFICIENTS2 = {3, 4, 5, 6, 7, 8, 9, 1, 2, 3};
 
     @Override
     public String countryCode() {
@@ -34,7 +33,7 @@ public class EstonianIdNumber implements IdNumberGenerator {
     public String generateInvalid(final BaseProviders faker) {
         LocalDate birthday = faker.timeAndDate().birthday();
         String digits = basePart(faker, birthday, randomGender(faker));
-        return digits + (checksum(digits) + 1) % 10;
+        return digits + (mod11TwoStageChecksum(digits) + 1) % 10;
     }
 
     @Override
@@ -42,7 +41,7 @@ public class EstonianIdNumber implements IdNumberGenerator {
         LocalDate birthday = birthday(faker, request);
         Gender gender = gender(faker, request);
         String digits = basePart(faker, birthday, gender);
-        String idNumber = digits + checksum(digits);
+        String idNumber = digits + mod11TwoStageChecksum(digits);
         return new PersonIdNumber(idNumber, birthday, gender);
     }
 
@@ -64,20 +63,5 @@ public class EstonianIdNumber implements IdNumberGenerator {
             case FEMALE -> digit + 1;
             case MALE -> digit;
         };
-    }
-
-    static int checksum(String numbers) {
-        int checksum = checksum(numbers, CHECKSUM_COEFFICIENTS);
-        return checksum != 10 ? checksum : checksum(numbers, CHECKSUM_COEFFICIENTS2) % 10;
-    }
-
-    private static int checksum(String numbers, int[] checksumCoefficients) {
-        int checkSum = 0;
-        for (int i = 0; i < numbers.length(); i++) {
-            int digit = Character.getNumericValue(numbers.charAt(i));
-            checkSum += checksumCoefficients[i] * digit;
-        }
-
-        return checkSum % 11;
     }
 }

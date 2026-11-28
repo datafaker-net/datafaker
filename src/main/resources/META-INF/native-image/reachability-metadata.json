@@ -638,6 +638,9 @@
       "type": "net.datafaker.idnumbers.LatvianIdNumber"
     },
     {
+      "type": "net.datafaker.idnumbers.LithuanianIdNumber"
+    },
+    {
       "type": "net.datafaker.idnumbers.MacedonianIdNumber"
     },
     {
