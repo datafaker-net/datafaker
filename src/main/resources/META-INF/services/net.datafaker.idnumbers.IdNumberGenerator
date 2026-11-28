@@ -9,6 +9,7 @@ net.datafaker.idnumbers.GeorgianIdNumber
 net.datafaker.idnumbers.HungarianIdNumber
 net.datafaker.idnumbers.ItalianIdNumber
 net.datafaker.idnumbers.LatvianIdNumber
+net.datafaker.idnumbers.LithuanianIdNumber
 net.datafaker.idnumbers.MacedonianIdNumber
 net.datafaker.idnumbers.MexicanIdNumber
 net.datafaker.idnumbers.MoldovanIdNumber

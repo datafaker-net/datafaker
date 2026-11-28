@@ -32,6 +32,7 @@ class IdNumberTest {
     private static final Faker US = new Faker(new Locale("en", "US"));
     private static final Faker ESTONIAN = new Faker(new Locale("et", "EE"));
     private static final Faker LATVIAN = new Faker(new Locale("lv", "LV"));
+    private static final Faker LITHUANIAN = new Faker(new Locale("lt", "LT"));
     private static final Faker ALBANIAN = new Faker(new Locale("sq", "AL"));
     private static final Faker BULGARIAN = new Faker(new Locale("bg", "BG"));
     private static final Faker MACEDONIAN = new Faker(new Locale("mk", "MK"));
@@ -146,6 +147,18 @@ class IdNumberTest {
     void estonianPersonalCode_invalid() {
         assertThatPin(ESTONIAN.idNumber().invalid()).matches(IdNumberPatterns.ESTONIAN);
         assertThatPin(ESTONIAN.expression("#{id_number.invalid}")).matches(IdNumberPatterns.ESTONIAN);
+    }
+
+    @RepeatedTest(100)
+    void lithuanianPersonalCode_valid() {
+        assertThatPin(LITHUANIAN.idNumber().valid()).matches(IdNumberPatterns.LITHUANIAN);
+        assertThatPin(LITHUANIAN.expression("#{id_number.valid}")).matches(IdNumberPatterns.LITHUANIAN);
+    }
+
+    @RepeatedTest(100)
+    void lithuanianPersonalCode_invalid() {
+        assertThatPin(LITHUANIAN.idNumber().invalid()).matches(IdNumberPatterns.LITHUANIAN);
+        assertThatPin(LITHUANIAN.expression("#{id_number.invalid}")).matches(IdNumberPatterns.LITHUANIAN);
     }
 
     @RepeatedTest(100)
