@@ -55,6 +55,17 @@ class NameTest {
     }
 
     @Test
+    void testNameKorean() {
+        Name koreanName = new BaseFaker(Locale.KOREAN).name();
+
+        for (int i = 0; i < 25; i++) {
+            assertThat(koreanName.name()).matches("\\p{IsHangul}+");
+            assertThat(koreanName.fullName()).matches("\\p{IsHangul}+");
+            assertThat(koreanName.nameWithMiddle()).matches("\\p{IsHangul}+");
+        }
+    }
+
+    @Test
     void testFirstName() {
         assertThat(name.firstName()).matches("\\w+");
     }
