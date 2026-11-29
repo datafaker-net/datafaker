@@ -30,19 +30,7 @@ public class SingletonLocale {
     }
 
     public static SingletonLocale getRequired(Locale locale) {
-        SingletonLocale res = LOCALE2SINGLETON_LOCALE.get(locale);
-        if (res != null) {
-            return res;
-        }
-        synchronized (SingletonLocale.class) {
-            res = LOCALE2SINGLETON_LOCALE.get(locale);
-            if (res != null) {
-                return res;
-            }
-            res = new SingletonLocale(locale);
-            LOCALE2SINGLETON_LOCALE.put(locale, res);
-            return res;
-        }
+        return LOCALE2SINGLETON_LOCALE.computeIfAbsent(locale, SingletonLocale::new);
     }
 
     public Locale getLocale() {

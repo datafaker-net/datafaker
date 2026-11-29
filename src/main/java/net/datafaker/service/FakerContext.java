@@ -194,9 +194,7 @@ public class FakerContext {
         requireNonNull(locale);
         SingletonLocale normalized = normalizeLocale(singletonLocale(locale));
         setSingletonLocale(normalized);
-        if (!LOCALE_2_LOCALES_CHAIN.containsKey(normalized)) {
-            LOCALE_2_LOCALES_CHAIN.putIfAbsent(normalized, List.copyOf(localeChain()));
-        }
+        LOCALE_2_LOCALES_CHAIN.computeIfAbsent(normalized, normalizedLocale -> List.copyOf(localeChain()));
     }
 
     /**
