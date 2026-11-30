@@ -1155,7 +1155,10 @@ public class FakeValuesService {
                      InvocationTargetException | NoSuchMethodException | NoSuchMethodRuntimeException e) {
                 Throwable cause = unwrap(e);
                 Level level = cause instanceof IllegalArgumentException || cause instanceof NoSuchMethodException || cause instanceof NoSuchMethodRuntimeException ? FINE : SEVERE;
-                LOG.log(level, "Unable to coerce " + args[i] + " to " + toType.getSimpleName() + " via " + toType.getSimpleName() + "(String) constructor", e);
+                // Overload resolution tries every candidate, so failures are common: only build the message when it is logged
+                final String arg = args[i];
+                final String typeName = toType.getSimpleName();
+                LOG.log(level, e, () -> "Unable to coerce %s to %s via %s(String) constructor".formatted(arg, typeName, typeName));
                 return null;
             }
         }
