@@ -235,6 +235,15 @@ class FakeValuesServiceTest {
         assertThat(FakeValuesService.rightIsMostRestrictive(firstAndVarargs, varargsOnly)).isFalse();
     }
 
+    @Test
+    void aMoreSpecificSharedParameterWinsOverMoreFixedParameters() throws NoSuchMethodException {
+        Method stringFirst = Joiner.class.getMethod("join", String.class, String[].class);
+        Method charSequenceFirst = Joiner.class.getMethod("join", CharSequence.class, String.class, String[].class);
+
+        assertThat(FakeValuesService.rightIsMostRestrictive(charSequenceFirst, stringFirst)).isTrue();
+        assertThat(FakeValuesService.rightIsMostRestrictive(stringFirst, charSequenceFirst)).isFalse();
+    }
+
     public static class Joiner extends AbstractProvider<BaseProviders> {
         Joiner(BaseProviders faker) {
             super(faker);
@@ -246,6 +255,10 @@ class FakeValuesServiceTest {
 
         public String join(String first, String... rest) {
             return first + "+" + String.join(",", rest);
+        }
+
+        public String join(CharSequence first, String second, String... rest) {
+            return first + "-" + second + "-" + String.join(",", rest);
         }
     }
 

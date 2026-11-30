@@ -1053,8 +1053,11 @@ public class FakeValuesService {
             if (parameterTypes1[j].isAssignableFrom(parameterTypes2[j])) {
                 return true;
             }
+            if (parameterTypes2[j].isAssignableFrom(parameterTypes1[j])) {
+                return false;
+            }
         }
-        // Prefer the overload with more fixed parameters, as it is the more specific one
+        // Only when the shared parameters don't decide, prefer the overload with more fixed parameters
         return parameterTypes2.length > parameterTypes1.length;
     }
 
