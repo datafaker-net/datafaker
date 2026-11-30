@@ -152,6 +152,25 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void customYamlNumbersAndBooleansResolveAsStrings(@TempDir Path tempDir) throws IOException {
+        Path numbers = Files.writeString(tempDir.resolve("numbers.yml"), """
+            en:
+              faker:
+                numeric_values:
+                  single: 5
+                  enabled: true
+                  several: [7, 7]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, numbers);
+
+        assertThat(custom.expression("#{numeric_values.single}")).isEqualTo("5");
+        assertThat(custom.expression("#{numeric_values.enabled}")).isEqualTo("true");
+        assertThat(custom.expression("#{numeric_values.several}")).isEqualTo("7");
+        assertThat(custom.fakeValuesService().fetchString("numeric_values.several", custom.getContext())).isEqualTo("7");
+    }
+
+    @Test
     void customYamlReplacesWarmedLocaleFallbacks(@TempDir Path tempDir) throws IOException {
         Faker german = new Faker(Locale.GERMANY);
         FakeValuesService service = german.fakeValuesService();
