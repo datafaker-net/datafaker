@@ -111,8 +111,8 @@ public class RandomService {
 
     /**
      * @param min (inclusive)
-     * @param max (inclusive)
-     * @return a random double value between {@code min} and {@code max} (both inclusive)
+     * @param max (exclusive)
+     * @return a random double value from {@code min} (inclusive) to {@code max} (exclusive)
      */
     public double nextDouble(double min, double max) {
         return min + (nextDouble() * (max - min));

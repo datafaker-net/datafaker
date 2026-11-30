@@ -392,7 +392,7 @@ public class FakeValuesService {
     /**
      * Generates a String by example. The output string will have the same pattern as the input string.
      */
-    public String examplify(String example, FakerContext context) {
+    public @Nullable String examplify(@Nullable String example, FakerContext context) {
         if (example == null) {
             return null;
         }
@@ -1263,9 +1263,9 @@ public class FakeValuesService {
         public Object resolve() {
             try {
                 return method.invoke(current);
-            } catch (Exception e) {
+            } catch (InvocationTargetException | IllegalAccessException e) {
                 throw new RuntimeException("Failed to call method %s.%s() on %s (args: %s)".formatted(
-                    method.getDeclaringClass().getName(), method.getName(), current, Arrays.toString(args)), e);
+                    method.getDeclaringClass().getName(), method.getName(), current, Arrays.toString(args)), unwrap(e));
             }
         }
 
