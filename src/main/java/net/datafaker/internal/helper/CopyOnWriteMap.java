@@ -11,7 +11,6 @@ import static java.util.Collections.unmodifiableCollection;
 import static java.util.Collections.unmodifiableMap;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
-import static java.util.Objects.requireNonNullElse;
 
 /**
  * This is a Copy On Write map. The main idea behind this is that
@@ -76,6 +75,44 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
     }
 
     @Override
+    public synchronized V compute(K key, BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+        return Map.super.compute(key, remappingFunction);
+    }
+
+    @Override
+    public synchronized V computeIfPresent(K key, BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+        return Map.super.computeIfPresent(key, remappingFunction);
+    }
+
+    @Override
+    public synchronized boolean remove(Object key, Object value) {
+        return Map.super.remove(key, value);
+    }
+
+    @Override
+    public synchronized boolean replace(K key, V oldValue, V newValue) {
+        return Map.super.replace(key, oldValue, newValue);
+    }
+
+    @Override
+    public synchronized V replace(K key, V value) {
+        return Map.super.replace(key, value);
+    }
+
+    @Override
+    public synchronized void replaceAll(BiFunction<? super K, ? super V, ? extends V> function) {
+        requireNonNull(function);
+        Map<K, V> newMap = mapSupplier.get();
+        for (Entry<K, V> entry : map.entrySet()) {
+            K key = entry.getKey();
+            V value = function.apply(key, entry.getValue());
+            requireNonNull(value, () -> "value is null for key " + key);
+            newMap.put(key, value);
+        }
+        map = newMap;
+    }
+
+    @Override
     public synchronized V merge(K key, V value, BiFunction<? super V, ? super V, ? extends V> remappingFunction) {
         return Map.super.merge(key, value, remappingFunction);
     }
@@ -128,13 +165,24 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
     }
 
     @Override
+    public boolean equals(Object o) {
+        return o == this || map.equals(o);
+    }
+
+    @Override
+    public int hashCode() {
+        return map.hashCode();
+    }
+
+    @Override
     public String toString() {
         return map.toString();
     }
 
     @Override
     public V getOrDefault(Object key, V defaultValue) {
+        // Values are never null, so a null lookup means the key is absent.
         V v = get(key);
-        return requireNonNullElse(v, defaultValue);
+        return v != null ? v : defaultValue;
     }
 }
