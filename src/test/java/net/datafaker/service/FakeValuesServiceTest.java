@@ -221,6 +221,16 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void resolvesQualifiedDirectivesFromYamlWithoutARootFaker() {
+        Faker english = new Faker(Locale.ENGLISH);
+        FakeValuesService service = english.fakeValuesService();
+
+        String name = service.resolve("name.name", null, null, () -> "name.name is missing", english.getContext());
+
+        assertThat(name).isNotBlank().doesNotContain("#{");
+    }
+
+    @Test
     void testLocaleChain() {
         final List<SingletonLocale> chain = context.localeChain(Locale.SIMPLIFIED_CHINESE);
 

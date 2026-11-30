@@ -737,7 +737,7 @@ public class FakeValuesService {
         return list.toArray(EMPTY_ARRAY);
     }
 
-    private Object resExp(String directive, String[] args, Object current, ProviderRegistration root, FakerContext context,
+    private Object resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
                           SingletonLocale locale, String expr, Map<String, RegExpContext> resolvers) {
         Object res = resolveExpression(directive, args, current, root, context);
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
@@ -776,7 +776,7 @@ public class FakeValuesService {
      *   <li>Search for keys in yaml file by transforming object reference to yaml reference</li>
      * </ul>
      */
-    private Object resolveExpression(String directive, String[] args, Object current, ProviderRegistration root, FakerContext context) {
+    private Object resolveExpression(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
         if (directive.isEmpty()) {
             return directive;
         }
@@ -796,7 +796,7 @@ public class FakeValuesService {
                 }
                 res.add(resolveFromMethodOn(current, directive, args));
             }
-            if (dotIndex > 0) {
+            if (dotIndex > 0 && root != null) {
                 String providerClassName = directive.substring(0, dotIndex);
                 String methodName = directive.substring(dotIndex + 1);
                 AbstractProvider<?> ap = root.getProvider(providerClassName);
@@ -824,7 +824,7 @@ public class FakeValuesService {
         }
 
         // Resolve Faker Object method references like #{ClassName.method_name}
-        if (dotIndex >= 0) {
+        if (dotIndex >= 0 && root != null) {
             res.add(resolveFakerObjectAndMethod(root, directive, dotIndex, args));
         }
 
