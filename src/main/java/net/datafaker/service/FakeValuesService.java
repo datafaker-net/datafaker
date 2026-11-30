@@ -1017,7 +1017,7 @@ public class FakeValuesService {
         return null;
     }
 
-    private static boolean rightIsMostRestrictive(Method method1, Method method2) {
+    static boolean rightIsMostRestrictive(@Nullable Method method1, @Nullable Method method2) {
         if (method1 == null && method2 == null) {
             throw new NullPointerException("Both methods are null");
         }
@@ -1029,7 +1029,9 @@ public class FakeValuesService {
         }
         Class<?>[] parameterTypes1 = method1.getParameterTypes();
         Class<?>[] parameterTypes2 = method2.getParameterTypes();
-        for (int j = 0; j < parameterTypes1.length; j++) {
+        // Varargs overloads can match the same arguments with different parameter counts
+        final int commonLength = Math.min(parameterTypes1.length, parameterTypes2.length);
+        for (int j = 0; j < commonLength; j++) {
             if (parameterTypes1[j] == parameterTypes2[j]) {
                 continue;
             }
@@ -1052,7 +1054,8 @@ public class FakeValuesService {
                 return true;
             }
         }
-        return false;
+        // Prefer the overload with more fixed parameters, as it is the more specific one
+        return parameterTypes2.length > parameterTypes1.length;
     }
 
     private String removeUnderscoreChars(String string) {

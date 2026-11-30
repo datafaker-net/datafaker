@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -218,6 +219,40 @@ class FakeValuesServiceTest {
         Property provider = testFaker.getProvider("Property");
         String actual = provider.resolutionWithList();
         assertThat(actual).startsWith("Yo");
+    }
+
+    @Test
+    void choosesBetweenVarargsOverloadsWithDifferentParameterCounts() {
+        assertThat(new JoinerFaker().expression("#{Joiner.join 'a','b','c'}")).isEqualTo("a+b,c");
+    }
+
+    @Test
+    void comparesOverloadsWithDifferentParameterCountsInEitherOrder() throws NoSuchMethodException {
+        Method varargsOnly = Joiner.class.getMethod("join", String[].class);
+        Method firstAndVarargs = Joiner.class.getMethod("join", String.class, String[].class);
+
+        assertThat(FakeValuesService.rightIsMostRestrictive(varargsOnly, firstAndVarargs)).isTrue();
+        assertThat(FakeValuesService.rightIsMostRestrictive(firstAndVarargs, varargsOnly)).isFalse();
+    }
+
+    public static class Joiner extends AbstractProvider<BaseProviders> {
+        Joiner(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String join(String... parts) {
+            return String.join(",", parts);
+        }
+
+        public String join(String first, String... rest) {
+            return first + "+" + String.join(",", rest);
+        }
+    }
+
+    public static class JoinerFaker extends BaseFaker {
+        public Joiner joiner() {
+            return getProvider(Joiner.class, Joiner::new);
+        }
     }
 
     @Test
