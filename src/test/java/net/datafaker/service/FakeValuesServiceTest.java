@@ -221,6 +221,21 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void onlyCachesMethodCallsWithSmallArguments() {
+        assertThat(FakeValuesService.isCacheable("numerify", new String[] {"###"})).isTrue();
+        assertThat(FakeValuesService.isCacheable("numerify", new String[] {"#".repeat(1016)})).isTrue();
+        assertThat(FakeValuesService.isCacheable("numerify", new String[] {"#".repeat(1017)})).isFalse();
+        assertThat(FakeValuesService.isCacheable("join", new String[] {"a".repeat(600), "b".repeat(600)})).isFalse();
+    }
+
+    @Test
+    void resolvesMethodCallsWithLargeArguments() {
+        String template = "#".repeat(5000);
+
+        assertThat(faker.expression("#{numerify '" + template + "'}")).hasSize(5000).containsOnlyDigits();
+    }
+
+    @Test
     void testLocaleChain() {
         final List<SingletonLocale> chain = context.localeChain(Locale.SIMPLIFIED_CHINESE);
 

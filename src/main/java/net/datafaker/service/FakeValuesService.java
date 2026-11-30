@@ -714,6 +714,20 @@ public class FakeValuesService {
         return cached(SPLIT_EXPRESSIONS, expression, (__) -> parseExpressions(expression, length));
     }
 
+    /**
+     * The accessor cache keeps the arguments and their coerced values, so large arguments are not cached.
+     */
+    static boolean isCacheable(String methodName, String[] args) {
+        long length = methodName.length();
+        for (String arg : args) {
+            length += arg.length();
+            if (length > MAX_CACHED_KEY_LENGTH) {
+                return false;
+            }
+        }
+        return length <= MAX_CACHED_KEY_LENGTH;
+    }
+
     private static <V> V cached(BoundedCache<String, V> cache, String key, Function<String, V> compute) {
         return key.length() > MAX_CACHED_KEY_LENGTH ? compute.apply(key) : cache.computeIfAbsent(key, compute);
     }
@@ -978,9 +992,11 @@ public class FakeValuesService {
     private MethodAndCoercedArgs retrieveMethodAccessor(Object object, String methodName, String[] args) {
         Class<?> clazz = object.getClass();
 
-        MethodAndCoercedArgs accessor = CLASS_2_METHOD_ACCESSORS.get(clazz)
-            .computeIfAbsent(new MethodCall(methodName, args), (__) -> Optional.ofNullable(accessor(clazz, methodName, args)))
-            .orElse(null);
+        MethodAndCoercedArgs accessor = isCacheable(methodName, args)
+            ? CLASS_2_METHOD_ACCESSORS.get(clazz)
+                .computeIfAbsent(new MethodCall(methodName, args), (__) -> Optional.ofNullable(accessor(clazz, methodName, args)))
+                .orElse(null)
+            : accessor(clazz, methodName, args);
         if (accessor == null) {
             LOG.fine(() -> "Can't find method on %s called %s.".formatted(object.getClass().getSimpleName(), methodName));
         }
