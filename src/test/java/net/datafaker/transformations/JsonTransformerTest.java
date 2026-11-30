@@ -26,6 +26,15 @@ class JsonTransformerTest{
     }
 
     @Test
+    void stringsThatLookLikeNestedJsonExpressionsAreStillQuoted() {
+        Schema<Object, ?> schema = Schema.of(field("value", () -> "#{json\"broken"));
+
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"value\": \"#{json\\\"broken\"}");
+    }
+
+    @Test
     void numericValuesAreRepresentedAsNumbersInJson() {
         Schema<Object, ?> schema = Schema.of(
             field("int", () -> 67),
