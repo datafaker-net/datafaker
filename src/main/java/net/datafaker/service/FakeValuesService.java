@@ -1,7 +1,7 @@
 package net.datafaker.service;
 
 import com.github.curiousoddman.rgxgen.RgxGen;
-import net.datafaker.internal.helper.CopyOnWriteMap;
+import net.datafaker.internal.helper.BoundedCache;
 import net.datafaker.internal.helper.SingletonLocale;
 import net.datafaker.providers.base.AbstractProvider;
 import net.datafaker.providers.base.Address;
@@ -36,9 +36,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -62,8 +63,35 @@ public class FakeValuesService {
     private volatile LocaleData localeData = new LocaleData(Map.of(), List.of());
     public static final SingletonLocale DEFAULT_LOCALE = SingletonLocale.getRequired(Locale.ENGLISH);
 
-    private static final Map<Class<?>, Map<String, Collection<Method>>> CLASS_2_METHODS_CACHE = new CopyOnWriteMap<>(IdentityHashMap::new);
-    private static final Map<Class<?>, Constructor<?>> CLASS_2_CONSTRUCTOR_CACHE = new CopyOnWriteMap<>(IdentityHashMap::new);
+    // ClassValue keeps per-class data on the class itself, so caching it does not stop a class loader from unloading.
+    private static final ClassValue<Map<String, Collection<Method>>> CLASS_2_METHODS_CACHE = new ClassValue<>() {
+        @Override
+        protected Map<String, Collection<Method>> computeValue(Class<?> clazz) {
+            Method[] classMethods = clazz.getMethods();
+            Map<String, Collection<Method>> methodMap = new HashMap<>(classMethods.length);
+            for (Method m : classMethods) {
+                methodMap.computeIfAbsent(m.getName().toLowerCase(ROOT), k -> new ArrayList<>()).add(m);
+            }
+            return methodMap;
+        }
+    };
+    private static final ClassValue<Optional<Constructor<?>>> CLASS_2_STRING_CONSTRUCTOR_CACHE = new ClassValue<>() {
+        @Override
+        protected Optional<Constructor<?>> computeValue(Class<?> toType) {
+            for (Constructor<?> c : toType.getConstructors()) {
+                if (c.getParameterCount() == 1 && c.getParameterTypes()[0] == String.class) {
+                    return Optional.of(c);
+                }
+            }
+            return Optional.empty();
+        }
+    };
+    private static final ClassValue<BoundedCache<MethodCall, Optional<MethodAndCoercedArgs>>> CLASS_2_METHOD_ACCESSORS = new ClassValue<>() {
+        @Override
+        protected BoundedCache<MethodCall, Optional<MethodAndCoercedArgs>> computeValue(Class<?> clazz) {
+            return new BoundedCache<>(64);
+        }
+    };
 
     private static final JsonTransformer<Object> JSON_TRANSFORMER = JsonTransformer.builder().build();
 
@@ -71,19 +99,13 @@ public class FakeValuesService {
     private static final ThreadLocal<CompiledRegex[]> REGEX_CACHE = ThreadLocal.withInitial(() -> new CompiledRegex[32]);
     private static final int MAX_CACHED_REGEX_LENGTH = 1024;
 
-    private static final Map<String, String[]> ARGS_2_SPLITTED_ARGS = synchronizedMap(new WeakHashMap<>());
-
-    private static final Map<String, String[]> KEY_2_SPLITTED_KEY = synchronizedMap(new WeakHashMap<>());
-
-
-    private static final Map<String, String> NAME_2_YAML = synchronizedMap(new WeakHashMap<>());
-
-    private static final Map<String, String> REMOVED_UNDERSCORE = synchronizedMap(new WeakHashMap<>());
-    private static final Map<Class<?>, Map<String, Map<String[], MethodAndCoercedArgs>>> MAP_OF_METHOD_AND_COERCED_ARGS = new CopyOnWriteMap<>(IdentityHashMap::new);
-
-    // Share parsed syntax without retaining Faker instances or arbitrarily large templates.
-    private static final AtomicReferenceArray<SplitExpression> SPLIT_EXPRESSIONS = new AtomicReferenceArray<>(256);
-    private static final int MAX_CACHED_EXPRESSION_LENGTH = 1024;
+    // Share parsed syntax without retaining Faker instances, arbitrarily large templates or an unbounded number of keys.
+    private static final int MAX_CACHED_KEY_LENGTH = 1024;
+    private static final BoundedCache<String, String[]> ARGS_2_SPLITTED_ARGS = new BoundedCache<>(1024);
+    private static final BoundedCache<String, String[]> KEY_2_SPLITTED_KEY = new BoundedCache<>(1024);
+    private static final BoundedCache<String, String> NAME_2_YAML = new BoundedCache<>(1024);
+    private static final BoundedCache<String, String> REMOVED_UNDERSCORE = new BoundedCache<>(1024);
+    private static final BoundedCache<String, String[]> SPLIT_EXPRESSIONS = new BoundedCache<>(256);
 
     public void updateFakeValuesInterfaceMap(List<SingletonLocale> locales) {
         if (localeData.sources.keySet().containsAll(locales)) {
@@ -280,7 +302,7 @@ public class FakeValuesService {
     }
 
     private String[] split(String string) {
-        return KEY_2_SPLITTED_KEY.computeIfAbsent(string, (__) -> {
+        return cached(KEY_2_SPLITTED_KEY, string, (__) -> {
             int size = 0;
             final char splitChar = '.';
             final int length = string.length();
@@ -664,7 +686,7 @@ public class FakeValuesService {
         if (arguments == null || (length = arguments.length()) == 0) {
             return EMPTY_ARRAY;
         }
-        return ARGS_2_SPLITTED_ARGS.computeIfAbsent(arguments, (__) -> {
+        return cached(ARGS_2_SPLITTED_ARGS, arguments, (__) -> {
             List<String> result = new ArrayList<>();
             int start = 0;
             boolean argsStarted = false;
@@ -689,18 +711,11 @@ public class FakeValuesService {
     }
 
     private String[] splitExpressions(String expression, int length) {
-        if (length > MAX_CACHED_EXPRESSION_LENGTH) {
-            return parseExpressions(expression, length);
-        }
+        return cached(SPLIT_EXPRESSIONS, expression, (__) -> parseExpressions(expression, length));
+    }
 
-        int slot = Math.floorMod(expression.hashCode(), SPLIT_EXPRESSIONS.length());
-        SplitExpression cached = SPLIT_EXPRESSIONS.get(slot);
-        if (cached != null && expression.equals(cached.expression())) {
-            return cached.parts();
-        }
-        String[] parts = parseExpressions(expression, length);
-        SPLIT_EXPRESSIONS.set(slot, new SplitExpression(expression, parts));
-        return parts;
+    private static <V> V cached(BoundedCache<String, V> cache, String key, Function<String, V> compute) {
+        return key.length() > MAX_CACHED_KEY_LENGTH ? compute.apply(key) : cache.computeIfAbsent(key, compute);
     }
 
     private static String[] parseExpressions(String expression, int length) {
@@ -876,7 +891,7 @@ public class FakeValuesService {
      * @return a yaml style name like 'phone_number' from a java style name like 'PhoneNumber'
      */
     private String javaNameToYamlName(String expression) {
-        return NAME_2_YAML.computeIfAbsent(expression, (__) -> {
+        return cached(NAME_2_YAML, expression, (__) -> {
 
             final int length = expression.length();
             final boolean firstLetterUpperCase = length > 0 && Character.isUpperCase(expression.charAt(0));
@@ -963,10 +978,9 @@ public class FakeValuesService {
     private MethodAndCoercedArgs retrieveMethodAccessor(Object object, String methodName, String[] args) {
         Class<?> clazz = object.getClass();
 
-        MethodAndCoercedArgs accessor = MAP_OF_METHOD_AND_COERCED_ARGS
-            .computeIfAbsent(clazz, cl -> synchronizedMap(new WeakHashMap<>()))
-            .computeIfAbsent(methodName, mn -> synchronizedMap(new WeakHashMap<>()))
-            .computeIfAbsent(args, (__) -> accessor(clazz, methodName, args));
+        MethodAndCoercedArgs accessor = CLASS_2_METHOD_ACCESSORS.get(clazz)
+            .computeIfAbsent(new MethodCall(methodName, args), (__) -> Optional.ofNullable(accessor(clazz, methodName, args)))
+            .orElse(null);
         if (accessor == null) {
             LOG.fine(() -> "Can't find method on %s called %s.".formatted(object.getClass().getSimpleName(), methodName));
         }
@@ -980,19 +994,7 @@ public class FakeValuesService {
         LOG.fine(() -> "Find accessor named %s on %s with args %s".formatted(accessorName, clazz.getSimpleName(), Arrays.toString(args)));
         String name = removeUnderscoreChars(accessorName);
 
-        var classMethodsMap = CLASS_2_METHODS_CACHE.computeIfAbsent(clazz, (__) -> {
-            Method[] classMethods = clazz.getMethods();
-            Map<String, Collection<Method>> methodMap =
-                classMethods.length == 0 ? Map.of() : new HashMap<>(classMethods.length);
-            for (Method m : classMethods) {
-                String key = m.getName().toLowerCase(ROOT);
-                methodMap.computeIfAbsent(key, k -> new ArrayList<>()).add(m);
-            }
-            LOG.fine(() -> "Detected accessor named %s on %s, stored to cache: %s".formatted(accessorName, clazz.getSimpleName(), methodMap));
-            return methodMap;
-        });
-
-        Collection<Method> methods = classMethodsMap.getOrDefault(name, List.of());
+        Collection<Method> methods = CLASS_2_METHODS_CACHE.get(clazz).getOrDefault(name, List.of());
         if (methods.isEmpty()) {
             LOG.fine(() -> "Didn't find accessor named %s on %s with args %s".formatted(accessorName, clazz.getSimpleName(), Arrays.toString(args)));
             return null;
@@ -1056,7 +1058,7 @@ public class FakeValuesService {
     }
 
     private String removeUnderscoreChars(String string) {
-        return REMOVED_UNDERSCORE.computeIfAbsent(string, (__) -> {
+        return cached(REMOVED_UNDERSCORE, string, (__) -> {
             // indexOf(<String>) is faster than indexOf(<char>) since it has jvm intrinsic
             if (!string.contains("_")) {
                 return string.toLowerCase(ROOT);
@@ -1107,15 +1109,7 @@ public class FakeValuesService {
                     }
                 } else {
                     if (isVarArg) {
-                        Constructor<?> ctor = CLASS_2_CONSTRUCTOR_CACHE.computeIfAbsent(toType, (__) -> {
-                            final Constructor<?>[] constructors = toType.getConstructors();
-                            for (Constructor<?> c : constructors) {
-                                if (c.getParameterCount() == 1 && c.getParameterTypes()[0] == String.class) {
-                                    return getConstructorWithString(toType);
-                                }
-                            }
-                            return null;
-                        });
+                        Constructor<?> ctor = CLASS_2_STRING_CONSTRUCTOR_CACHE.get(toType).orElse(null);
                         if (ctor == null) {
                             return null;
                         }
@@ -1236,7 +1230,30 @@ public class FakeValuesService {
                                  SingletonLocale locale, ValueResolver resolver) {
     }
 
-    private record SplitExpression(String expression, String[] parts) {
+    /**
+     * A cache key for a method name and its arguments, compared by content rather than by array identity.
+     */
+    private static final class MethodCall {
+        private final String methodName;
+        private final String[] args;
+        private final int hash;
+
+        private MethodCall(String methodName, String[] args) {
+            this.methodName = methodName;
+            this.args = args;
+            this.hash = 31 * methodName.hashCode() + Arrays.hashCode(args);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof MethodCall that && hash == that.hash
+                && methodName.equals(that.methodName) && Arrays.equals(args, that.args);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
     }
 
     private record CompiledRegex(String regex, RgxGen generator) {
