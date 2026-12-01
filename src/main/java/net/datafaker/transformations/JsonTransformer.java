@@ -1,5 +1,6 @@
 package net.datafaker.transformations;
 
+import net.datafaker.internal.helper.NestedJsonExpression;
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
 
@@ -160,7 +161,7 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
             sb.append(value);
         } else {
             String val = String.valueOf(value);
-            boolean toWrap = !val.startsWith("#{json");
+            boolean toWrap = !(value instanceof NestedJsonExpression);
             if (toWrap) {
                 sb.append("\"");
             }

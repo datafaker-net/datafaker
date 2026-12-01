@@ -2,6 +2,7 @@ package net.datafaker.service;
 
 import com.github.curiousoddman.rgxgen.RgxGen;
 import net.datafaker.internal.helper.CopyOnWriteMap;
+import net.datafaker.internal.helper.NestedJsonExpression;
 import net.datafaker.internal.helper.SingletonLocale;
 import net.datafaker.providers.base.AbstractProvider;
 import net.datafaker.providers.base.Address;
@@ -572,7 +573,8 @@ public class FakeValuesService {
         List<SimpleField<Object, ?>> fields = new ArrayList<>();
         for (int i = 0; i < fieldExpressions.length; i += 2) {
             final int index = i;
-            fields.add(field(fieldExpressions[index], () -> fieldExpressions[index + 1]));
+            final Object value = NestedJsonExpression.of(fieldExpressions[index + 1]);
+            fields.add(field(fieldExpressions[index], () -> value));
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
         return JSON_TRANSFORMER.generate(schema, 1);
@@ -592,10 +594,11 @@ public class FakeValuesService {
             final int index = i;
             if (fieldExpressions[i] != null && Integer.parseInt(fieldExpressions[index]) > 0) {
                 Object[] objects = new Object[Integer.parseInt(fieldExpressions[index])];
-                Arrays.fill(objects, fieldExpressions[index + 2]);
+                Arrays.fill(objects, NestedJsonExpression.of(fieldExpressions[index + 2]));
                 fields.add(field(fieldExpressions[index + 1], () -> objects));
             } else {
-                fields.add(field(fieldExpressions[index + 1], () -> fieldExpressions[index + 2]));
+                final Object value = NestedJsonExpression.of(fieldExpressions[index + 2]);
+                fields.add(field(fieldExpressions[index + 1], () -> value));
             }
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));

@@ -128,4 +128,13 @@ class JsonTransformerTest{
         // Then - Number not quoted
         assertThat(json).isEqualTo("{\"BigDecimal\": %s}".formatted(aBigDec));
     }
+
+    @Test
+    void stringsThatLookLikeNestedJsonExpressionsAreStillQuoted() {
+        Schema<Object, ?> schema = Schema.of(field("value", () -> "#{json\"broken"));
+
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"value\": \"#{json\\\"broken\"}");
+    }
 }
