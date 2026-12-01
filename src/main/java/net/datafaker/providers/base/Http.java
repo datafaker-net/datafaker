@@ -1,6 +1,7 @@
 package net.datafaker.providers.base;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Faker for HTTP-related data: status codes and reason phrases, request/response headers,
@@ -162,8 +163,8 @@ public class Http extends AbstractProvider<BaseProviders> {
 
     private static String contentTypeToBodyKey(String contentType) {
         String normalized = contentType.contains(";")
-            ? contentType.substring(0, contentType.indexOf(';')).trim().toLowerCase()
-            : contentType.trim().toLowerCase();
+            ? contentType.substring(0, contentType.indexOf(';')).trim().toLowerCase(Locale.ROOT)
+            : contentType.trim().toLowerCase(Locale.ROOT);
         return switch (normalized) {
             case "application/json", "application/ld+json",
                  "application/vnd.api+json", "application/problem+json",
