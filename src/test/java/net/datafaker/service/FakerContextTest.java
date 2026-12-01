@@ -34,6 +34,16 @@ class FakerContextTest {
         assertThat(context.getLocaleChain()).isEqualTo(context.localeChain(locale));
     }
 
+    @Test
+    void setLocaleNormalizesTheLocaleLikeTheConstructor() {
+        FakerContext context = new FakerContext(ENGLISH, random);
+        context.setLocale(new Locale("pt_br"));
+
+        assertThat(context.getLocale()).isEqualTo(new Locale("pt", "BR"));
+        assertThat(context.getLocale()).isEqualTo(new FakerContext(new Locale("pt_br"), random).getLocale());
+        assertThat(context.getLocaleChain()).containsExactlyElementsOf(context.localeChain(new Locale("pt", "BR")));
+    }
+
     @ParameterizedTest
     @MethodSource("supportedLanguagesAndCountries")
     void appendsDefaultCountryForGivenLanguage(String language, String country) {

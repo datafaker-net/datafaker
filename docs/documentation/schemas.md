@@ -253,6 +253,8 @@ Dialect could be specified during `SQLTransformer` build e.g:
 
 Dialect also handles SQL quote identifiers, quotes and other SQL dialect specifics.
 
+String values are escaped for the selected dialect. MySQL, MariaDB, BigQuery, ClickHouse, Infobright, Snowflake and Spark SQL escape a quote with a backslash and double a literal backslash (`'It\'s'`, `'C:\\temp'`). The other dialects, and the transformer without a dialect, double the quote as in ANSI SQL (`'It''s'`) and leave backslashes unchanged.
+
 In Datafaker 3.0, pass raw names to `schemaName()`, `tableName()`, and schema fields. The dialect quotes identifiers and escapes embedded closing quotes. For example, a PostgreSQL field named `order"code` becomes `"order""code"`. Oracle rejects identifiers containing a double quote.
 
 An example of batch mode:
