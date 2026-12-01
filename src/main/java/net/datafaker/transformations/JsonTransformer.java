@@ -82,8 +82,11 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
         }
         for (int i = 0; i < limit; i++) {
             appendObject(sb, null, schema);
-            if (commaBetweenObjects && i < limit - 1) {
-                sb.append(",").append(LINE_SEPARATOR);
+            if (i < limit - 1) {
+                if (commaBetweenObjects) {
+                    sb.append(',');
+                }
+                sb.append(LINE_SEPARATOR);
             }
         }
 
