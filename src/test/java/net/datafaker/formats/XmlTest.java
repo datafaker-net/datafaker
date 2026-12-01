@@ -170,6 +170,29 @@ class XmlTest {
     }
 
     @Test
+    void writesNonStringValuesAsText() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(
+            compositeField("person", new Field[]{
+                field("id", () -> 7),
+                field("active", () -> true),
+                field(null, () -> 42)}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person id=\"7\" active=\"true\">42</person>");
+    }
+
+    @Test
+    void skipsNullAttributes() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(
+            compositeField("person", new Field[]{
+                field("nickname", () -> null),
+                field(null, () -> "Ann")}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person>Ann</person>");
+    }
+
+    @Test
     void indentationRecoversAfterAFieldThrows() {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().pretty(true).build();
         Schema<Object, Object> failing = Schema.of(field("root", () -> List.of(

@@ -2,6 +2,8 @@ package net.datafaker.providers.food;
 
 import net.datafaker.providers.base.AbstractProvider;
 
+import java.util.Locale;
+
 /**
  * @since 1.4.0
  */
@@ -17,7 +19,7 @@ public class Tea extends AbstractProvider<FoodProviders> {
      * @return a string of tea variety.
      */
     public String variety() {
-        return resolve("tea.variety." + type().toLowerCase());
+        return resolve("tea.variety." + type().toLowerCase(Locale.ROOT));
     }
 
     /**

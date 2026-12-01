@@ -1,5 +1,7 @@
 package net.datafaker.providers.base;
 
+import java.util.Locale;
+
 import static net.datafaker.providers.base.Text.EN_UPPERCASE;
 
 /**
@@ -75,7 +77,7 @@ public class Aws extends AbstractProvider<BaseProviders> {
     }
 
     private String appName() {
-        return faker.app().name().toLowerCase().replaceAll("\\W+", "");
+        return faker.app().name().toLowerCase(Locale.ROOT).replaceAll("\\W+", "");
     }
 
     private String randHex(int length) {
