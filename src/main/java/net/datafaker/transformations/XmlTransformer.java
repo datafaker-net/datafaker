@@ -121,10 +121,8 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
                 sb.append("</").append(tag).append(">");
             }
 
-        } else if (xmlNodeValue instanceof String stringValue) {
-            applyValue(sb, tag, stringValue);
-        } else if (xmlNodeValue == null) {
-            applyValue(sb, tag, null);
+        } else {
+            applyValue(sb, tag, xmlNodeValue == null ? null : xmlNodeValue.toString());
         }
     }
 
@@ -136,8 +134,10 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         for (Field<IN, ?> attr : attrs) {
             String name = attr.getName();
             if (isAttribute(name)) {
-                String value = (String) attr.transform(input);
-                sb.append(" ").append(name).append("=\"").append(escape(value)).append("\"");
+                Object value = attr.transform(input);
+                if (value != null) {
+                    sb.append(" ").append(name).append("=\"").append(escape(value.toString())).append("\"");
+                }
             }
         }
     }

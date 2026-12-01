@@ -164,6 +164,29 @@ class XmlTest {
         assertThat(numberOfLines).isEqualTo(23);
     }
 
+    @Test
+    void writesNonStringValuesAsText() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(
+            compositeField("person", new Field[]{
+                field("id", () -> 7),
+                field("active", () -> true),
+                field(null, () -> 42)}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person id=\"7\" active=\"true\">42</person>");
+    }
+
+    @Test
+    void skipsNullAttributes() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(
+            compositeField("person", new Field[]{
+                field("nickname", () -> null),
+                field(null, () -> "Ann")}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person>Ann</person>");
+    }
+
     private static int getNumberOfLines(String xml) {
         int numberOfLines = 1;
         for (int i = 0; i < xml.length(); i++) {
