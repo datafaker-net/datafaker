@@ -183,7 +183,8 @@ public class FakeValuesService {
      */
     @Nullable
     public String fetchString(String key, FakerContext context) {
-        return (String) fetch(key, context);
+        Object value = fetch(key, context);
+        return value == null ? null : value.toString();
     }
 
     private record SafeFetchResolver(FakeValuesService service, String simpleDirective, FakerContext context)
@@ -218,26 +219,26 @@ public class FakeValuesService {
     }
 
     @Nullable
-    @SuppressWarnings("unchecked")
     private String asString(@Nullable Object o, FakerContext context, @Nullable String defaultIfNull) {
-        String str;
         if (o == null) return defaultIfNull;
         if (o instanceof WeightedYamlValues weighted) {
             o = weighted.select(context.getRandomService());
         }
         if (o instanceof List<?> list) {
-            final List<String> values = (List<String>) list;
-            final int size = values.size();
-            return switch (size) {
-                case 0 -> defaultIfNull;
-                case 1 -> values.get(0);
-                default -> values.get(context.getRandomService().nextInt(size));
+            final int size = list.size();
+            final Object value = switch (size) {
+                case 0 -> null;
+                case 1 -> list.get(0);
+                default -> list.get(context.getRandomService().nextInt(size));
             };
-        } else if (isSlashDelimitedRegex(str = o.toString())) {
-            return "#{regexify '%s'}".formatted(trimRegexSlashes(str));
-        } else {
-            return (String) o;
+            // YAML lists may hold numbers or booleans as well as strings
+            return value == null ? defaultIfNull : value.toString();
         }
+        final String str = o.toString();
+        if (isSlashDelimitedRegex(str)) {
+            return "#{regexify '%s'}".formatted(trimRegexSlashes(str));
+        }
+        return str;
     }
 
     /**
