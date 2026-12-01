@@ -26,6 +26,21 @@ class JsonTransformerTest{
     }
 
     @Test
+    void primitiveArraysAreWrittenAsJsonArrays() {
+        Schema<Object, ?> schema = Schema.of(
+            field("ints", () -> new int[]{1, 2}),
+            field("doubles", () -> new double[]{0.5}),
+            field("booleans", () -> new boolean[]{true, false}),
+            field("chars", () -> new char[]{'a'}),
+            field("empty", () -> new long[0]));
+
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo(
+            "{\"ints\": [1, 2], \"doubles\": [0.5], \"booleans\": [true, false], \"chars\": [\"a\"], \"empty\": []}");
+    }
+
+    @Test
     void numericValuesAreRepresentedAsNumbersInJson() {
         Schema<Object, ?> schema = Schema.of(
             field("int", () -> 67),

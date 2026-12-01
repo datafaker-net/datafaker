@@ -3,10 +3,13 @@ package net.datafaker.transformations;
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 
 public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
 
@@ -107,11 +110,22 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
     private void applyValue(@Nullable IN input, StringBuilder sb, @Nullable Object value) {
         if (value instanceof Collection<?> collection) {
             appendArray(sb, input, collection);
+        } else if (value instanceof Object[] array) {
+            appendArray(sb, input, Arrays.asList(array));
         } else if (value != null && value.getClass().isArray()) {
-            appendArray(sb, input, Arrays.asList((Object[]) value));
+            appendArray(sb, input, primitiveArrayToList(value));
         } else {
             value2String(value, sb);
         }
+    }
+
+    private static List<Object> primitiveArrayToList(Object array) {
+        final int length = Array.getLength(array);
+        final List<Object> list = new ArrayList<>(length);
+        for (int i = 0; i < length; i++) {
+            list.add(Array.get(array, i));
+        }
+        return list;
     }
 
     private void appendArray(StringBuilder sb, @Nullable IN input, Collection<?> collection) {
