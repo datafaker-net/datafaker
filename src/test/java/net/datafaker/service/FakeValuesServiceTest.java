@@ -152,6 +152,25 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void customYamlNumbersAndBooleansResolveAsStrings(@TempDir Path tempDir) throws IOException {
+        Path numbers = Files.writeString(tempDir.resolve("numbers.yml"), """
+            en:
+              faker:
+                numeric_values:
+                  single: 5
+                  enabled: true
+                  several: [7, 7]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, numbers);
+
+        assertThat(custom.expression("#{numeric_values.single}")).isEqualTo("5");
+        assertThat(custom.expression("#{numeric_values.enabled}")).isEqualTo("true");
+        assertThat(custom.expression("#{numeric_values.several}")).isEqualTo("7");
+        assertThat(custom.fakeValuesService().fetchString("numeric_values.several", custom.getContext())).isEqualTo("7");
+    }
+
+    @Test
     void customYamlReplacesWarmedLocaleFallbacks(@TempDir Path tempDir) throws IOException {
         Faker german = new Faker(Locale.GERMANY);
         FakeValuesService service = german.fakeValuesService();
@@ -221,6 +240,16 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void resolvesQualifiedDirectivesFromYamlWithoutARootFaker() {
+        Faker english = new Faker(Locale.ENGLISH);
+        FakeValuesService service = english.fakeValuesService();
+
+        String name = service.resolve("name.name", null, null, () -> "name.name is missing", english.getContext());
+
+        assertThat(name).isNotBlank().doesNotContain("#{");
+    }
+
+    @Test
     void onlyCachesMethodCallsWithSmallArguments() {
         assertThat(FakeValuesService.isCacheable("numerify", new String[] {"###"})).isTrue();
         assertThat(FakeValuesService.isCacheable("numerify", new String[] {"#".repeat(1016)})).isTrue();
@@ -233,6 +262,48 @@ class FakeValuesServiceTest {
         String template = "#".repeat(5000);
 
         assertThat(faker.expression("#{numerify '" + template + "'}")).hasSize(5000).containsOnlyDigits();
+    }
+
+    @Test
+    void retriesAnExpressionAfterArgumentCoercionFails() {
+        String expression = "#{RetryProvider.retry 'ready'}";
+        var retryFaker = new RetryFaker();
+        assertThatThrownBy(() -> retryFaker.expression(expression)).hasMessageContaining("Unable to resolve");
+
+        RetryArgument.accepting.set(true);
+        try {
+            assertThat(retryFaker.expression(expression)).isEqualTo("ready");
+        } finally {
+            RetryArgument.accepting.remove();
+        }
+    }
+
+    public static class RetryArgument {
+        private static final ThreadLocal<Boolean> accepting = ThreadLocal.withInitial(() -> false);
+        private final String value;
+
+        public RetryArgument(String value) {
+            if (!accepting.get()) {
+                throw new IllegalArgumentException("Not ready");
+            }
+            this.value = value;
+        }
+    }
+
+    public static class RetryProvider extends AbstractProvider<BaseProviders> {
+        RetryProvider(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String retry(RetryArgument argument) {
+            return argument.value;
+        }
+    }
+
+    public static class RetryFaker extends BaseFaker {
+        public RetryProvider retryProvider() {
+            return getProvider(RetryProvider.class, RetryProvider::new);
+        }
     }
 
     @Test

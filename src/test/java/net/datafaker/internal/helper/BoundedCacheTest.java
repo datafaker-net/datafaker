@@ -1,5 +1,6 @@
 package net.datafaker.internal.helper;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,10 +41,16 @@ class BoundedCacheTest {
     }
 
     @Test
-    void rejectsNullValuesAndNonPositiveSizes() {
-        BoundedCache<String, String> cache = new BoundedCache<>(4);
+    void retriesNullResultsWithoutEvictingAnExistingEntry() {
+        BoundedCache<String, @Nullable String> cache = new BoundedCache<>(1);
+        assertThat(cache.computeIfAbsent("existing", key -> "cached")).isEqualTo("cached");
+        assertThat(cache.computeIfAbsent("retry", key -> null)).isNull();
+        assertThat(cache.computeIfAbsent("existing", key -> "recomputed")).isEqualTo("cached");
+        assertThat(cache.computeIfAbsent("retry", key -> "now available")).isEqualTo("now available");
+    }
 
-        assertThatThrownBy(() -> cache.computeIfAbsent("key", k -> null)).isInstanceOf(NullPointerException.class);
+    @Test
+    void rejectsNonPositiveSizes() {
         assertThatThrownBy(() -> new BoundedCache<String, String>(0)).isInstanceOf(IllegalArgumentException.class);
     }
 }

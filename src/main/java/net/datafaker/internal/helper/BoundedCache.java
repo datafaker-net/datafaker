@@ -1,6 +1,7 @@
 package net.datafaker.internal.helper;
 
-import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Function;
 
@@ -9,9 +10,9 @@ import java.util.function.Function;
  * slot, so the cache never holds more than {@code size} entries and never prevents keys or values from being
  * collected once they are evicted. Lookups and updates are thread safe; two threads may compute the same value.
  * <p>
- * Keys must be immutable and implement {@code equals} and {@code hashCode}. Values must not be {@code null}.
+ * Keys must be immutable and implement {@code equals} and {@code hashCode}. Null results are not cached.
  */
-public final class BoundedCache<K, V> {
+public final class BoundedCache<K, V extends @Nullable Object> {
     private final AtomicReferenceArray<Entry<K, V>> entries;
 
     public BoundedCache(int size) {
@@ -27,11 +28,13 @@ public final class BoundedCache<K, V> {
         if (cached != null && key.equals(cached.key())) {
             return cached.value();
         }
-        V value = Objects.requireNonNull(mappingFunction.apply(key), "cached value cannot be null");
-        entries.set(slot, new Entry<>(key, value));
+        V value = mappingFunction.apply(key);
+        if (value != null) {
+            entries.set(slot, new Entry<>(key, value));
+        }
         return value;
     }
 
-    private record Entry<K, V>(K key, V value) {
+    private record Entry<K, V extends @Nullable Object>(K key, V value) {
     }
 }

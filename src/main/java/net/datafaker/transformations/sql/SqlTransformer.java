@@ -222,13 +222,13 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     /**
-     * Without a dialect, the quote is prefixed with a backslash and backslashes are left alone.
+     * Without a dialect, the quote is doubled as in ANSI SQL ({@code 'It''s'}) and backslashes are left alone.
      */
     private String escapeStringLiteral(String value) {
         if (dialect != null) {
             return dialect.escapeStringLiteral(value, quote);
         }
-        return value.replace(String.valueOf(quote), "\\" + quote);
+        return SqlDialect.escape(value, quote, quote);
     }
 
     private String handlePrimitivesInArray(Class<?> componentType, Object value) {

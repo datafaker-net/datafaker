@@ -1,5 +1,7 @@
 package net.datafaker.providers.base;
 
+import java.util.Locale;
+
 import static net.datafaker.internal.helper.WordUtils.capitalizeWord;
 
 /**
@@ -24,6 +26,6 @@ public class Animal extends AbstractProvider<BaseProviders> {
     }
 
     public String species() {
-        return resolve("creature.animal.species").toLowerCase();
+        return resolve("creature.animal.species").toLowerCase(Locale.ROOT);
     }
 }
