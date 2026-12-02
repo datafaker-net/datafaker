@@ -251,6 +251,63 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void onlyCachesMethodCallsWithSmallArguments() {
+        assertThat(FakeValuesService.isCacheable("numerify", new String[] {"###"})).isTrue();
+        assertThat(FakeValuesService.isCacheable("numerify", new String[] {"#".repeat(1016)})).isTrue();
+        assertThat(FakeValuesService.isCacheable("numerify", new String[] {"#".repeat(1017)})).isFalse();
+        assertThat(FakeValuesService.isCacheable("join", new String[] {"a".repeat(600), "b".repeat(600)})).isFalse();
+    }
+
+    @Test
+    void resolvesMethodCallsWithLargeArguments() {
+        String template = "#".repeat(5000);
+
+        assertThat(faker.expression("#{numerify '" + template + "'}")).hasSize(5000).containsOnlyDigits();
+    }
+
+    @Test
+    void retriesAnExpressionAfterArgumentCoercionFails() {
+        String expression = "#{RetryProvider.retry 'ready'}";
+        var retryFaker = new RetryFaker();
+        assertThatThrownBy(() -> retryFaker.expression(expression)).hasMessageContaining("Unable to resolve");
+
+        RetryArgument.accepting.set(true);
+        try {
+            assertThat(retryFaker.expression(expression)).isEqualTo("ready");
+        } finally {
+            RetryArgument.accepting.remove();
+        }
+    }
+
+    public static class RetryArgument {
+        private static final ThreadLocal<Boolean> accepting = ThreadLocal.withInitial(() -> false);
+        private final String value;
+
+        public RetryArgument(String value) {
+            if (!accepting.get()) {
+                throw new IllegalArgumentException("Not ready");
+            }
+            this.value = value;
+        }
+    }
+
+    public static class RetryProvider extends AbstractProvider<BaseProviders> {
+        RetryProvider(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String retry(RetryArgument argument) {
+            return argument.value;
+        }
+    }
+
+    public static class RetryFaker extends BaseFaker {
+        public RetryProvider retryProvider() {
+            return getProvider(RetryProvider.class, RetryProvider::new);
+        }
+    }
+
+    @Test
     void testLocaleChain() {
         final List<SingletonLocale> chain = context.localeChain(Locale.SIMPLIFIED_CHINESE);
 
