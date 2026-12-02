@@ -32,7 +32,7 @@ class XmlTest {
     @ParameterizedTest
     @MethodSource("generateTestXmlSchema")
     void xmlSchemaTest(Schema<String, String> schema, String expected) {
-        XmlTransformer<String> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<String>().build();
+        XmlTransformer<String> xmlTransformer = XmlTransformer.<String>builder().build();
         assertThat(xmlTransformer.generate(schema, 1)).isEqualTo(expected);
     }
 
@@ -60,7 +60,7 @@ class XmlTest {
     @ParameterizedTest
     @MethodSource("generateTestXmlPrettySchema")
     void xmlPrettySchemaTest(Schema<String, String> schema, String expected) {
-        XmlTransformer<String> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<String>().pretty(true).build();
+        XmlTransformer<String> xmlTransformer = XmlTransformer.<String>builder().pretty(true).build();
         assertThat(xmlTransformer.generate(schema, 1)).isEqualTo(expected);
     }
 
@@ -98,7 +98,7 @@ class XmlTest {
                     field("firstName", Name::firstName),
                     field("lastName", Name::lastName))));
 
-        XmlTransformer<Name> transformer = new XmlTransformer.XmlTransformerBuilder<Name>().pretty(true).build();
+        XmlTransformer<Name> transformer = XmlTransformer.<Name>builder().pretty(true).build();
         String xml = transformer.generate(
             faker.<Name>collection().suppliers(faker::name).maxLen(1).build(),
             schema);
@@ -132,7 +132,7 @@ class XmlTest {
                 .maxLen(3).build();
 
 
-        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().pretty(true).build();
+        XmlTransformer<Object> xmlTransformer = XmlTransformer.builder().pretty(true).build();
         String xml = xmlTransformer.generate(Schema.of(field("persons", () -> persons.get().toList())), 1).toString();
         assertThat(xml).isNotEmpty();
         int numberOfLines = getNumberOfLines(xml);
@@ -162,7 +162,7 @@ class XmlTest {
                             field(null, () -> List.of(field("addresses", () -> address.get().toList())))}))
                 .maxLen(3).build();
 
-        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().pretty(true).build();
+        XmlTransformer<Object> xmlTransformer = XmlTransformer.builder().pretty(true).build();
         String xml = xmlTransformer.generate(Schema.of(field("persons", () -> persons.get().toList())), 1).toString();
         assertThat(xml).isNotEmpty();
         int numberOfLines = getNumberOfLines(xml);

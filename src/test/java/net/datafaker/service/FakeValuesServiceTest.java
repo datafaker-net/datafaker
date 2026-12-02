@@ -527,4 +527,30 @@ class FakeValuesServiceTest {
             return greetings.get(counter.getAndIncrement());
         }
     }
+
+    @Test
+    void reportsTheExceptionThrownByAProviderMethodAsTheCause() {
+        assertThatThrownBy(() -> new ThrowerFaker().expression("#{Thrower.boom}"))
+            .rootCause()
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("boom");
+        assertThatThrownBy(() -> new ThrowerFaker().expression("#{Thrower.boom}"))
+            .hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    public static class Thrower extends AbstractProvider<BaseProviders> {
+        Thrower(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String boom() {
+            throw new IllegalStateException("boom");
+        }
+    }
+
+    public static class ThrowerFaker extends BaseFaker {
+        public Thrower thrower() {
+            return getProvider(Thrower.class, Thrower::new);
+        }
+    }
 }

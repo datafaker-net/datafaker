@@ -19,6 +19,10 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         this.pretty = pretty;
     }
 
+    public static <IN> XmlTransformer.XmlTransformerBuilder<IN> builder() {
+        return new XmlTransformer.XmlTransformerBuilder<>();
+    }
+
     @Override
     public CharSequence apply(@Nullable IN input, Schema<IN, ?> schema) {
         StringBuilder sb = new StringBuilder();

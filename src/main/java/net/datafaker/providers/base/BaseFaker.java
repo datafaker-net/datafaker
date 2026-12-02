@@ -187,11 +187,11 @@ public class BaseFaker implements BaseProviders {
      * "948" becomes "345"
      * "A19c" becomes "Z20d"
      *
-     * @param example The input string
-     * @return The output string based on the input pattern
+     * @param example the input string, or {@code null}
+     * @return the output string based on the input pattern, or {@code null} if the input is null
      */
     @Override
-    public String examplify(String example) {
+    public @Nullable String examplify(@Nullable String example) {
         return fakeValuesService.examplify(example, context);
     }
 

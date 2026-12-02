@@ -110,9 +110,12 @@ public class RandomService {
     }
 
     /**
-     * @param min (inclusive)
-     * @param max (inclusive)
-     * @return a random double value between {@code min} and {@code max} (both inclusive)
+     * Scales the underlying generator's sample by {@code max - min} and adds {@code min}.
+     * Floating-point rounding can produce {@code max} even when the generator's sample is less than one.
+     *
+     * @param min the lower endpoint
+     * @param max the upper endpoint
+     * @return the scaled sample
      */
     public double nextDouble(double min, double max) {
         return min + (nextDouble() * (max - min));
