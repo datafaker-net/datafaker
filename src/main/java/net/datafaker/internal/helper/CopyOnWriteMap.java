@@ -1,7 +1,9 @@
 package net.datafaker.internal.helper;
 
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -103,12 +105,8 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
     public synchronized void replaceAll(BiFunction<? super K, ? super V, ? extends V> function) {
         requireNonNull(function);
         Map<K, V> newMap = mapSupplier.get();
-        for (Entry<K, V> entry : map.entrySet()) {
-            K key = entry.getKey();
-            V value = function.apply(key, entry.getValue());
-            requireNonNull(value, () -> "value is null for key " + key);
-            newMap.put(key, value);
-        }
+        newMap.putAll(map);
+        newMap.replaceAll(function);
         map = newMap;
     }
 
@@ -166,12 +164,30 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
 
     @Override
     public boolean equals(Object o) {
-        return o == this || map.equals(o);
+        if (o == this) {
+            return true;
+        }
+        Map<K, V> snapshot = map;
+        if (snapshot instanceof IdentityHashMap<?, ?> && o instanceof Map<?, ?> other) {
+            // Match the other map's lookups against our reference keys, with standard value equality.
+            return snapshot.size() == other.size() && other.entrySet().stream().allMatch(entry -> {
+                Object key = entry.getKey();
+                V value = snapshot.get(key);
+                return Objects.equals(value, entry.getValue()) && (value != null || snapshot.containsKey(key));
+            });
+        }
+        return snapshot.equals(o);
     }
 
     @Override
     public int hashCode() {
-        return map.hashCode();
+        Map<K, V> snapshot = map;
+        if (snapshot instanceof IdentityHashMap<?, ?>) {
+            return snapshot.entrySet().stream()
+                .mapToInt(entry -> Objects.hashCode(entry.getKey()) ^ Objects.hashCode(entry.getValue()))
+                .sum();
+        }
+        return snapshot.hashCode();
     }
 
     @Override
@@ -181,8 +197,6 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
 
     @Override
     public V getOrDefault(Object key, V defaultValue) {
-        // Values are never null, so a null lookup means the key is absent.
-        V v = get(key);
-        return v != null ? v : defaultValue;
+        return map.getOrDefault(key, defaultValue);
     }
 }

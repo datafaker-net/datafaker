@@ -71,8 +71,12 @@ public class FakerContext {
         setCurrentLocale(locale);
     }
 
-    public final synchronized void setLocale(Locale locale) {
-        setSingletonLocale(singletonLocale(locale));
+    /**
+     * Same as {@link #setCurrentLocale(Locale)}: the locale is normalized, so {@code new Locale("pt_br")} becomes
+     * {@code pt_BR}, and its fallback chain is cached.
+     */
+    public final void setLocale(Locale locale) {
+        setCurrentLocale(locale);
     }
 
     public void setRandomService(RandomService randomService) {

@@ -3,7 +3,9 @@ package net.datafaker.internal.helper;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -115,5 +117,30 @@ class CopyOnWriteMapTest {
         assertThat(map).isEqualTo(Map.of("a", 1));
         assertThat(Map.of("a", 1)).isEqualTo(map);
         assertThat(map.hashCode()).isEqualTo(Map.of("a", 1).hashCode());
+    }
+
+    @Test
+    void retainsNullMappingsFromPutAllAndReplaceAll() {
+        var map = new CopyOnWriteMap<String, String>(HashMap::new);
+        map.put("other", "value");
+        map.putAll(Collections.singletonMap("present", null));
+        assertThat(map.getOrDefault("present", "fallback")).isNull();
+        assertThat(map.getOrDefault("missing", "fallback")).isEqualTo("fallback");
+
+        map.replaceAll((key, value) -> null);
+        assertThat(map).containsEntry("present", null).containsEntry("other", null);
+    }
+
+    @Test
+    void identityBackedMapUsesTheSameHashAsAnEqualRegularMap() {
+        var map = new CopyOnWriteMap<String, String>(IdentityHashMap::new);
+        String key = new String("key");
+        map.put(key, new String("value"));
+        var regular = Map.of(key, new String("value"));
+
+        assertThat(map.equals(regular)).isTrue();
+        assertThat(regular.equals(map)).isTrue();
+        assertThat(map.hashCode()).isEqualTo(regular.hashCode());
+        assertThat(map.containsKey(new String("key"))).isFalse();
     }
 }

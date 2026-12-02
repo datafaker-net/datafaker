@@ -13,8 +13,6 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
     private static final Map<Character, String> ESCAPING_MAP = createEscapeMap();
     private static final int INDENTATION_STEP = 4;
 
-    private int tagIndex = 0;
-
     private final boolean pretty;
 
     private XmlTransformer(boolean pretty) {
@@ -24,7 +22,7 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
     @Override
     public CharSequence apply(@Nullable IN input, Schema<IN, ?> schema) {
         StringBuilder sb = new StringBuilder();
-        Arrays.stream(schema.getFields()).forEach(it -> apply(input, sb, it));
+        Arrays.stream(schema.getFields()).forEach(it -> apply(input, sb, it, 0));
         return sb.toString();
     }
 
@@ -78,10 +76,10 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
     }
 
-    private void apply(@Nullable IN input, StringBuilder sb, Field<IN, ?> xmlNode) {
+    private void apply(@Nullable IN input, StringBuilder sb, Field<IN, ?> xmlNode, int depth) {
 
-        if (pretty && tagIndex > 0) {
-            sb.append(System.lineSeparator()).append(offset(tagIndex));
+        if (pretty && depth > 0) {
+            sb.append(System.lineSeparator()).append(offset(depth));
         }
 
         final String tag = xmlNode.getName().trim();
@@ -95,10 +93,10 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
                 .orElse(null);
         }
 
-        applyTag(input, sb, xmlNode, tag);
+        applyTag(input, sb, xmlNode, tag, depth);
     }
 
-    private void applyTag(@Nullable IN input, StringBuilder sb, @Nullable Field<IN, ?> field, String tag) {
+    private void applyTag(@Nullable IN input, StringBuilder sb, @Nullable Field<IN, ?> field, String tag, int depth) {
         if (field == null ) {
             applyValue(sb, tag, null);
             return;
@@ -110,21 +108,17 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
                 applyValue(sb, tag, null);
             } else {
                 sb.append(">");
-                tagIndex++;
                 for (Object xmlNodeElem : children) {
-                    apply(input, sb, (Field<IN, ?>) xmlNodeElem);
+                    apply(input, sb, (Field<IN, ?>) xmlNodeElem, depth + 1);
                 }
-                tagIndex--;
                 if (pretty) {
-                    sb.append(System.lineSeparator()).append(offset(tagIndex));
+                    sb.append(System.lineSeparator()).append(offset(depth));
                 }
                 sb.append("</").append(tag).append(">");
             }
 
-        } else if (xmlNodeValue instanceof String stringValue) {
-            applyValue(sb, tag, stringValue);
-        } else if (xmlNodeValue == null) {
-            applyValue(sb, tag, null);
+        } else {
+            applyValue(sb, tag, xmlNodeValue == null ? null : xmlNodeValue.toString());
         }
     }
 
@@ -136,8 +130,10 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         for (Field<IN, ?> attr : attrs) {
             String name = attr.getName();
             if (isAttribute(name)) {
-                String value = (String) attr.transform(input);
-                sb.append(" ").append(name).append("=\"").append(escape(value)).append("\"");
+                Object value = attr.transform(input);
+                if (value != null) {
+                    sb.append(" ").append(name).append("=\"").append(escape(value.toString())).append("\"");
+                }
             }
         }
     }

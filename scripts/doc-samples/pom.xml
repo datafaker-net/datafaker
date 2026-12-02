@@ -22,7 +22,7 @@
         <datafaker.version>3.1.0-SNAPSHOT</datafaker.version>
         <releaseJavaVersion>17</releaseJavaVersion>
         <kotlin.version>2.4.21</kotlin.version>
-        <groovy.version>5.0.3</groovy.version>
+        <groovy.version>6.0.0</groovy.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <repository.root>${project.basedir}/../..</repository.root>
         <samples.dir>${project.build.directory}/generated-sources/doc-samples</samples.dir>

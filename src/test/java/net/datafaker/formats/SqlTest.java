@@ -654,9 +654,9 @@ class SqlTest {
 
         String expected = lines("""
             INSERT INTO "MyTable" ("Address", "Book")
-            VALUES ('Cote d\\'Ivoire', 'All the King\\'s Men'),
-                   ('Cote d\\'Ivoire', 'Blood\\'s a Rover'),
-                   ('Cote d\\'Ivoire', 'Blood\\'s a Rover');""");
+            VALUES ('Cote d''Ivoire', 'All the King''s Men'),
+                   ('Cote d''Ivoire', 'Blood''s a Rover'),
+                   ('Cote d''Ivoire', 'Blood''s a Rover');""");
 
         assertThat(sql).isEqualTo(expected);
     }
@@ -718,11 +718,27 @@ class SqlTest {
     }
 
     @Test
-    void withoutDialectOnlyTheQuoteIsEscaped() {
+    void withoutDialectTheQuoteIsDoubledAsInAnsiSql() {
         Schema<String, String> schema = Schema.of(field("text", () -> "C:\\temp\\O'Brien"));
         SqlTransformer<String> transformer = SqlTransformer.<String>builder().build();
 
-        assertThat(transformer.generate(schema, 1)).endsWith("VALUES ('C:\\temp\\O\\'Brien');");
+        assertThat(transformer.generate(schema, 1)).endsWith("VALUES ('C:\\temp\\O''Brien');");
+    }
+
+    @Test
+    void withoutDialectATrailingBackslashDoesNotEscapeTheClosingQuote() {
+        Schema<String, String> schema = Schema.of(field("text", () -> "a\\"));
+        SqlTransformer<String> transformer = SqlTransformer.<String>builder().build();
+
+        assertThat(transformer.generate(schema, 1)).endsWith("VALUES ('a\\');");
+    }
+
+    @Test
+    void withoutDialectACustomQuoteIsDoubled() {
+        Schema<String, String> schema = Schema.of(field("text", () -> "say \"hi\""));
+        SqlTransformer<String> transformer = SqlTransformer.<String>builder().quote('"').build();
+
+        assertThat(transformer.generate(schema, 1)).endsWith("VALUES (\"say \"\"hi\"\"\");");
     }
 
     @Test
