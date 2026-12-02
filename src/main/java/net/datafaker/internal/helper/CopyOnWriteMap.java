@@ -1,7 +1,10 @@
 package net.datafaker.internal.helper;
 
 import java.util.Collection;
+import java.util.ConcurrentModificationException;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -11,7 +14,6 @@ import static java.util.Collections.unmodifiableCollection;
 import static java.util.Collections.unmodifiableMap;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
-import static java.util.Objects.requireNonNullElse;
 
 /**
  * This is a Copy On Write map. The main idea behind this is that
@@ -76,6 +78,44 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
     }
 
     @Override
+    public synchronized V compute(K key, BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+        return Map.super.compute(key, remappingFunction);
+    }
+
+    @Override
+    public synchronized V computeIfPresent(K key, BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+        return Map.super.computeIfPresent(key, remappingFunction);
+    }
+
+    @Override
+    public synchronized boolean remove(Object key, Object value) {
+        return Map.super.remove(key, value);
+    }
+
+    @Override
+    public synchronized boolean replace(K key, V oldValue, V newValue) {
+        return Map.super.replace(key, oldValue, newValue);
+    }
+
+    @Override
+    public synchronized V replace(K key, V value) {
+        return Map.super.replace(key, value);
+    }
+
+    @Override
+    public synchronized void replaceAll(BiFunction<? super K, ? super V, ? extends V> function) {
+        requireNonNull(function);
+        Map<K, V> snapshot = map;
+        Map<K, V> newMap = mapSupplier.get();
+        newMap.putAll(snapshot);
+        newMap.replaceAll(function);
+        if (map != snapshot) {
+            throw new ConcurrentModificationException();
+        }
+        map = newMap;
+    }
+
+    @Override
     public synchronized V merge(K key, V value, BiFunction<? super V, ? super V, ? extends V> remappingFunction) {
         return Map.super.merge(key, value, remappingFunction);
     }
@@ -128,13 +168,40 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (o == this) {
+            return true;
+        }
+        Map<K, V> snapshot = map;
+        if (snapshot instanceof IdentityHashMap<?, ?> && o instanceof Map<?, ?> other) {
+            // Match the other map's lookups against our reference keys, with standard value equality.
+            return snapshot.size() == other.size() && other.entrySet().stream().allMatch(entry -> {
+                Object key = entry.getKey();
+                V value = snapshot.get(key);
+                return Objects.equals(value, entry.getValue()) && (value != null || snapshot.containsKey(key));
+            });
+        }
+        return snapshot.equals(o);
+    }
+
+    @Override
+    public int hashCode() {
+        Map<K, V> snapshot = map;
+        if (snapshot instanceof IdentityHashMap<?, ?>) {
+            return snapshot.entrySet().stream()
+                .mapToInt(entry -> Objects.hashCode(entry.getKey()) ^ Objects.hashCode(entry.getValue()))
+                .sum();
+        }
+        return snapshot.hashCode();
+    }
+
+    @Override
     public String toString() {
         return map.toString();
     }
 
     @Override
     public V getOrDefault(Object key, V defaultValue) {
-        V v = get(key);
-        return requireNonNullElse(v, defaultValue);
+        return map.getOrDefault(key, defaultValue);
     }
 }
