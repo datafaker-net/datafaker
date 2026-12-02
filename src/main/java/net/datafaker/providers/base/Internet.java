@@ -181,7 +181,12 @@ public class Internet extends AbstractProvider<BaseProviders> {
         } else {
             localPart = toAsciiLowerCase(parts[0]) + "." + toAsciiLowerCase(parts[parts.length - 1]);
         }
-        return trimDots(REPEATED_DOTS.matcher(localPart).replaceAll("."));
+        localPart = trimDots(REPEATED_DOTS.matcher(localPart).replaceAll("."));
+        // Return a valid local part, or a digit fallback for non-ASCII scripts (e.g. CJK, Arabic, Cyrillic)
+        if (localPart.isEmpty()) {
+            return faker.number().digits(8);
+        }
+        return localPart;
     }
 
     /**

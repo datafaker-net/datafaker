@@ -192,6 +192,25 @@ class InternetTest {
 
     @ParameterizedTest
     @CsvSource({
+        "zh-CN, 晓东 范",
+        "ja-JP, 山田 太郎",
+        "ko-KR, 김민수",
+        "ar, محمد علي",
+        "ru, Иван Иванов",
+    })
+    void testEmailAddressFallsBackToDigitsWhenNameHasNoAsciiLetters(String localeTag, String name) {
+        Faker localized = new Faker(Locale.forLanguageTag(localeTag));
+        Pattern nonEmptyLocalPart = Pattern.compile("^[a-z0-9]+(?:\\.[a-z0-9]+)*@.+$");
+        for (int i = 0; i < 10; i++) {
+            assertThat(localized.internet().emailAddress()).matches(nonEmptyLocalPart);
+            assertThat(localized.internet().safeEmailAddress()).matches(nonEmptyLocalPart);
+        }
+        assertThat(localized.internet().emailAddress(name)).matches("^\\d{8}@.+$");
+        assertThat(localized.internet().safeEmailAddress(name)).matches("^\\d{8}@.+$");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "Mr., mr",
         "Mr. Jr., mr.jr",
     })
