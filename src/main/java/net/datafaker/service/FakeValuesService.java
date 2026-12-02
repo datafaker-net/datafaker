@@ -77,6 +77,7 @@ public class FakeValuesService {
             for (Method m : classMethods) {
                 methodMap.computeIfAbsent(m.getName().toLowerCase(ROOT), k -> new ArrayList<>()).add(m);
             }
+            LOG.fine(() -> "Cached %s methods of %s".formatted(methodMap.size(), clazz.getSimpleName()));
             return methodMap;
         }
     };
@@ -91,10 +92,12 @@ public class FakeValuesService {
             return Optional.empty();
         }
     };
-    private static final ClassValue<BoundedCache<MethodCall, @Nullable MethodAndCoercedArgs>> CLASS_2_METHOD_ACCESSORS = new ClassValue<>() {
+    // Unlike the caches above, this one holds datafaker objects. Stored on a class from a parent loader (such as String),
+    // they would keep datafaker's own loader alive, so calls on such classes are not cached.
+    private static final ClassValue<@Nullable BoundedCache<MethodCall, @Nullable MethodAndCoercedArgs>> CLASS_2_METHOD_ACCESSORS = new ClassValue<>() {
         @Override
-        protected BoundedCache<MethodCall, @Nullable MethodAndCoercedArgs> computeValue(Class<?> clazz) {
-            return new BoundedCache<>(64);
+        protected @Nullable BoundedCache<MethodCall, @Nullable MethodAndCoercedArgs> computeValue(Class<?> clazz) {
+            return isLoadedBySameOrChildLoader(clazz) ? new BoundedCache<>(64) : null;
         }
     };
 
@@ -736,6 +739,19 @@ public class FakeValuesService {
         return length <= MAX_CACHED_KEY_LENGTH;
     }
 
+    static boolean isLoadedBySameOrChildLoader(Class<?> clazz) {
+        ClassLoader own = FakeValuesService.class.getClassLoader();
+        if (own == null) {
+            return true;
+        }
+        for (ClassLoader loader = clazz.getClassLoader(); loader != null; loader = loader.getParent()) {
+            if (loader == own) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static <V> V cached(BoundedCache<String, V> cache, String key, Function<String, V> compute) {
         return key.length() > MAX_CACHED_KEY_LENGTH ? compute.apply(key) : cache.computeIfAbsent(key, compute);
     }
@@ -1000,10 +1016,10 @@ public class FakeValuesService {
     private MethodAndCoercedArgs retrieveMethodAccessor(Object object, String methodName, String[] args) {
         Class<?> clazz = object.getClass();
 
-        MethodAndCoercedArgs accessor = isCacheable(methodName, args)
-            ? CLASS_2_METHOD_ACCESSORS.get(clazz)
-                .computeIfAbsent(new MethodCall(methodName, args), (__) -> accessor(clazz, methodName, args))
-            : accessor(clazz, methodName, args);
+        var cache = isCacheable(methodName, args) ? CLASS_2_METHOD_ACCESSORS.get(clazz) : null;
+        MethodAndCoercedArgs accessor = cache == null
+            ? accessor(clazz, methodName, args)
+            : cache.computeIfAbsent(new MethodCall(methodName, args), (__) -> accessor(clazz, methodName, args));
         if (accessor == null) {
             LOG.fine(() -> "Can't find method on %s called %s.".formatted(object.getClass().getSimpleName(), methodName));
         }
