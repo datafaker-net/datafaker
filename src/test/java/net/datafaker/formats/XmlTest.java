@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -216,13 +216,13 @@ class XmlTest {
         String expected = xmlTransformer.generate(nested, 1).toString();
 
         int threads = 8;
-        CountDownLatch start = new CountDownLatch(1);
+        CyclicBarrier start = new CyclicBarrier(threads);
         ExecutorService executor = Executors.newFixedThreadPool(threads);
         try {
             List<Future<List<String>>> results = new ArrayList<>();
             for (int t = 0; t < threads; t++) {
                 results.add(executor.submit(() -> {
-                    start.await();
+                    start.await(30, TimeUnit.SECONDS);
                     List<String> xmls = new ArrayList<>();
                     for (int i = 0; i < 50; i++) {
                         xmls.add(xmlTransformer.generate(nested, 1).toString());
@@ -230,14 +230,14 @@ class XmlTest {
                     return xmls;
                 }));
             }
-            start.countDown();
             for (Future<List<String>> result : results) {
                 assertThat(result.get(30, TimeUnit.SECONDS)).allMatch(expected::equals);
             }
         } finally {
             executor.shutdownNow();
-            assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+            executor.awaitTermination(10, TimeUnit.SECONDS);
         }
+        assertThat(executor.isTerminated()).isTrue();
     }
 
     @Test
@@ -248,6 +248,16 @@ class XmlTest {
         assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("XML tag <tags> must contain only fields, but got: java.lang.String");
+    }
+
+    @Test
+    void rejectsCollectionWithNullElement() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("tags", () -> Collections.singletonList(null)));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML tag <tags> must contain only fields, but got: null");
     }
 
     private static Field<Object, Object> nestedField(String name, int depth, int width) {
