@@ -15,6 +15,17 @@ class JsonTransformerTest{
     private final Faker faker = new Faker();
 
     @Test
+    void separatesObjectsWithoutCommasInTheSameWayInBothBatchEntryPoints() {
+        JsonTransformer<Object> transformer = JsonTransformer.builder().withCommaBetweenObjects(false).build();
+        Schema<Object, ?> schema = Schema.of(field("value", () -> "x"));
+        String row = "{\"value\": \"x\"}";
+        String expected = String.join(System.lineSeparator(), "[", row, row, "]");
+
+        assertThat(transformer.generate(schema, 2)).isEqualTo(expected);
+        assertThat(transformer.generate(List.of(1, 2), schema)).isEqualTo(expected);
+    }
+
+    @Test
     void preservesEscapingInBothBatchEntryPoints() {
         JsonTransformer<Object> transformer = JsonTransformer.builder().build();
         Schema<Object, ?> schema = Schema.of(field("value", () -> List.of("\u001f東京/\n\"")));
@@ -23,6 +34,21 @@ class JsonTransformerTest{
 
         assertThat(transformer.generate(schema, 2)).isEqualTo(expected);
         assertThat(transformer.generate(List.of(1, 2), schema)).isEqualTo(expected);
+    }
+
+    @Test
+    void primitiveArraysAreWrittenAsJsonArrays() {
+        Schema<Object, ?> schema = Schema.of(
+            field("ints", () -> new int[]{1, 2}),
+            field("doubles", () -> new double[]{0.5}),
+            field("booleans", () -> new boolean[]{true, false}),
+            field("chars", () -> new char[]{'a'}),
+            field("empty", () -> new long[0]));
+
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo(
+            "{\"ints\": [1, 2], \"doubles\": [0.5], \"booleans\": [true, false], \"chars\": [\"a\"], \"empty\": []}");
     }
 
     @Test
@@ -112,5 +138,14 @@ class JsonTransformerTest{
         String json = transformer.generate(schema, 1);
         // Then - Number not quoted
         assertThat(json).isEqualTo("{\"BigDecimal\": %s}".formatted(aBigDec));
+    }
+
+    @Test
+    void stringsThatLookLikeNestedJsonExpressionsAreStillQuoted() {
+        Schema<Object, ?> schema = Schema.of(field("value", () -> "#{json\"broken"));
+
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"value\": \"#{json\\\"broken\"}");
     }
 }

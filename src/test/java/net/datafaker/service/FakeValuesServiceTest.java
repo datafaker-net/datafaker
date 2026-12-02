@@ -152,6 +152,25 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void customYamlNumbersAndBooleansResolveAsStrings(@TempDir Path tempDir) throws IOException {
+        Path numbers = Files.writeString(tempDir.resolve("numbers.yml"), """
+            en:
+              faker:
+                numeric_values:
+                  single: 5
+                  enabled: true
+                  several: [7, 7]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, numbers);
+
+        assertThat(custom.expression("#{numeric_values.single}")).isEqualTo("5");
+        assertThat(custom.expression("#{numeric_values.enabled}")).isEqualTo("true");
+        assertThat(custom.expression("#{numeric_values.several}")).isEqualTo("7");
+        assertThat(custom.fakeValuesService().fetchString("numeric_values.several", custom.getContext())).isEqualTo("7");
+    }
+
+    @Test
     void customYamlReplacesWarmedLocaleFallbacks(@TempDir Path tempDir) throws IOException {
         Faker german = new Faker(Locale.GERMANY);
         FakeValuesService service = german.fakeValuesService();
@@ -221,29 +240,13 @@ class FakeValuesServiceTest {
     }
 
     @Test
-    void reportsTheExceptionThrownByAProviderMethodAsTheCause() {
-        assertThatThrownBy(() -> new ThrowerFaker().expression("#{Thrower.boom}"))
-            .rootCause()
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("boom");
-        assertThatThrownBy(() -> new ThrowerFaker().expression("#{Thrower.boom}"))
-            .hasCauseInstanceOf(IllegalStateException.class);
-    }
+    void resolvesQualifiedDirectivesFromYamlWithoutARootFaker() {
+        Faker english = new Faker(Locale.ENGLISH);
+        FakeValuesService service = english.fakeValuesService();
 
-    public static class Thrower extends AbstractProvider<BaseProviders> {
-        Thrower(BaseProviders faker) {
-            super(faker);
-        }
+        String name = service.resolve("name.name", null, null, () -> "name.name is missing", english.getContext());
 
-        public String boom() {
-            throw new IllegalStateException("boom");
-        }
-    }
-
-    public static class ThrowerFaker extends BaseFaker {
-        public Thrower thrower() {
-            return getProvider(Thrower.class, Thrower::new);
-        }
+        assertThat(name).isNotBlank().doesNotContain("#{");
     }
 
     @Test
@@ -450,6 +453,32 @@ class FakeValuesServiceTest {
 
         public String hello() {
             return greetings.get(counter.getAndIncrement());
+        }
+    }
+
+    @Test
+    void reportsTheExceptionThrownByAProviderMethodAsTheCause() {
+        assertThatThrownBy(() -> new ThrowerFaker().expression("#{Thrower.boom}"))
+            .rootCause()
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("boom");
+        assertThatThrownBy(() -> new ThrowerFaker().expression("#{Thrower.boom}"))
+            .hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    public static class Thrower extends AbstractProvider<BaseProviders> {
+        Thrower(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String boom() {
+            throw new IllegalStateException("boom");
+        }
+    }
+
+    public static class ThrowerFaker extends BaseFaker {
+        public Thrower thrower() {
+            return getProvider(Thrower.class, Thrower::new);
         }
     }
 }

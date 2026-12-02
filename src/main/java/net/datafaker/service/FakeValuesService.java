@@ -2,6 +2,7 @@ package net.datafaker.service;
 
 import com.github.curiousoddman.rgxgen.RgxGen;
 import net.datafaker.internal.helper.CopyOnWriteMap;
+import net.datafaker.internal.helper.NestedJsonExpression;
 import net.datafaker.internal.helper.SingletonLocale;
 import net.datafaker.providers.base.AbstractProvider;
 import net.datafaker.providers.base.Address;
@@ -183,7 +184,8 @@ public class FakeValuesService {
      */
     @Nullable
     public String fetchString(String key, FakerContext context) {
-        return (String) fetch(key, context);
+        Object value = fetch(key, context);
+        return value == null ? null : value.toString();
     }
 
     private record SafeFetchResolver(FakeValuesService service, String simpleDirective, FakerContext context)
@@ -218,26 +220,26 @@ public class FakeValuesService {
     }
 
     @Nullable
-    @SuppressWarnings("unchecked")
     private String asString(@Nullable Object o, FakerContext context, @Nullable String defaultIfNull) {
-        String str;
         if (o == null) return defaultIfNull;
         if (o instanceof WeightedYamlValues weighted) {
             o = weighted.select(context.getRandomService());
         }
         if (o instanceof List<?> list) {
-            final List<String> values = (List<String>) list;
-            final int size = values.size();
-            return switch (size) {
-                case 0 -> defaultIfNull;
-                case 1 -> values.get(0);
-                default -> values.get(context.getRandomService().nextInt(size));
+            final int size = list.size();
+            final Object value = switch (size) {
+                case 0 -> null;
+                case 1 -> list.get(0);
+                default -> list.get(context.getRandomService().nextInt(size));
             };
-        } else if (isSlashDelimitedRegex(str = o.toString())) {
-            return "#{regexify '%s'}".formatted(trimRegexSlashes(str));
-        } else {
-            return (String) o;
+            // YAML lists may hold numbers or booleans as well as strings
+            return value == null ? defaultIfNull : value.toString();
         }
+        final String str = o.toString();
+        if (isSlashDelimitedRegex(str)) {
+            return "#{regexify '%s'}".formatted(trimRegexSlashes(str));
+        }
+        return str;
     }
 
     /**
@@ -571,7 +573,8 @@ public class FakeValuesService {
         List<SimpleField<Object, ?>> fields = new ArrayList<>();
         for (int i = 0; i < fieldExpressions.length; i += 2) {
             final int index = i;
-            fields.add(field(fieldExpressions[index], () -> fieldExpressions[index + 1]));
+            final Object value = NestedJsonExpression.of(fieldExpressions[index + 1]);
+            fields.add(field(fieldExpressions[index], () -> value));
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
         return JSON_TRANSFORMER.generate(schema, 1);
@@ -591,10 +594,11 @@ public class FakeValuesService {
             final int index = i;
             if (fieldExpressions[i] != null && Integer.parseInt(fieldExpressions[index]) > 0) {
                 Object[] objects = new Object[Integer.parseInt(fieldExpressions[index])];
-                Arrays.fill(objects, fieldExpressions[index + 2]);
+                Arrays.fill(objects, NestedJsonExpression.of(fieldExpressions[index + 2]));
                 fields.add(field(fieldExpressions[index + 1], () -> objects));
             } else {
-                fields.add(field(fieldExpressions[index + 1], () -> fieldExpressions[index + 2]));
+                final Object value = NestedJsonExpression.of(fieldExpressions[index + 2]);
+                fields.add(field(fieldExpressions[index + 1], () -> value));
             }
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
@@ -737,7 +741,7 @@ public class FakeValuesService {
         return list.toArray(EMPTY_ARRAY);
     }
 
-    private Object resExp(String directive, String[] args, Object current, ProviderRegistration root, FakerContext context,
+    private Object resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
                           SingletonLocale locale, String expr, Map<String, RegExpContext> resolvers) {
         Object res = resolveExpression(directive, args, current, root, context);
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
@@ -776,7 +780,7 @@ public class FakeValuesService {
      *   <li>Search for keys in yaml file by transforming object reference to yaml reference</li>
      * </ul>
      */
-    private Object resolveExpression(String directive, String[] args, Object current, ProviderRegistration root, FakerContext context) {
+    private Object resolveExpression(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
         if (directive.isEmpty()) {
             return directive;
         }
@@ -796,7 +800,7 @@ public class FakeValuesService {
                 }
                 res.add(resolveFromMethodOn(current, directive, args));
             }
-            if (dotIndex > 0) {
+            if (dotIndex > 0 && root != null) {
                 String providerClassName = directive.substring(0, dotIndex);
                 String methodName = directive.substring(dotIndex + 1);
                 AbstractProvider<?> ap = root.getProvider(providerClassName);
@@ -824,7 +828,7 @@ public class FakeValuesService {
         }
 
         // Resolve Faker Object method references like #{ClassName.method_name}
-        if (dotIndex >= 0) {
+        if (dotIndex >= 0 && root != null) {
             res.add(resolveFakerObjectAndMethod(root, directive, dotIndex, args));
         }
 
@@ -1155,7 +1159,10 @@ public class FakeValuesService {
                      InvocationTargetException | NoSuchMethodException | NoSuchMethodRuntimeException e) {
                 Throwable cause = unwrap(e);
                 Level level = cause instanceof IllegalArgumentException || cause instanceof NoSuchMethodException || cause instanceof NoSuchMethodRuntimeException ? FINE : SEVERE;
-                LOG.log(level, "Unable to coerce " + args[i] + " to " + toType.getSimpleName() + " via " + toType.getSimpleName() + "(String) constructor", e);
+                // Overload resolution tries every candidate, so failures are common: only build the message when it is logged
+                final String arg = args[i];
+                final String typeName = toType.getSimpleName();
+                LOG.log(level, e, () -> "Unable to coerce %s to %s via %s(String) constructor".formatted(arg, typeName, typeName));
                 return null;
             }
         }

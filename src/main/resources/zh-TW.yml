@@ -26,3 +26,8 @@ zh-TW:
         - "#{last_name}#{first_name}"
       name_with_middle: # Chinese names don't have middle names or spaces
         - "#{name}"
+
+    gender:
+      types: ["未知的性別", "男性", "女性", "未說明的性別"]
+      binary_types: ["男性", "女性"]
+      short_binary_types: ["男", "女"]
