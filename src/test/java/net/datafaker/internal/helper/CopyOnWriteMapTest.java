@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CopyOnWriteMapTest {
     @Test
@@ -55,6 +57,7 @@ class CopyOnWriteMapTest {
         assertThat(entries).hasSize(workers * entriesPerWorker);
         assertThat(total).containsEntry("count", workers * entriesPerWorker);
     }
+
     @Test
     void getOrDefaultAcceptsANullDefault() {
         var map = new CopyOnWriteMap<String, String>(HashMap::new);
@@ -107,6 +110,18 @@ class CopyOnWriteMapTest {
 
         assertThat(map).containsEntry("a", 10).containsEntry("b", 20);
         assertThat(before).extracting(Map.Entry::getValue).containsExactlyInAnyOrder(1, 2);
+    }
+
+    @Test
+    void replaceAllDoesNotOverwriteChangesMadeByItsFunction() {
+        var map = new CopyOnWriteMap<String, Integer>(HashMap::new);
+        map.put("a", 1);
+
+        assertThatThrownBy(() -> map.replaceAll((key, value) -> {
+            map.put("b", 2);
+            return value * 10;
+        })).isInstanceOf(ConcurrentModificationException.class);
+        assertThat(map).containsExactlyInAnyOrderEntriesOf(Map.of("a", 1, "b", 2));
     }
 
     @Test

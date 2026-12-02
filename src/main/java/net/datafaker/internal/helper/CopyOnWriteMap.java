@@ -1,6 +1,7 @@
 package net.datafaker.internal.helper;
 
 import java.util.Collection;
+import java.util.ConcurrentModificationException;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -104,9 +105,13 @@ public class CopyOnWriteMap<K, V> implements Map<K, V> {
     @Override
     public synchronized void replaceAll(BiFunction<? super K, ? super V, ? extends V> function) {
         requireNonNull(function);
+        Map<K, V> snapshot = map;
         Map<K, V> newMap = mapSupplier.get();
-        newMap.putAll(map);
+        newMap.putAll(snapshot);
         newMap.replaceAll(function);
+        if (map != snapshot) {
+            throw new ConcurrentModificationException();
+        }
         map = newMap;
     }
 
