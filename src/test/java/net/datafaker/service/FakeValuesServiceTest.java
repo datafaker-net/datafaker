@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -254,6 +255,77 @@ class FakeValuesServiceTest {
         final List<SingletonLocale> chain = context.localeChain(Locale.SIMPLIFIED_CHINESE);
 
         assertThat(chain).map(SingletonLocale::getLocale).contains(Locale.SIMPLIFIED_CHINESE, Locale.CHINESE, Locale.ENGLISH);
+    }
+
+    @Test
+    void choosesBetweenVarargsOverloadsWithDifferentParameterCounts() {
+        assertThat(new JoinerFaker().expression("#{Joiner.join 'a','b','c'}")).isEqualTo("a+b,c");
+    }
+
+    @Test
+    void prefersMoreFixedParametersWhenEffectiveTypesAreTheSame() throws ReflectiveOperationException {
+        Method varargsOnly = Joiner.class.getMethod("join", String[].class);
+        Method firstAndVarargs = Joiner.class.getMethod("join", String.class, String[].class);
+        String[] args = {"a", "b"};
+
+        assertThat(fakeValuesService.selectAccessor(List.of(varargsOnly, firstAndVarargs), args).method()).isEqualTo(firstAndVarargs);
+        assertThat(fakeValuesService.selectAccessor(List.of(firstAndVarargs, varargsOnly), args).method()).isEqualTo(firstAndVarargs);
+    }
+
+    @Test
+    void aMoreSpecificSharedParameterWinsOverMoreFixedParameters() throws ReflectiveOperationException {
+        Method stringFirst = Joiner.class.getMethod("join", String.class, String[].class);
+        Method charSequenceFirst = Joiner.class.getMethod("join", CharSequence.class, String.class, String.class, String[].class);
+        String[] args = {"a", "b", "c", "d"};
+
+        assertThat(fakeValuesService.selectAccessor(List.of(stringFirst, charSequenceFirst), args).method()).isEqualTo(stringFirst);
+        assertThat(fakeValuesService.selectAccessor(List.of(charSequenceFirst, stringFirst), args).method()).isEqualTo(stringFirst);
+    }
+
+    @Test
+    void selectsTheSameOverloadForEveryOrderOfThreeApplicableMethods() throws ReflectiveOperationException {
+        Method a = Joiner.class.getMethod("join", String.class, String[].class);
+        Method b = Joiner.class.getMethod("join", Choice.class, String.class, String[].class);
+        Method c = Joiner.class.getMethod("join", CharSequence.class, String.class, String.class, String[].class);
+        String[] args = {"ON", "a", "b", "c"};
+
+        for (List<Method> methods : List.of(List.of(a, b, c), List.of(a, c, b), List.of(b, a, c),
+                                            List.of(b, c, a), List.of(c, a, b), List.of(c, b, a))) {
+            assertThat(fakeValuesService.selectAccessor(methods, args).method()).isEqualTo(b);
+        }
+        assertThat(new JoinerFaker().expression("#{Joiner.join 'ON','a','b','c'}")).isEqualTo("ON:a:b,c");
+    }
+
+    public enum Choice {
+        ON
+    }
+
+    public static class Joiner extends AbstractProvider<BaseProviders> {
+        Joiner(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String join(String... parts) {
+            return String.join(",", parts);
+        }
+
+        public String join(String first, String... rest) {
+            return first + "+" + String.join(",", rest);
+        }
+
+        public String join(Choice choice, String second, String... rest) {
+            return choice + ":" + second + ":" + String.join(",", rest);
+        }
+
+        public String join(CharSequence first, String second, String third, String... rest) {
+            return first + "-" + second + "-" + third + "-" + String.join(",", rest);
+        }
+    }
+
+    public static class JoinerFaker extends BaseFaker {
+        public Joiner joiner() {
+            return getProvider(Joiner.class, Joiner::new);
+        }
     }
 
     @Test

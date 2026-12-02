@@ -31,6 +31,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -53,7 +54,7 @@ import static java.util.logging.Level.SEVERE;
 import static net.datafaker.transformations.Field.field;
 
 public class FakeValuesService {
-    private static final Class<?>[] PRIMITIVES = {Byte.TYPE, Short.TYPE, Integer.TYPE, Long.TYPE, Float.TYPE, Double.TYPE};
+    private static final List<Class<?>> PRIMITIVES = List.of(Byte.TYPE, Short.TYPE, Integer.TYPE, Long.TYPE, Float.TYPE, Double.TYPE);
     private static final char[] DIGITS = "0123456789".toCharArray();
     private static final String[] EMPTY_ARRAY = new String[0];
     private static final Logger LOG = Logger.getLogger(FakeValuesService.class.getName());
@@ -1003,60 +1004,71 @@ public class FakeValuesService {
         }
         LOG.fine(() -> "Found accessor named %s on %s in cache: %s".formatted(accessorName, clazz.getSimpleName(), methods));
 
-        Method mostRestrictive = null;
-        Object[] coercedArgumentsForMostRestrictive = null;
-        for (Method current : methods) {
-            if (current.getParameterCount() == args.length || current.getParameterCount() < args.length && current.isVarArgs()) {
-                final Object[] coercedArguments = args.length == 0 ? EMPTY_ARRAY : coerceArguments(current, args);
-                if (coercedArguments != null && rightIsMostRestrictive(mostRestrictive, current)) {
-                        mostRestrictive = current;
-                        coercedArgumentsForMostRestrictive = coercedArguments;
-                    }
-                }
+        MethodAndCoercedArgs selected = selectAccessor(methods, args);
+        if (selected == null) {
+            LOG.fine(() -> "Didn't find accessor named %s on %s with args %s (methods=%s)".formatted(accessorName, clazz.getSimpleName(), Arrays.toString(args), methods));
         }
-        if (mostRestrictive != null) {
-            return new MethodAndCoercedArgs(mostRestrictive, coercedArgumentsForMostRestrictive);
-        }
-        LOG.fine(() -> "Didn't find accessor named %s on %s with args %s (methods=%s)".formatted(accessorName, clazz.getSimpleName(), Arrays.toString(args), methods));
-        return null;
+        return selected;
     }
 
-    private static boolean rightIsMostRestrictive(Method method1, Method method2) {
-        if (method1 == null && method2 == null) {
-            throw new NullPointerException("Both methods are null");
-        }
-        if (method2 == null) {
-            return false;
-        }
-        if (method1 == null) {
-            return true;
-        }
-        Class<?>[] parameterTypes1 = method1.getParameterTypes();
-        Class<?>[] parameterTypes2 = method2.getParameterTypes();
-        for (int j = 0; j < parameterTypes1.length; j++) {
-            if (parameterTypes1[j] == parameterTypes2[j]) {
-                continue;
-            }
-            if (parameterTypes1[j].isPrimitive() && !parameterTypes2[j].isPrimitive()) {
-                return false;
-            }
-            if (!parameterTypes1[j].isPrimitive() && parameterTypes2[j].isPrimitive()) {
-                return true;
-            }
-            if (parameterTypes1[j].isPrimitive()) {
-                for (Class<?> primitive: PRIMITIVES) {
-                    if (primitive == parameterTypes1[j]) {
-                        return false;
-                    } else if (primitive == parameterTypes2[j]) {
-                        return true;
-                    }
+    @Nullable
+    MethodAndCoercedArgs selectAccessor(Collection<Method> methods, String[] args) {
+        List<MethodAndCoercedArgs> applicable = new ArrayList<>(methods.size());
+        int positions = 0;
+        for (Method method : methods) {
+            int parameterCount = method.getParameterCount();
+            if (parameterCount == args.length || parameterCount < args.length && method.isVarArgs()) {
+                Object[] coerced = args.length == 0 ? EMPTY_ARRAY : coerceArguments(method, args);
+                if (coerced != null) {
+                    applicable.add(new MethodAndCoercedArgs(method, coerced));
+                    positions = Math.max(positions, parameterCount);
                 }
             }
-            if (parameterTypes1[j].isAssignableFrom(parameterTypes2[j])) {
+        }
+        if (applicable.size() < 2) {
+            return applicable.isEmpty() ? null : applicable.get(0);
+        }
+        // At each position, discard less specific types across all remaining candidates before considering the next
+        // argument. Mixing arity and specificity in a pairwise comparison can make the preference cyclic.
+        List<MethodAndCoercedArgs> candidates = applicable;
+        for (int i = 0; i < positions && candidates.size() > 1; i++) {
+            int position = i;
+            var remaining = candidates;
+            candidates = remaining.stream().filter(candidate -> {
+                Class<?> type = parameterTypeAt(candidate.method(), position);
+                return remaining.stream().noneMatch(other -> moreSpecific(parameterTypeAt(other.method(), position), type));
+            }).toList();
+        }
+        return candidates.stream().min(Comparator
+            .<MethodAndCoercedArgs>comparingInt(candidate -> fixedParameterCount(candidate.method())).reversed()
+            .thenComparing(candidate -> candidate.method().toString())).orElse(null);
+    }
+
+    private static int fixedParameterCount(Method method) {
+        return method.getParameterCount() - (method.isVarArgs() ? 1 : 0);
+    }
+
+    private static Class<?> parameterTypeAt(Method method, int position) {
+        Class<?>[] parameters = method.getParameterTypes();
+        if (method.isVarArgs() && position >= parameters.length - 1) {
+            return parameters[parameters.length - 1].getComponentType();
+        }
+        return parameters[position];
+    }
+
+    private static boolean moreSpecific(Class<?> candidate, Class<?> other) {
+        if (candidate == other) {
+            return false;
+        }
+        if (candidate.isPrimitive()) {
+            if (!other.isPrimitive()) {
                 return true;
             }
+            int candidateRank = PRIMITIVES.indexOf(candidate);
+            int otherRank = PRIMITIVES.indexOf(other);
+            return candidateRank >= 0 && (otherRank < 0 || candidateRank < otherRank);
         }
-        return false;
+        return other.isAssignableFrom(candidate);
     }
 
     private String removeUnderscoreChars(String string) {
@@ -1195,8 +1207,8 @@ public class FakeValuesService {
      * this is useful as we get to find the method and coerce the arguments in one
      * shot, returning both when successful.  This saves us from doing it more than once (coercing args).
      */
-    private record MethodAndCoercedArgs(Method method, Object[] coerced) {
-        private MethodAndCoercedArgs {
+    record MethodAndCoercedArgs(Method method, Object[] coerced) {
+        MethodAndCoercedArgs {
             requireNonNull(method, "method cannot be null");
             requireNonNull(coerced, "coerced arguments cannot be null");
         }
