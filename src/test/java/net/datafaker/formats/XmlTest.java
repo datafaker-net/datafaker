@@ -12,14 +12,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 
 import static net.datafaker.TestStrings.lines;
 import static net.datafaker.transformations.Field.compositeField;
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.of;
 
 class XmlTest {
@@ -162,6 +167,65 @@ class XmlTest {
         assertThat(xml).isNotEmpty();
         int numberOfLines = getNumberOfLines(xml);
         assertThat(numberOfLines).isEqualTo(23);
+    }
+
+    @Test
+    void writesNonStringValuesAsText() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(
+            compositeField("person", new Field[]{
+                field("id", () -> 7),
+                field("active", () -> true),
+                field(null, () -> 42)}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person id=\"7\" active=\"true\">42</person>");
+    }
+
+    @Test
+    void skipsNullAttributes() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(
+            compositeField("person", new Field[]{
+                field("nickname", () -> null),
+                field(null, () -> "Ann")}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person>Ann</person>");
+    }
+
+    @Test
+    void indentationRecoversAfterAFieldThrows() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().pretty(true).build();
+        Schema<Object, Object> failing = Schema.of(field("root", () -> List.of(
+            field("child", () -> {
+                throw new IllegalStateException("boom");
+            }))));
+        Schema<Object, Object> nested = Schema.of(field("root", () -> List.of(field("child", () -> "value"))));
+        String expected = xmlTransformer.generate(nested, 1).toString();
+
+        assertThatThrownBy(() -> xmlTransformer.generate(failing, 1)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(xmlTransformer.generate(nested, 1)).hasToString(expected);
+    }
+
+    @Test
+    void sharedTransformerProducesTheSameXmlOnEveryThread() throws Exception {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().pretty(true).build();
+        Schema<Object, Object> nested = Schema.of(field("a", () -> List.of(
+            field("b", () -> List.of(field("c", () -> List.of(field("d", () -> "value"))))))));
+        String expected = xmlTransformer.generate(nested, 1).toString();
+
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<String>> results = new ArrayList<>();
+            for (int i = 0; i < 2_000; i++) {
+                results.add(executor.submit(() -> xmlTransformer.generate(nested, 1).toString()));
+            }
+            for (Future<String> result : results) {
+                assertThat(result.get()).isEqualTo(expected);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     private static int getNumberOfLines(String xml) {

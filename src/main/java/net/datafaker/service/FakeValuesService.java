@@ -2,6 +2,7 @@ package net.datafaker.service;
 
 import com.github.curiousoddman.rgxgen.RgxGen;
 import net.datafaker.internal.helper.CopyOnWriteMap;
+import net.datafaker.internal.helper.NestedJsonExpression;
 import net.datafaker.internal.helper.SingletonLocale;
 import net.datafaker.providers.base.AbstractProvider;
 import net.datafaker.providers.base.Address;
@@ -30,6 +31,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -52,7 +54,7 @@ import static java.util.logging.Level.SEVERE;
 import static net.datafaker.transformations.Field.field;
 
 public class FakeValuesService {
-    private static final Class<?>[] PRIMITIVES = {Byte.TYPE, Short.TYPE, Integer.TYPE, Long.TYPE, Float.TYPE, Double.TYPE};
+    private static final List<Class<?>> PRIMITIVES = List.of(Byte.TYPE, Short.TYPE, Integer.TYPE, Long.TYPE, Float.TYPE, Double.TYPE);
     private static final char[] DIGITS = "0123456789".toCharArray();
     private static final String[] EMPTY_ARRAY = new String[0];
     private static final Logger LOG = Logger.getLogger(FakeValuesService.class.getName());
@@ -183,7 +185,8 @@ public class FakeValuesService {
      */
     @Nullable
     public String fetchString(String key, FakerContext context) {
-        return (String) fetch(key, context);
+        Object value = fetch(key, context);
+        return value == null ? null : value.toString();
     }
 
     private record SafeFetchResolver(FakeValuesService service, String simpleDirective, FakerContext context)
@@ -218,26 +221,26 @@ public class FakeValuesService {
     }
 
     @Nullable
-    @SuppressWarnings("unchecked")
     private String asString(@Nullable Object o, FakerContext context, @Nullable String defaultIfNull) {
-        String str;
         if (o == null) return defaultIfNull;
         if (o instanceof WeightedYamlValues weighted) {
             o = weighted.select(context.getRandomService());
         }
         if (o instanceof List<?> list) {
-            final List<String> values = (List<String>) list;
-            final int size = values.size();
-            return switch (size) {
-                case 0 -> defaultIfNull;
-                case 1 -> values.get(0);
-                default -> values.get(context.getRandomService().nextInt(size));
+            final int size = list.size();
+            final Object value = switch (size) {
+                case 0 -> null;
+                case 1 -> list.get(0);
+                default -> list.get(context.getRandomService().nextInt(size));
             };
-        } else if (isSlashDelimitedRegex(str = o.toString())) {
-            return "#{regexify '%s'}".formatted(trimRegexSlashes(str));
-        } else {
-            return (String) o;
+            // YAML lists may hold numbers or booleans as well as strings
+            return value == null ? defaultIfNull : value.toString();
         }
+        final String str = o.toString();
+        if (isSlashDelimitedRegex(str)) {
+            return "#{regexify '%s'}".formatted(trimRegexSlashes(str));
+        }
+        return str;
     }
 
     /**
@@ -571,7 +574,8 @@ public class FakeValuesService {
         List<SimpleField<Object, ?>> fields = new ArrayList<>();
         for (int i = 0; i < fieldExpressions.length; i += 2) {
             final int index = i;
-            fields.add(field(fieldExpressions[index], () -> fieldExpressions[index + 1]));
+            final Object value = NestedJsonExpression.of(fieldExpressions[index + 1]);
+            fields.add(field(fieldExpressions[index], () -> value));
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
         return JSON_TRANSFORMER.generate(schema, 1);
@@ -591,10 +595,11 @@ public class FakeValuesService {
             final int index = i;
             if (fieldExpressions[i] != null && Integer.parseInt(fieldExpressions[index]) > 0) {
                 Object[] objects = new Object[Integer.parseInt(fieldExpressions[index])];
-                Arrays.fill(objects, fieldExpressions[index + 2]);
+                Arrays.fill(objects, NestedJsonExpression.of(fieldExpressions[index + 2]));
                 fields.add(field(fieldExpressions[index + 1], () -> objects));
             } else {
-                fields.add(field(fieldExpressions[index + 1], () -> fieldExpressions[index + 2]));
+                final Object value = NestedJsonExpression.of(fieldExpressions[index + 2]);
+                fields.add(field(fieldExpressions[index + 1], () -> value));
             }
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
@@ -737,7 +742,7 @@ public class FakeValuesService {
         return list.toArray(EMPTY_ARRAY);
     }
 
-    private Object resExp(String directive, String[] args, Object current, ProviderRegistration root, FakerContext context,
+    private Object resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
                           SingletonLocale locale, String expr, Map<String, RegExpContext> resolvers) {
         Object res = resolveExpression(directive, args, current, root, context);
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
@@ -776,7 +781,7 @@ public class FakeValuesService {
      *   <li>Search for keys in yaml file by transforming object reference to yaml reference</li>
      * </ul>
      */
-    private Object resolveExpression(String directive, String[] args, Object current, ProviderRegistration root, FakerContext context) {
+    private Object resolveExpression(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
         if (directive.isEmpty()) {
             return directive;
         }
@@ -796,7 +801,7 @@ public class FakeValuesService {
                 }
                 res.add(resolveFromMethodOn(current, directive, args));
             }
-            if (dotIndex > 0) {
+            if (dotIndex > 0 && root != null) {
                 String providerClassName = directive.substring(0, dotIndex);
                 String methodName = directive.substring(dotIndex + 1);
                 AbstractProvider<?> ap = root.getProvider(providerClassName);
@@ -824,7 +829,7 @@ public class FakeValuesService {
         }
 
         // Resolve Faker Object method references like #{ClassName.method_name}
-        if (dotIndex >= 0) {
+        if (dotIndex >= 0 && root != null) {
             res.add(resolveFakerObjectAndMethod(root, directive, dotIndex, args));
         }
 
@@ -999,66 +1004,71 @@ public class FakeValuesService {
         }
         LOG.fine(() -> "Found accessor named %s on %s in cache: %s".formatted(accessorName, clazz.getSimpleName(), methods));
 
-        Method mostRestrictive = null;
-        Object[] coercedArgumentsForMostRestrictive = null;
-        for (Method current : methods) {
-            if (current.getParameterCount() == args.length || current.getParameterCount() < args.length && current.isVarArgs()) {
-                final Object[] coercedArguments = args.length == 0 ? EMPTY_ARRAY : coerceArguments(current, args);
-                if (coercedArguments != null && rightIsMostRestrictive(mostRestrictive, current)) {
-                        mostRestrictive = current;
-                        coercedArgumentsForMostRestrictive = coercedArguments;
-                    }
-                }
+        MethodAndCoercedArgs selected = selectAccessor(methods, args);
+        if (selected == null) {
+            LOG.fine(() -> "Didn't find accessor named %s on %s with args %s (methods=%s)".formatted(accessorName, clazz.getSimpleName(), Arrays.toString(args), methods));
         }
-        if (mostRestrictive != null) {
-            return new MethodAndCoercedArgs(mostRestrictive, coercedArgumentsForMostRestrictive);
-        }
-        LOG.fine(() -> "Didn't find accessor named %s on %s with args %s (methods=%s)".formatted(accessorName, clazz.getSimpleName(), Arrays.toString(args), methods));
-        return null;
+        return selected;
     }
 
-    static boolean rightIsMostRestrictive(@Nullable Method method1, @Nullable Method method2) {
-        if (method1 == null && method2 == null) {
-            throw new NullPointerException("Both methods are null");
-        }
-        if (method2 == null) {
-            return false;
-        }
-        if (method1 == null) {
-            return true;
-        }
-        Class<?>[] parameterTypes1 = method1.getParameterTypes();
-        Class<?>[] parameterTypes2 = method2.getParameterTypes();
-        // Varargs overloads can match the same arguments with different parameter counts
-        final int commonLength = Math.min(parameterTypes1.length, parameterTypes2.length);
-        for (int j = 0; j < commonLength; j++) {
-            if (parameterTypes1[j] == parameterTypes2[j]) {
-                continue;
-            }
-            if (parameterTypes1[j].isPrimitive() && !parameterTypes2[j].isPrimitive()) {
-                return false;
-            }
-            if (!parameterTypes1[j].isPrimitive() && parameterTypes2[j].isPrimitive()) {
-                return true;
-            }
-            if (parameterTypes1[j].isPrimitive()) {
-                for (Class<?> primitive: PRIMITIVES) {
-                    if (primitive == parameterTypes1[j]) {
-                        return false;
-                    } else if (primitive == parameterTypes2[j]) {
-                        return true;
-                    }
+    @Nullable
+    MethodAndCoercedArgs selectAccessor(Collection<Method> methods, String[] args) {
+        List<MethodAndCoercedArgs> applicable = new ArrayList<>(methods.size());
+        int positions = 0;
+        for (Method method : methods) {
+            int parameterCount = method.getParameterCount();
+            if (parameterCount == args.length || parameterCount < args.length && method.isVarArgs()) {
+                Object[] coerced = args.length == 0 ? EMPTY_ARRAY : coerceArguments(method, args);
+                if (coerced != null) {
+                    applicable.add(new MethodAndCoercedArgs(method, coerced));
+                    positions = Math.max(positions, parameterCount);
                 }
             }
-            if (parameterTypes1[j].isAssignableFrom(parameterTypes2[j])) {
+        }
+        if (applicable.size() < 2) {
+            return applicable.isEmpty() ? null : applicable.get(0);
+        }
+        // At each position, discard less specific types across all remaining candidates before considering the next
+        // argument. Mixing arity and specificity in a pairwise comparison can make the preference cyclic.
+        List<MethodAndCoercedArgs> candidates = applicable;
+        for (int i = 0; i < positions && candidates.size() > 1; i++) {
+            int position = i;
+            var remaining = candidates;
+            candidates = remaining.stream().filter(candidate -> {
+                Class<?> type = parameterTypeAt(candidate.method(), position);
+                return remaining.stream().noneMatch(other -> moreSpecific(parameterTypeAt(other.method(), position), type));
+            }).toList();
+        }
+        return candidates.stream().min(Comparator
+            .<MethodAndCoercedArgs>comparingInt(candidate -> fixedParameterCount(candidate.method())).reversed()
+            .thenComparing(candidate -> candidate.method().toString())).orElse(null);
+    }
+
+    private static int fixedParameterCount(Method method) {
+        return method.getParameterCount() - (method.isVarArgs() ? 1 : 0);
+    }
+
+    private static Class<?> parameterTypeAt(Method method, int position) {
+        Class<?>[] parameters = method.getParameterTypes();
+        if (method.isVarArgs() && position >= parameters.length - 1) {
+            return parameters[parameters.length - 1].getComponentType();
+        }
+        return parameters[position];
+    }
+
+    private static boolean moreSpecific(Class<?> candidate, Class<?> other) {
+        if (candidate == other) {
+            return false;
+        }
+        if (candidate.isPrimitive()) {
+            if (!other.isPrimitive()) {
                 return true;
             }
-            if (parameterTypes2[j].isAssignableFrom(parameterTypes1[j])) {
-                return false;
-            }
+            int candidateRank = PRIMITIVES.indexOf(candidate);
+            int otherRank = PRIMITIVES.indexOf(other);
+            return candidateRank >= 0 && (otherRank < 0 || candidateRank < otherRank);
         }
-        // Only when the shared parameters don't decide, prefer the overload with more fixed parameters
-        return parameterTypes2.length > parameterTypes1.length;
+        return other.isAssignableFrom(candidate);
     }
 
     private String removeUnderscoreChars(String string) {
@@ -1161,7 +1171,10 @@ public class FakeValuesService {
                      InvocationTargetException | NoSuchMethodException | NoSuchMethodRuntimeException e) {
                 Throwable cause = unwrap(e);
                 Level level = cause instanceof IllegalArgumentException || cause instanceof NoSuchMethodException || cause instanceof NoSuchMethodRuntimeException ? FINE : SEVERE;
-                LOG.log(level, "Unable to coerce " + args[i] + " to " + toType.getSimpleName() + " via " + toType.getSimpleName() + "(String) constructor", e);
+                // Overload resolution tries every candidate, so failures are common: only build the message when it is logged
+                final String arg = args[i];
+                final String typeName = toType.getSimpleName();
+                LOG.log(level, e, () -> "Unable to coerce %s to %s via %s(String) constructor".formatted(arg, typeName, typeName));
                 return null;
             }
         }
@@ -1194,8 +1207,8 @@ public class FakeValuesService {
      * this is useful as we get to find the method and coerce the arguments in one
      * shot, returning both when successful.  This saves us from doing it more than once (coercing args).
      */
-    private record MethodAndCoercedArgs(Method method, Object[] coerced) {
-        private MethodAndCoercedArgs {
+    record MethodAndCoercedArgs(Method method, Object[] coerced) {
+        MethodAndCoercedArgs {
             requireNonNull(method, "method cannot be null");
             requireNonNull(coerced, "coerced arguments cannot be null");
         }

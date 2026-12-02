@@ -153,6 +153,25 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void customYamlNumbersAndBooleansResolveAsStrings(@TempDir Path tempDir) throws IOException {
+        Path numbers = Files.writeString(tempDir.resolve("numbers.yml"), """
+            en:
+              faker:
+                numeric_values:
+                  single: 5
+                  enabled: true
+                  several: [7, 7]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, numbers);
+
+        assertThat(custom.expression("#{numeric_values.single}")).isEqualTo("5");
+        assertThat(custom.expression("#{numeric_values.enabled}")).isEqualTo("true");
+        assertThat(custom.expression("#{numeric_values.several}")).isEqualTo("7");
+        assertThat(custom.fakeValuesService().fetchString("numeric_values.several", custom.getContext())).isEqualTo("7");
+    }
+
+    @Test
     void customYamlReplacesWarmedLocaleFallbacks(@TempDir Path tempDir) throws IOException {
         Faker german = new Faker(Locale.GERMANY);
         FakeValuesService service = german.fakeValuesService();
@@ -222,26 +241,63 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void resolvesQualifiedDirectivesFromYamlWithoutARootFaker() {
+        Faker english = new Faker(Locale.ENGLISH);
+        FakeValuesService service = english.fakeValuesService();
+
+        String name = service.resolve("name.name", null, null, () -> "name.name is missing", english.getContext());
+
+        assertThat(name).isNotBlank().doesNotContain("#{");
+    }
+
+    @Test
+    void testLocaleChain() {
+        final List<SingletonLocale> chain = context.localeChain(Locale.SIMPLIFIED_CHINESE);
+
+        assertThat(chain).map(SingletonLocale::getLocale).contains(Locale.SIMPLIFIED_CHINESE, Locale.CHINESE, Locale.ENGLISH);
+    }
+
+    @Test
     void choosesBetweenVarargsOverloadsWithDifferentParameterCounts() {
         assertThat(new JoinerFaker().expression("#{Joiner.join 'a','b','c'}")).isEqualTo("a+b,c");
     }
 
     @Test
-    void comparesOverloadsWithDifferentParameterCountsInEitherOrder() throws NoSuchMethodException {
+    void prefersMoreFixedParametersWhenEffectiveTypesAreTheSame() throws ReflectiveOperationException {
         Method varargsOnly = Joiner.class.getMethod("join", String[].class);
         Method firstAndVarargs = Joiner.class.getMethod("join", String.class, String[].class);
+        String[] args = {"a", "b"};
 
-        assertThat(FakeValuesService.rightIsMostRestrictive(varargsOnly, firstAndVarargs)).isTrue();
-        assertThat(FakeValuesService.rightIsMostRestrictive(firstAndVarargs, varargsOnly)).isFalse();
+        assertThat(fakeValuesService.selectAccessor(List.of(varargsOnly, firstAndVarargs), args).method()).isEqualTo(firstAndVarargs);
+        assertThat(fakeValuesService.selectAccessor(List.of(firstAndVarargs, varargsOnly), args).method()).isEqualTo(firstAndVarargs);
     }
 
     @Test
-    void aMoreSpecificSharedParameterWinsOverMoreFixedParameters() throws NoSuchMethodException {
+    void aMoreSpecificSharedParameterWinsOverMoreFixedParameters() throws ReflectiveOperationException {
         Method stringFirst = Joiner.class.getMethod("join", String.class, String[].class);
-        Method charSequenceFirst = Joiner.class.getMethod("join", CharSequence.class, String.class, String[].class);
+        Method charSequenceFirst = Joiner.class.getMethod("join", CharSequence.class, String.class, String.class, String[].class);
+        String[] args = {"a", "b", "c", "d"};
 
-        assertThat(FakeValuesService.rightIsMostRestrictive(charSequenceFirst, stringFirst)).isTrue();
-        assertThat(FakeValuesService.rightIsMostRestrictive(stringFirst, charSequenceFirst)).isFalse();
+        assertThat(fakeValuesService.selectAccessor(List.of(stringFirst, charSequenceFirst), args).method()).isEqualTo(stringFirst);
+        assertThat(fakeValuesService.selectAccessor(List.of(charSequenceFirst, stringFirst), args).method()).isEqualTo(stringFirst);
+    }
+
+    @Test
+    void selectsTheSameOverloadForEveryOrderOfThreeApplicableMethods() throws ReflectiveOperationException {
+        Method a = Joiner.class.getMethod("join", String.class, String[].class);
+        Method b = Joiner.class.getMethod("join", Choice.class, String.class, String[].class);
+        Method c = Joiner.class.getMethod("join", CharSequence.class, String.class, String.class, String[].class);
+        String[] args = {"ON", "a", "b", "c"};
+
+        for (List<Method> methods : List.of(List.of(a, b, c), List.of(a, c, b), List.of(b, a, c),
+                                            List.of(b, c, a), List.of(c, a, b), List.of(c, b, a))) {
+            assertThat(fakeValuesService.selectAccessor(methods, args).method()).isEqualTo(b);
+        }
+        assertThat(new JoinerFaker().expression("#{Joiner.join 'ON','a','b','c'}")).isEqualTo("ON:a:b,c");
+    }
+
+    public enum Choice {
+        ON
     }
 
     public static class Joiner extends AbstractProvider<BaseProviders> {
@@ -257,8 +313,12 @@ class FakeValuesServiceTest {
             return first + "+" + String.join(",", rest);
         }
 
-        public String join(CharSequence first, String second, String... rest) {
-            return first + "-" + second + "-" + String.join(",", rest);
+        public String join(Choice choice, String second, String... rest) {
+            return choice + ":" + second + ":" + String.join(",", rest);
+        }
+
+        public String join(CharSequence first, String second, String third, String... rest) {
+            return first + "-" + second + "-" + third + "-" + String.join(",", rest);
         }
     }
 
@@ -266,13 +326,6 @@ class FakeValuesServiceTest {
         public Joiner joiner() {
             return getProvider(Joiner.class, Joiner::new);
         }
-    }
-
-    @Test
-    void testLocaleChain() {
-        final List<SingletonLocale> chain = context.localeChain(Locale.SIMPLIFIED_CHINESE);
-
-        assertThat(chain).map(SingletonLocale::getLocale).contains(Locale.SIMPLIFIED_CHINESE, Locale.CHINESE, Locale.ENGLISH);
     }
 
     @Test
