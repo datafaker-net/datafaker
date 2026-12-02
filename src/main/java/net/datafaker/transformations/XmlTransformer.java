@@ -113,7 +113,11 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
             } else {
                 sb.append(">");
                 for (Object xmlNodeElem : children) {
-                    apply(input, sb, (Field<IN, ?>) xmlNodeElem, depth + 1);
+                    if (!(xmlNodeElem instanceof Field<?, ?> child)) {
+                        throw new IllegalArgumentException("XML tag <" + tag + "> must contain only fields, but got: "
+                            + (xmlNodeElem == null ? "null" : xmlNodeElem.getClass().getName()));
+                    }
+                    apply(input, sb, (Field<IN, ?>) child, depth + 1);
                 }
                 if (pretty) {
                     sb.append(System.lineSeparator()).append(offset(depth));

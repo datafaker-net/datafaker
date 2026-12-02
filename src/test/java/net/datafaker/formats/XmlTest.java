@@ -15,9 +15,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static net.datafaker.TestStrings.lines;
@@ -210,22 +212,63 @@ class XmlTest {
     @Test
     void sharedTransformerProducesTheSameXmlOnEveryThread() throws Exception {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().pretty(true).build();
-        Schema<Object, Object> nested = Schema.of(field("a", () -> List.of(
-            field("b", () -> List.of(field("c", () -> List.of(field("d", () -> "value"))))))));
+        Schema<Object, Object> nested = Schema.of(nestedField("n", 6, 3));
         String expected = xmlTransformer.generate(nested, 1).toString();
 
-        ExecutorService executor = Executors.newFixedThreadPool(8);
+        int threads = 8;
+        CyclicBarrier start = new CyclicBarrier(threads);
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
         try {
-            List<Future<String>> results = new ArrayList<>();
-            for (int i = 0; i < 2_000; i++) {
-                results.add(executor.submit(() -> xmlTransformer.generate(nested, 1).toString()));
+            List<Future<List<String>>> results = new ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                results.add(executor.submit(() -> {
+                    start.await(30, TimeUnit.SECONDS);
+                    List<String> xmls = new ArrayList<>();
+                    for (int i = 0; i < 50; i++) {
+                        xmls.add(xmlTransformer.generate(nested, 1).toString());
+                    }
+                    return xmls;
+                }));
             }
-            for (Future<String> result : results) {
-                assertThat(result.get()).isEqualTo(expected);
+            for (Future<List<String>> result : results) {
+                assertThat(result.get(30, TimeUnit.SECONDS)).allMatch(expected::equals);
             }
         } finally {
             executor.shutdownNow();
+            executor.awaitTermination(10, TimeUnit.SECONDS);
         }
+        assertThat(executor.isTerminated()).isTrue();
+    }
+
+    @Test
+    void rejectsCollectionOfNonFieldValues() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("tags", () -> List.of("x", "y")));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML tag <tags> must contain only fields, but got: java.lang.String");
+    }
+
+    @Test
+    void rejectsCollectionWithNullElement() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("tags", () -> Collections.singletonList(null)));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML tag <tags> must contain only fields, but got: null");
+    }
+
+    private static Field<Object, Object> nestedField(String name, int depth, int width) {
+        if (depth == 0) {
+            return field(name, () -> "value");
+        }
+        List<Object> children = new ArrayList<>();
+        for (int i = 0; i < width; i++) {
+            children.add(nestedField(name + i, depth - 1, width));
+        }
+        return field(name, () -> children);
     }
 
     private static int getNumberOfLines(String xml) {
