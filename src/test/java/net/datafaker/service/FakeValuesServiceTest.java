@@ -385,6 +385,119 @@ class FakeValuesServiceTest {
         }
     }
 
+    @ParameterizedTest
+    @MethodSource("equallyApplicableOverloads")
+    void prefersTheNarrowerOverloadRegardlessOfOrder(Method expected, Method other, String arg) {
+        String[] args = {arg};
+        assertThat(fakeValuesService.selectAccessor(List.of(expected, other), args).method()).isEqualTo(expected);
+        assertThat(fakeValuesService.selectAccessor(List.of(other, expected), args).method()).isEqualTo(expected);
+    }
+
+    static Stream<Arguments> equallyApplicableOverloads() throws ReflectiveOperationException {
+        return Stream.of(
+            Arguments.of(overload("number", Integer.class), overload("number", Double.class), "1"),
+            Arguments.of(overload("number", Integer.class), overload("number", Long.class), "1"),
+            Arguments.of(overload("number", Integer.class), overload("number", long.class), "1"),
+            Arguments.of(overload("number", int.class), overload("number", Integer.class), "1"),
+            Arguments.of(overload("number", Long.class), overload("number", double.class), "1"),
+            Arguments.of(overload("choice", Choice.class), overload("choice", String.class), "ON"),
+            Arguments.of(overload("choice", Choice.class), overload("choice", CharSequence.class), "ON")
+        );
+    }
+
+    private static Method overload(String name, Class<?>... parameterTypes) throws NoSuchMethodException {
+        return Overloads.class.getMethod(name, parameterTypes);
+    }
+
+    @Test
+    void resolvesNarrowerOverloadsInExpressions() {
+        OverloadsFaker faker = new OverloadsFaker();
+        assertThat(faker.expression("#{Overloads.number '1'}")).isEqualTo("int 1");
+        assertThat(faker.expression("#{Overloads.choice 'ON'}")).isEqualTo("Choice ON");
+    }
+
+    @Test
+    void matchesAVarargsOverloadWithoutVarargs() {
+        assertThat(new JoinerFaker().expression("#{Joiner.join 'a'}")).isEqualTo("a+");
+        assertThat(new OverloadsFaker().expression("#{Overloads.sum}")).isEqualTo("0");
+    }
+
+    @Test
+    void prefersAFixedArityOverloadToAnEmptyVarargs() {
+        assertThat(new OverloadsFaker().expression("#{Overloads.values}")).isEqualTo("none");
+        assertThat(new OverloadsFaker().expression("#{Overloads.values 'a','b'}")).isEqualTo("a,b");
+    }
+
+    @Test
+    void coercesPrimitiveVarargs() {
+        assertThat(new OverloadsFaker().expression("#{Overloads.sum '1','2','3'}")).isEqualTo("6");
+        assertThat(new OverloadsFaker().expression("#{Overloads.initials 'a','b'}")).isEqualTo("ab");
+    }
+
+    public static class Overloads extends AbstractProvider<BaseProviders> {
+        Overloads(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String number(int value) {
+            return "int " + value;
+        }
+
+        public String number(long value) {
+            return "long " + value;
+        }
+
+        public String number(double value) {
+            return "double " + value;
+        }
+
+        public String number(Integer value) {
+            return "Integer " + value;
+        }
+
+        public String number(Long value) {
+            return "Long " + value;
+        }
+
+        public String number(Double value) {
+            return "Double " + value;
+        }
+
+        public String choice(String value) {
+            return "String " + value;
+        }
+
+        public String choice(CharSequence value) {
+            return "CharSequence " + value;
+        }
+
+        public String choice(Choice value) {
+            return "Choice " + value;
+        }
+
+        public String values() {
+            return "none";
+        }
+
+        public String values(String... values) {
+            return String.join(",", values);
+        }
+
+        public int sum(int... values) {
+            return java.util.Arrays.stream(values).sum();
+        }
+
+        public String initials(char... chars) {
+            return new String(chars);
+        }
+    }
+
+    public static class OverloadsFaker extends BaseFaker {
+        public Overloads overloads() {
+            return getProvider(Overloads.class, Overloads::new);
+        }
+    }
+
     @Test
     void testLocaleChainEnglish() {
         final List<SingletonLocale> chain = new FakerContext(Locale.ENGLISH, null).localeChain(Locale.ENGLISH);
