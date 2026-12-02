@@ -76,10 +76,10 @@ public interface ProviderRegistration {
      * "948" becomes "345"
      * "A19c" becomes "Z20d"
      *
-     * @param example The input string
-     * @return The output string based on the input pattern
+     * @param example the input string, or {@code null}
+     * @return the output string based on the input pattern, or {@code null} if the input is null
      */
-    String examplify(String example);
+    @Nullable String examplify(@Nullable String example);
 
     /**
      * Returns a string with the char2replace characters in the parameter replaced with random option from available options.
