@@ -111,10 +111,12 @@ public class RandomService {
 
     /**
      * Scales the underlying generator's sample by {@code max - min} and adds {@code min}.
-     * Floating-point rounding can produce {@code max} even when the generator's sample is less than one.
+     * The endpoints are used in the supplied order. If {@code min > max}, the sample moves from
+     * {@code min} down toward {@code max}. Floating-point rounding can produce {@code max}
+     * even when the generator's sample is less than one.
      *
-     * @param min the lower endpoint
-     * @param max the upper endpoint
+     * @param min the starting endpoint
+     * @param max the ending endpoint
      * @return the scaled sample
      */
     public double nextDouble(double min, double max) {

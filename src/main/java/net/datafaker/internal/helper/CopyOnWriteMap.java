@@ -25,6 +25,8 @@ import static java.util.Objects.requireNonNull;
  * it should be ok and moreover it will allow to have non-blocking reads.
  *
  * The supplier must create empty maps whose read operations do not modify them.
+ * If those maps support null values, {@link #putAll(Map)} and {@link #replaceAll(BiFunction)} can store them.
+ * {@link #getOrDefault(Object, Object)} preserves a stored null value. {@link #put(Object, Object)} requires a non-null value.
  */
 public class CopyOnWriteMap<K, V> implements Map<K, V> {
     private volatile Map<K, V> map;
