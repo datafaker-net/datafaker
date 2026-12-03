@@ -23,6 +23,7 @@ import java.util.concurrent.Callable;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 
 import static java.util.Objects.requireNonNull;
 
@@ -87,6 +88,13 @@ public class BaseFaker implements BaseProviders {
      */
     public <T> T doWith(Callable<T> callable, long seed) {
         return doWith(callable, null, new RandomService(new Random(seed)));
+    }
+
+    /**
+     * Runs the callable with a temporary, caller-supplied random generator on the calling thread.
+     */
+    public <T> T doWith(Callable<T> callable, RandomGenerator randomGenerator) {
+        return doWith(callable, null, new RandomService(requireNonNull(randomGenerator)));
     }
 
     /**
