@@ -385,6 +385,181 @@ class FakeValuesServiceTest {
         }
     }
 
+    @ParameterizedTest
+    @MethodSource("equallyApplicableOverloads")
+    void prefersTheNarrowerOverloadRegardlessOfOrder(Method expected, Method other, String arg) {
+        String[] args = {arg};
+        assertThat(fakeValuesService.selectAccessor(List.of(expected, other), args).method()).isEqualTo(expected);
+        assertThat(fakeValuesService.selectAccessor(List.of(other, expected), args).method()).isEqualTo(expected);
+    }
+
+    static Stream<Arguments> equallyApplicableOverloads() throws ReflectiveOperationException {
+        return Stream.of(
+            Arguments.of(overload("number", Integer.class), overload("number", Double.class), "1"),
+            Arguments.of(overload("number", Integer.class), overload("number", Long.class), "1"),
+            Arguments.of(overload("number", Integer.class), overload("number", long.class), "1"),
+            Arguments.of(overload("number", int.class), overload("number", Integer.class), "1"),
+            Arguments.of(overload("number", Long.class), overload("number", double.class), "1"),
+            Arguments.of(overload("choice", Choice.class), overload("choice", String.class), "ON"),
+            Arguments.of(overload("choice", Choice.class), overload("choice", CharSequence.class), "ON"),
+            Arguments.of(overload("number", Integer.class), overload("choice", String.class), "1"),
+            Arguments.of(overload("number", Integer.class), overload("choice", CharSequence.class), "1"),
+            Arguments.of(overload("number", Double.class), overload("letter", char.class), "1"),
+            Arguments.of(overload("number", int.class), overload("letter", Character.class), "1"),
+            Arguments.of(overload("number", Double.class), overload("flag", boolean.class), "1"),
+            Arguments.of(overload("letter", char.class), overload("letter", Character.class), "a"),
+            Arguments.of(overload("flag", boolean.class), overload("flag", Boolean.class), "true"),
+            Arguments.of(overload("letter", Character.class), overload("choice", CharSequence.class), "a")
+        );
+    }
+
+    private static Method overload(String name, Class<?>... parameterTypes) throws NoSuchMethodException {
+        return Overloads.class.getMethod(name, parameterTypes);
+    }
+
+    @Test
+    void resolvesNarrowerOverloadsInExpressions() {
+        OverloadsFaker faker = new OverloadsFaker();
+        assertThat(faker.expression("#{Overloads.number '1'}")).isEqualTo("int 1");
+        assertThat(faker.expression("#{Overloads.choice 'ON'}")).isEqualTo("Choice ON");
+    }
+
+    @Test
+    void matchesAVarargsOverloadWithoutVarargs() {
+        assertThat(new JoinerFaker().expression("#{Joiner.join 'a'}")).isEqualTo("a+");
+        assertThat(new OverloadsFaker().expression("#{Overloads.sum}")).isEqualTo("0");
+    }
+
+    @Test
+    void prefersAFixedArityOverloadToAnEmptyVarargs() throws ReflectiveOperationException {
+        Method none = overload("values");
+        Method varargs = overload("values", String[].class);
+        String[] noArgs = {};
+        assertThat(fakeValuesService.selectAccessor(List.of(none, varargs), noArgs).method()).isEqualTo(none);
+        assertThat(fakeValuesService.selectAccessor(List.of(varargs, none), noArgs).method()).isEqualTo(none);
+
+        Method single = overload("pair", String.class);
+        Method singleAndVarargs = overload("pair", String.class, String[].class);
+        String[] oneArg = {"a"};
+        assertThat(fakeValuesService.selectAccessor(List.of(single, singleAndVarargs), oneArg).method()).isEqualTo(single);
+        assertThat(fakeValuesService.selectAccessor(List.of(singleAndVarargs, single), oneArg).method()).isEqualTo(single);
+
+        assertThat(new OverloadsFaker().expression("#{Overloads.pair 'a'}")).isEqualTo("a");
+        assertThat(new OverloadsFaker().expression("#{Overloads.pair 'a','b'}")).isEqualTo("a+b");
+        assertThat(new OverloadsFaker().expression("#{Overloads.values 'a','b'}")).isEqualTo("a,b");
+    }
+
+    @Test
+    void fallsBackToStringWhenTheArgumentIsNotAnEnumConstant() {
+        assertThat(new OverloadsFaker().expression("#{Overloads.choice 'OTHER'}")).isEqualTo("String OTHER");
+    }
+
+    @Test
+    void doesNotCoerceAnEmptyOrNullArgumentToAPrimitiveChar() throws ReflectiveOperationException {
+        Method primitive = overload("letter", char.class);
+        Method wrapper = overload("letter", Character.class);
+        assertThat(fakeValuesService.selectAccessor(List.of(primitive), new String[]{""})).isNull();
+        assertThat(fakeValuesService.selectAccessor(List.of(primitive), new String[]{null})).isNull();
+        assertThat(fakeValuesService.selectAccessor(List.of(primitive, wrapper), new String[]{null}).method()).isEqualTo(wrapper);
+        assertThat(fakeValuesService.selectAccessor(List.of(overload("initials", char[].class)), new String[]{"a", ""})).isNull();
+    }
+
+    @Test
+    void coercesPrimitiveVarargs() {
+        assertThat(new OverloadsFaker().expression("#{Overloads.sum '1','2','3'}")).isEqualTo("6");
+        assertThat(new OverloadsFaker().expression("#{Overloads.initials 'a','b'}")).isEqualTo("ab");
+    }
+
+    public static class Overloads extends AbstractProvider<BaseProviders> {
+        Overloads(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String number(int value) {
+            return "int " + value;
+        }
+
+        public String number(long value) {
+            return "long " + value;
+        }
+
+        public String number(double value) {
+            return "double " + value;
+        }
+
+        public String number(Integer value) {
+            return "Integer " + value;
+        }
+
+        public String number(Long value) {
+            return "Long " + value;
+        }
+
+        public String number(Double value) {
+            return "Double " + value;
+        }
+
+        public String choice(String value) {
+            return "String " + value;
+        }
+
+        public String choice(CharSequence value) {
+            return "CharSequence " + value;
+        }
+
+        public String choice(Choice value) {
+            return "Choice " + value;
+        }
+
+        public String letter(char value) {
+            return "char " + value;
+        }
+
+        public String letter(Character value) {
+            return "Character " + value;
+        }
+
+        public String flag(boolean value) {
+            return "boolean " + value;
+        }
+
+        public String flag(Boolean value) {
+            return "Boolean " + value;
+        }
+
+        public String values() {
+            return "none";
+        }
+
+        public String pair(String first) {
+            return first;
+        }
+
+        // Returns CharSequence so that Method.toString() alone would rank it before pair(String)
+        public CharSequence pair(String first, String... rest) {
+            return first + "+" + String.join(",", rest);
+        }
+
+        // Returns CharSequence so that Method.toString() alone would rank it before values()
+        public CharSequence values(String... values) {
+            return String.join(",", values);
+        }
+
+        public int sum(int... values) {
+            return java.util.Arrays.stream(values).sum();
+        }
+
+        public String initials(char... chars) {
+            return new String(chars);
+        }
+    }
+
+    public static class OverloadsFaker extends BaseFaker {
+        public Overloads overloads() {
+            return getProvider(Overloads.class, Overloads::new);
+        }
+    }
+
     @Test
     void testLocaleChainEnglish() {
         final List<SingletonLocale> chain = new FakerContext(Locale.ENGLISH, null).localeChain(Locale.ENGLISH);
