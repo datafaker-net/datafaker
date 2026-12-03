@@ -77,7 +77,7 @@ public class FakeValuesService {
             for (Method m : classMethods) {
                 methodMap.computeIfAbsent(m.getName().toLowerCase(ROOT), k -> new ArrayList<>()).add(m);
             }
-            LOG.fine(() -> "Cached %s methods of %s".formatted(methodMap.size(), clazz.getSimpleName()));
+            LOG.fine(() -> "Cached %s methods of %s".formatted(classMethods.length, clazz.getSimpleName()));
             return methodMap;
         }
     };
