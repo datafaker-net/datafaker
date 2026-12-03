@@ -80,31 +80,55 @@ public class BaseFaker implements BaseProviders {
      * Runs the callable with a temporary locale on the calling thread.
      */
     public <T> T doWith(Callable<T> callable, Locale locale) {
-        return doWith(callable, requireNonNull(locale), null);
+        return doWithOverrides(callable, requireNonNull(locale), null);
     }
 
     /**
      * Runs the callable with a temporary seeded random generator on the calling thread.
      */
     public <T> T doWith(Callable<T> callable, long seed) {
-        return doWith(callable, null, new RandomService(new Random(seed)));
+        return doWithOverrides(callable, null, new RandomService(new Random(seed)));
     }
 
     /**
      * Runs the callable with a temporary, caller-supplied random generator on the calling thread.
+     * The current locale is used, and the previous generator is restored when the callable exits,
+     * even if it throws. Use a thread-safe generator if it is shared concurrently across threads.
+     *
+     * @param <T> the result type
+     * @param callable the operation to run
+     * @param randomGenerator the generator to use during the call
+     * @return the result of the callable
+     * @throws NullPointerException if any argument is {@code null}
      */
     public <T> T doWith(Callable<T> callable, RandomGenerator randomGenerator) {
-        return doWith(callable, null, new RandomService(requireNonNull(randomGenerator)));
+        return doWithOverrides(callable, null, new RandomService(requireNonNull(randomGenerator)));
     }
 
     /**
      * Runs the callable with a temporary locale and seeded random generator on the calling thread.
      */
     public <T> T doWith(Callable<T> callable, Locale locale, long seed) {
-        return doWith(callable, requireNonNull(locale), new RandomService(new Random(seed)));
+        return doWithOverrides(callable, requireNonNull(locale), new RandomService(new Random(seed)));
     }
 
-    private <T> T doWith(Callable<T> callable, @Nullable Locale locale, @Nullable RandomService random) {
+    /**
+     * Runs the callable with a temporary locale and caller-supplied random generator on the calling thread.
+     * The previous locale and generator are restored when the callable exits, even if it throws.
+     * Use a thread-safe generator if it is shared concurrently across threads.
+     *
+     * @param <T> the result type
+     * @param callable the operation to run
+     * @param locale the locale to use during the call
+     * @param randomGenerator the generator to use during the call
+     * @return the result of the callable
+     * @throws NullPointerException if any argument is {@code null}
+     */
+    public <T> T doWith(Callable<T> callable, Locale locale, RandomGenerator randomGenerator) {
+        return doWithOverrides(callable, requireNonNull(locale), new RandomService(requireNonNull(randomGenerator)));
+    }
+
+    private <T> T doWithOverrides(Callable<T> callable, @Nullable Locale locale, @Nullable RandomService random) {
         try {
             return context.withOverrides(locale, random, () -> {
                 if (locale != null) {

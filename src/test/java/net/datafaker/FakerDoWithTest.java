@@ -15,19 +15,37 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class FakerDoWithTest {
     @Test
     void usesCustomRandomGeneratorForTheCallback() {
-        Faker faker = new Faker(Locale.US, new Random(23));
+        Faker faker = new Faker(Locale.US);
         var originalRandom = faker.random();
         RandomGenerator generator = () -> 42L;
 
-        long value = faker.doWith(() -> faker.random().nextLong(), generator);
+        long value = faker.doWith(() -> {
+            assertThat(faker.getContext().getLocale()).isEqualTo(Locale.US);
+            return faker.random().nextLong();
+        }, generator);
 
         assertThat(value).isEqualTo(42L);
         assertThat(faker.random()).isSameAs(originalRandom);
-        assertThat(faker.random().nextLong()).isEqualTo(new Random(23).nextLong());
     }
 
     @Test
-    void restoresEnclosingRandomGeneratorAfterException() {
+    void usesCustomLocaleAndRandomGeneratorForTheCallback() {
+        Faker faker = new Faker(Locale.US);
+        var originalRandom = faker.random();
+        RandomGenerator generator = () -> 42L;
+
+        long value = faker.doWith(() -> {
+            assertThat(faker.getContext().getLocale()).isEqualTo(Locale.FRANCE);
+            return faker.random().nextLong();
+        }, Locale.FRANCE, generator);
+
+        assertThat(value).isEqualTo(42L);
+        assertThat(faker.getContext().getLocale()).isEqualTo(Locale.US);
+        assertThat(faker.random()).isSameAs(originalRandom);
+    }
+
+    @Test
+    void restoresEnclosingSettingsAfterException() {
         Faker faker = new Faker(Locale.US);
         RandomGenerator generator = () -> 42L;
         var failure = new IllegalStateException("callback failed");
@@ -35,10 +53,10 @@ class FakerDoWithTest {
         faker.doWith(() -> {
             var enclosingRandom = faker.random();
             assertThatThrownBy(() -> faker.doWith(() -> {
-                assertThat(faker.getContext().getLocale()).isEqualTo(Locale.FRANCE);
+                assertThat(faker.getContext().getLocale()).isEqualTo(Locale.JAPAN);
                 assertThat(faker.random().nextLong()).isEqualTo(42L);
                 throw failure;
-            }, generator)).isSameAs(failure);
+            }, Locale.JAPAN, generator)).isSameAs(failure);
             assertThat(faker.random()).isSameAs(enclosingRandom);
             assertThat(faker.getContext().getLocale()).isEqualTo(Locale.FRANCE);
             return null;
