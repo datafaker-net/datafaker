@@ -188,7 +188,6 @@ In Datafaker 3.0, `doWith` applies temporary settings on the calling thread and 
 
     ```java
     import java.util.SplittableRandom;
-    import java.util.random.RandomGenerator;
 
     Faker faker = new Faker(Locale.US, new Random(42));
 
@@ -196,7 +195,7 @@ In Datafaker 3.0, `doWith` applies temporary settings on the calling thread and 
     String repeatableName = faker.doWith(faker.name()::firstName, 7L);
     String repeatableFrenchCity = faker.doWith(faker.address()::city, Locale.FRANCE, 7L);
 
-    RandomGenerator generator = new SplittableRandom(7L);
+    var generator = new SplittableRandom(7L);
     String nameWithGenerator = faker.doWith(faker.name()::firstName, generator);
     String frenchCityWithGenerator = faker.doWith(faker.address()::city, Locale.FRANCE, generator);
     ```
@@ -205,7 +204,6 @@ In Datafaker 3.0, `doWith` applies temporary settings on the calling thread and 
 
     ```kotlin
     import java.util.SplittableRandom
-    import java.util.random.RandomGenerator
 
     val faker = Faker(Locale.US, Random(42))
 
@@ -213,7 +211,7 @@ In Datafaker 3.0, `doWith` applies temporary settings on the calling thread and 
     val repeatableName = faker.doWith({ faker.name().firstName() }, 7L)
     val repeatableFrenchCity = faker.doWith({ faker.address().city() }, Locale.FRANCE, 7L)
 
-    val generator: RandomGenerator = SplittableRandom(7L)
+    val generator = SplittableRandom(7L)
     val nameWithGenerator = faker.doWith({ faker.name().firstName() }, generator)
     val frenchCityWithGenerator = faker.doWith({ faker.address().city() }, Locale.FRANCE, generator)
     ```
@@ -222,7 +220,6 @@ In Datafaker 3.0, `doWith` applies temporary settings on the calling thread and 
 
     ```groovy
     import java.util.SplittableRandom
-    import java.util.random.RandomGenerator
 
     def faker = new Faker(Locale.US, new Random(42))
 
@@ -230,7 +227,7 @@ In Datafaker 3.0, `doWith` applies temporary settings on the calling thread and 
     def repeatableName = faker.doWith({ faker.name().firstName() }, 7L)
     def repeatableFrenchCity = faker.doWith({ faker.address().city() }, Locale.FRANCE, 7L)
 
-    RandomGenerator generator = new SplittableRandom(7L)
+    def generator = new SplittableRandom(7L)
     def nameWithGenerator = faker.doWith({ faker.name().firstName() }, generator)
     def frenchCityWithGenerator = faker.doWith({ faker.address().city() }, Locale.FRANCE, generator)
     ```

@@ -21,7 +21,7 @@ class FakerDoWithTest {
 
         long value = faker.doWith(() -> {
             assertThat(faker.getContext().getLocale()).isEqualTo(Locale.US);
-            return faker.random().nextLong();
+            return faker.number().randomNumber();
         }, generator);
 
         assertThat(value).isEqualTo(42L);
