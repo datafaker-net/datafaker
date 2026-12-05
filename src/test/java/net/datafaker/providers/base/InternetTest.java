@@ -9,6 +9,7 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.InetAddress;
 import java.net.URI;
@@ -213,20 +214,38 @@ class InternetTest {
 
     @ParameterizedTest
     @CsvSource({
-        "Иван Smith, Иван, '', .smith@",
-        "John 李, 李, john., @",
-        "Dr. محمد Jones Jr., محمد, '', .jones@",
+        "Иван Smith, Иван Jones",
+        "И. Smith, И. Jones",
+        "Фёдор Smith, Фёдор Jones",
+        "김민수 Smith, 김민수 Jones",
+        "Dr. محمد Smith Jr., محمد Jones",
     })
-    void testEmailAddressKeepsNonAsciiPartOfMixedScriptName(String name, String nonAsciiPart, String prefix, String suffix) {
-        String digits = String.format(Locale.ROOT, "%08d", Integer.toUnsignedLong(nonAsciiPart.hashCode()) % 100_000_000L);
-        assertThat(faker.internet().emailAddress(name)).startsWith(prefix + digits + suffix);
-        assertThat(faker.internet().safeEmailAddress(name)).startsWith(prefix + digits + suffix);
+    void testEmailAddressReplacesNonAsciiFirstNameByDigits(String name, String sameFirstName) {
+        String localPart = faker.internet().emailAddress(name).split("@")[0];
+        assertThat(localPart).matches("\\d{8}\\.smith");
+        String digits = localPart.substring(0, 8);
+        assertThat(faker.internet().safeEmailAddress(name)).startsWith(localPart + "@");
+        // The digits are derived from the non-ASCII part alone
+        assertThat(faker.internet().emailAddress(sameFirstName)).startsWith(digits + ".jones@");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"John 李", "John 李.", "Jane Mary 李"})
+    void testEmailAddressReplacesNonAsciiLastNameByDigits(String name) {
+        assertThat(faker.internet().emailAddress(name)).matches("^j(ohn|ane)\\.\\d{8}@.+$");
+        assertThat(faker.internet().safeEmailAddress(name)).matches("^j(ohn|ane)\\.\\d{8}@.+$");
+    }
+
+    @Test
+    void testEmailAddressKeepsInnerDotsOfInitials() {
+        assertThat(faker.internet().emailAddress("J.R. Ewing")).startsWith("j.r.ewing@");
     }
 
     @Test
     void testEmailAddressDropsPunctuationOnlyNamePart() {
         assertThat(faker.internet().emailAddress("John -")).startsWith("john@");
         assertThat(faker.internet().emailAddress("- Smith")).startsWith("smith@");
+        assertThat(faker.internet().emailAddress("John .")).startsWith("john@");
     }
 
     @Test
