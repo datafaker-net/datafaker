@@ -26,6 +26,10 @@ public class Internet extends AbstractProvider<BaseProviders> {
     private static final List<String> HTTP_SCHEMES = List.of("http://", "https://");
     private static final int MIN_PORT_NUMBER = 0;
     private static final int MAX_PORT_NUMBER = 65535;
+    /**
+     * Maximum total length of the local-part.
+     */
+    private static final int MAX_LOCAL_PART_LENGTH = 64;
 
     protected Internet(BaseProviders faker) {
         super(faker);
@@ -49,6 +53,8 @@ public class Internet extends AbstractProvider<BaseProviders> {
      * faker.internet().emailAddress("Jeanne d'Arc")); // jeanne.darc@yahoo.com
      * }
      * </pre>
+     * If no ASCII letters can be derived from the name (e.g. CJK, Arabic, or Cyrillic scripts),
+     * an 8-digit value derived from the name is used as the local part.
      *
      * @param name The name to be used for generating the local part of the email address.
      * @return A String representing an email address.
@@ -70,6 +76,9 @@ public class Internet extends AbstractProvider<BaseProviders> {
      * faker.internet().safeEmailAddress("John McClane")); // john.mcclane@example.com
      * }
      * </pre>
+     * If no ASCII letters can be derived from the name (e.g. CJK, Arabic, or Cyrillic scripts),
+     * an 8-digit value derived from the name is used as the local part.
+     *
      * @param name The name to be used for generating the local part of the email address.
      * @return A String representing an email address.
      * @see Name#name()
@@ -181,7 +190,16 @@ public class Internet extends AbstractProvider<BaseProviders> {
         } else {
             localPart = toAsciiLowerCase(parts[0]) + "." + toAsciiLowerCase(parts[parts.length - 1]);
         }
-        return trimDots(REPEATED_DOTS.matcher(localPart).replaceAll("."));
+        localPart = trimDots(REPEATED_DOTS.matcher(localPart).replaceAll("."));
+        // Truncating may leave a trailing dot
+        if (localPart.length() > MAX_LOCAL_PART_LENGTH) {
+            localPart = trimDots(localPart.substring(0, MAX_LOCAL_PART_LENGTH));
+        }
+        // Return a non-empty local part, falling back to digits for non-ASCII scripts (e.g. CJK, Arabic, Cyrillic)
+        if (localPart.isEmpty()) {
+            localPart = String.format(Locale.ROOT, "%08d", Integer.toUnsignedLong(name.hashCode()) % 100_000_000L);
+        }
+        return localPart;
     }
 
     /**
