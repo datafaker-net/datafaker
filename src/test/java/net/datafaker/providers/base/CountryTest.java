@@ -10,10 +10,18 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 class CountryTest extends BaseFakerTest {
+
+    private static final List<String> ISO2_UPPER = List.of(Locale.getISOCountries());
+    private static final List<String> ISO2_LOWER = ISO2_UPPER.stream().map(code -> code.toLowerCase(Locale.ROOT)).toList();
+    private static final List<String> ISO3_UPPER = new ArrayList<>(Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA3));
+    private static final List<String> ISO3_LOWER = ISO3_UPPER.stream().map(code -> code.toLowerCase(Locale.ROOT)).toList();
 
     private final Country country = faker.country();
 
@@ -46,9 +54,36 @@ class CountryTest extends BaseFakerTest {
 
     @Override
     protected Collection<TestSpec> providerListTest() {
-        return List.of(TestSpec.of(country::countryCode2, "country.code2", "[a-z]{2}"),
-                TestSpec.of(country::countryCode3, "country.code3", "[a-z]{3}"),
-                TestSpec.of(country::capital, "country.capital", "([\\p{L}0-9+,. '-])+"),
-                TestSpec.of(country::name, "country.name"));
+        return List.of(TestSpec.of(country::capital, "country.capital", "([\\p{L}0-9+,. '-])+"));
+    }
+
+    @RepeatedTest(10)
+    void testCountryCode2() {
+        assertThat(country.countryCode2()).isIn(ISO2_LOWER);
+        assertThat(country.countryCode2(false)).isIn(ISO2_UPPER);
+    }
+
+    @RepeatedTest(10)
+    void testCountryCode3() {
+        assertThat(country.countryCode3()).isIn(ISO3_LOWER);
+        assertThat(country.countryCode3(false)).isIn(ISO3_UPPER);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "zh-CN", "ja"})
+    void testNameIsLocalizedJdkDisplayName(String languageTag) {
+        Locale locale = Locale.forLanguageTag(languageTag);
+        List<String> expected = displayNames(locale);
+        BaseFaker localizedFaker = new BaseFaker(locale);
+        for (int i = 0; i < 100; i++) {
+            assertThat(localizedFaker.country().name()).isIn(expected);
+            assertThat(country.name(locale)).isIn(expected);
+        }
+    }
+
+    private static List<String> displayNames(Locale locale) {
+        return Arrays.stream(Locale.getISOCountries())
+            .map(code -> new Locale("", code).getDisplayCountry(locale))
+            .toList();
     }
 }
