@@ -205,8 +205,26 @@ class InternetTest {
             assertThat(localized.internet().emailAddress()).matches(nonEmptyLocalPart);
             assertThat(localized.internet().safeEmailAddress()).matches(nonEmptyLocalPart);
         }
-        assertThat(localized.internet().emailAddress(name)).matches("^\\d{8}@.+$");
-        assertThat(localized.internet().safeEmailAddress(name)).matches("^\\d{8}@.+$");
+        // Deterministic: the same name always yields the same 8-digit local part, regardless of the domain
+        String localPart = localized.internet().emailAddress(name).split("@")[0];
+        assertThat(localPart).matches("\\d{8}");
+        assertThat(localized.internet().safeEmailAddress(name)).startsWith(localPart + "@");
+    }
+
+    @Test
+    void testEmailAddressTruncatesLocalPartTo64Characters() {
+        // 40 + 1 + 40 = 81 chars, truncated to 64
+        String longName = "a".repeat(40) + " " + "b".repeat(40);
+        String expectedLocalPart = "a".repeat(40) + "." + "b".repeat(23);
+        assertThat(faker.internet().emailAddress(longName)).startsWith(expectedLocalPart + "@");
+        assertThat(faker.internet().safeEmailAddress(longName)).startsWith(expectedLocalPart + "@");
+    }
+
+    @Test
+    void testEmailAddressTruncationDropsTrailingDot() {
+        // 63 + 1 + 1 = 65 chars; truncating to 64 leaves a trailing dot, which must be trimmed
+        String longName = "a".repeat(63) + " b";
+        assertThat(faker.internet().emailAddress(longName)).startsWith("a".repeat(63) + "@");
     }
 
     @ParameterizedTest
