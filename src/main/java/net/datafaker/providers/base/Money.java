@@ -1,5 +1,6 @@
 package net.datafaker.providers.base;
 
+import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
 
@@ -14,7 +15,11 @@ public class Money extends AbstractProvider<BaseProviders> {
 
     public Money(BaseProviders faker) {
         super(faker);
-        this.availableCurrencies = List.copyOf(Currency.getAvailableCurrencies());
+        // Currency.getAvailableCurrencies() returns a HashSet whose iteration order depends on identity hash codes,
+        // so it differs between JVM runs. Sort it to make seeded Fakers reproducible.
+        this.availableCurrencies = Currency.getAvailableCurrencies().stream()
+            .sorted(Comparator.comparing(Currency::getCurrencyCode))
+            .toList();
     }
 
     /**
