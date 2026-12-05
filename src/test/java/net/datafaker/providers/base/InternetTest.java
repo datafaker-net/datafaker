@@ -211,6 +211,24 @@ class InternetTest {
         assertThat(localized.internet().safeEmailAddress(name)).startsWith(localPart + "@");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "Иван Smith, Иван, '', .smith@",
+        "John 李, 李, john., @",
+        "Dr. محمد Jones Jr., محمد, '', .jones@",
+    })
+    void testEmailAddressKeepsNonAsciiPartOfMixedScriptName(String name, String nonAsciiPart, String prefix, String suffix) {
+        String digits = String.format(Locale.ROOT, "%08d", Integer.toUnsignedLong(nonAsciiPart.hashCode()) % 100_000_000L);
+        assertThat(faker.internet().emailAddress(name)).startsWith(prefix + digits + suffix);
+        assertThat(faker.internet().safeEmailAddress(name)).startsWith(prefix + digits + suffix);
+    }
+
+    @Test
+    void testEmailAddressDropsPunctuationOnlyNamePart() {
+        assertThat(faker.internet().emailAddress("John -")).startsWith("john@");
+        assertThat(faker.internet().emailAddress("- Smith")).startsWith("smith@");
+    }
+
     @Test
     void testEmailAddressTruncatesLocalPartTo64Characters() {
         // 40 + 1 + 40 = 81 chars, truncated to 64

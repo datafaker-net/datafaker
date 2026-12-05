@@ -188,7 +188,15 @@ public class Internet extends AbstractProvider<BaseProviders> {
         } else if (parts.length == 1) {
             localPart = toAsciiLowerCase(parts[0]);
         } else {
-            localPart = toAsciiLowerCase(parts[0]) + "." + toAsciiLowerCase(parts[parts.length - 1]);
+            String first = toAsciiLowerCase(parts[0]);
+            String last = toAsciiLowerCase(parts[parts.length - 1]);
+            // In a mixed-script name (e.g. "Иван Smith"), replace the part without ASCII letters by digits
+            // instead of silently dropping it. If neither part has ASCII letters, the whole-name fallback below applies.
+            if (first.isEmpty() != last.isEmpty()) {
+                first = first.isEmpty() ? digitsFallback(parts[0]) : first;
+                last = last.isEmpty() ? digitsFallback(parts[parts.length - 1]) : last;
+            }
+            localPart = first + "." + last;
         }
         localPart = trimDots(REPEATED_DOTS.matcher(localPart).replaceAll("."));
         // Truncating may leave a trailing dot
@@ -200,6 +208,17 @@ public class Internet extends AbstractProvider<BaseProviders> {
             localPart = String.format(Locale.ROOT, "%08d", Integer.toUnsignedLong(name.hashCode()) % 100_000_000L);
         }
         return localPart;
+    }
+
+    /**
+     * Returns 8 digits derived from the given name part if it contains letters or digits (e.g. a CJK, Arabic or
+     * Cyrillic word), or an empty string if it is just punctuation, which is safe to drop.
+     */
+    private static String digitsFallback(String part) {
+        if (part.codePoints().noneMatch(Character::isLetterOrDigit)) {
+            return "";
+        }
+        return String.format(Locale.ROOT, "%08d", Integer.toUnsignedLong(part.hashCode()) % 100_000_000L);
     }
 
     /**
