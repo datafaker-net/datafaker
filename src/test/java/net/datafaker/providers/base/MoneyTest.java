@@ -2,6 +2,12 @@ package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.Currency;
+import java.util.Locale;
+import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,6 +32,25 @@ class MoneyTest {
     @Test
     void testCurrencySymbol() {
         assertThat(faker.money().currencySymbol()).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "zh-CN",
+        "zh-TW",
+        "ja-JP",
+        "ko-KR",
+        "de-DE",
+        "fr-FR"
+    })
+    void currencyAndSymbolUseFakerLocale(String localeTag) {
+        Locale locale = Locale.forLanguageTag(localeTag);
+        Currency drawn = Currency.getInstance(new Faker(locale, new Random(42)).money().currencyCode());
+
+        assertThat(new Faker(locale, new Random(42)).money().currency())
+            .isEqualTo(drawn.getDisplayName(locale));
+        assertThat(new Faker(locale, new Random(42)).money().currencySymbol())
+            .isEqualTo(drawn.getSymbol(locale));
     }
 
 }
