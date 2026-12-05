@@ -35,7 +35,7 @@ zh-CN:
         - "#{name}"
 
     gender:
-      types: ["未知的性别", "男性", "女性", "未说明的性别"]
+      types: ["男性", "女性", "非二元性别"]
       binary_types: ["男性", "女性"]
       short_binary_types: ["男", "女"]
 

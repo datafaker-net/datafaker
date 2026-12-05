@@ -55,7 +55,10 @@ import static java.util.logging.Level.SEVERE;
 import static net.datafaker.transformations.Field.field;
 
 public class FakeValuesService {
-    private static final List<Class<?>> PRIMITIVES = List.of(Byte.TYPE, Short.TYPE, Integer.TYPE, Long.TYPE, Float.TYPE, Double.TYPE);
+    /**
+     * Numeric primitive types from the most to the least specific.
+     */
+    private static final List<Class<?>> NUMERIC_PRIMITIVES = List.of(Byte.TYPE, Short.TYPE, Integer.TYPE, Long.TYPE, Float.TYPE, Double.TYPE);
     private static final char[] DIGITS = "0123456789".toCharArray();
     private static final String[] EMPTY_ARRAY = new String[0];
     private static final Logger LOG = Logger.getLogger(FakeValuesService.class.getName());
@@ -1031,14 +1034,13 @@ public class FakeValuesService {
     @Nullable
     MethodAndCoercedArgs selectAccessor(Collection<Method> methods, String[] args) {
         List<MethodAndCoercedArgs> applicable = new ArrayList<>(methods.size());
-        int positions = 0;
         for (Method method : methods) {
             int parameterCount = method.getParameterCount();
-            if (parameterCount == args.length || parameterCount < args.length && method.isVarArgs()) {
-                Object[] coerced = args.length == 0 ? EMPTY_ARRAY : coerceArguments(method, args);
+            // A varargs method also accepts zero values for its varargs parameter
+            if (parameterCount == args.length || method.isVarArgs() && args.length >= parameterCount - 1) {
+                Object[] coerced = parameterCount == 0 ? EMPTY_ARRAY : coerceArguments(method, args);
                 if (coerced != null) {
                     applicable.add(new MethodAndCoercedArgs(method, coerced));
-                    positions = Math.max(positions, parameterCount);
                 }
             }
         }
@@ -1048,7 +1050,7 @@ public class FakeValuesService {
         // At each position, discard less specific types across all remaining candidates before considering the next
         // argument. Mixing arity and specificity in a pairwise comparison can make the preference cyclic.
         List<MethodAndCoercedArgs> candidates = applicable;
-        for (int i = 0; i < positions && candidates.size() > 1; i++) {
+        for (int i = 0; i < args.length && candidates.size() > 1; i++) {
             int position = i;
             var remaining = candidates;
             candidates = remaining.stream().filter(candidate -> {
@@ -1058,6 +1060,8 @@ public class FakeValuesService {
         }
         return candidates.stream().min(Comparator
             .<MethodAndCoercedArgs>comparingInt(candidate -> fixedParameterCount(candidate.method())).reversed()
+            .thenComparing(candidate -> candidate.method().isVarArgs())
+            // Only keeps the choice deterministic for overloads that are equally specific
             .thenComparing(candidate -> candidate.method().toString())).orElse(null);
     }
 
@@ -1073,17 +1077,38 @@ public class FakeValuesService {
         return parameters[position];
     }
 
+    /**
+     * Whether {@code candidate} is a strictly more specific parameter type than {@code other}.
+     * <ul>
+     *     <li>numeric primitives and their wrappers are ranked by {@link #NUMERIC_PRIMITIVES};</li>
+     *     <li>{@code char} and {@code boolean} (and their wrappers) rank after the numeric types and are not ranked
+     *     against each other;</li>
+     *     <li>a primitive beats its own wrapper;</li>
+     *     <li>a primitive or a wrapper beats any other reference type;</li>
+     *     <li>an enum beats the string types it could also be parsed from;</li>
+     *     <li>otherwise a subtype beats its supertypes.</li>
+     * </ul>
+     * No other reference type beats a primitive or a wrapper, so the relation stays acyclic.
+     */
     private static boolean moreSpecific(Class<?> candidate, Class<?> other) {
         if (candidate == other) {
             return false;
         }
-        if (candidate.isPrimitive()) {
-            if (!other.isPrimitive()) {
-                return true;
+        Class<?> candidatePrimitive = wrapperToPrimitive(candidate);
+        Class<?> otherPrimitive = wrapperToPrimitive(other);
+        int candidateRank = primitiveRank(candidatePrimitive);
+        int otherRank = primitiveRank(otherPrimitive);
+        if (candidateRank >= 0 && otherRank >= 0) {
+            if (candidateRank != otherRank) {
+                return candidateRank < otherRank;
             }
-            int candidateRank = PRIMITIVES.indexOf(candidate);
-            int otherRank = PRIMITIVES.indexOf(other);
-            return candidateRank >= 0 && (otherRank < 0 || candidateRank < otherRank);
+            return candidatePrimitive == otherPrimitive && candidate.isPrimitive();
+        }
+        if (candidateRank >= 0) {
+            return true;
+        }
+        if (candidate.isEnum() && other.isAssignableFrom(String.class)) {
+            return true;
         }
         return other.isAssignableFrom(candidate);
     }
@@ -1118,76 +1143,86 @@ public class FakeValuesService {
      * @return array of coerced values if successful, null otherwise
      */
     private Object[] coerceArguments(Method accessor, String[] args) {
-        final Object[] coerced = new Object[accessor.getParameterCount()];
+        final int parameterCount = accessor.getParameterCount();
+        final Object[] coerced = new Object[parameterCount];
         final Class<?>[] parameterTypes = accessor.getParameterTypes();
-        for (int i = 0; i < accessor.getParameterCount(); i++) {
-            final boolean isVarArg = i == accessor.getParameterCount() - 1 && accessor.isVarArgs();
-            final Class<?> toType0 = primitiveToWrapper(parameterTypes[i]);
-            final Class<?> toType = isVarArg ? toType0.getComponentType() : toType0;
-            try {
-                final Object coercedArgument;
-                if (toType.isEnum()) {
-                    Method method = toType.getMethod("valueOf", String.class);
-                    if (isVarArg) {
-                        coercedArgument = Array.newInstance(toType, args.length - i);
-                        for (int j = i; j < args.length; j++) {
-                            String enumArg = args[j].substring(args[j].indexOf(".") + 1);
-                            Array.set(coercedArgument, j - i, method.invoke(null, enumArg));
-                        }
-                    } else {
-                        String enumArg = args[i].substring(args[i].indexOf(".") + 1);
-                        coercedArgument = method.invoke(null, enumArg);
+        for (int i = 0; i < parameterCount; i++) {
+            final boolean isVarArg = i == parameterCount - 1 && accessor.isVarArgs();
+            if (isVarArg) {
+                // The varargs parameter takes all remaining arguments, possibly none
+                final Class<?> componentType = parameterTypes[i].getComponentType();
+                final Object values = Array.newInstance(componentType, args.length - i);
+                for (int j = i; j < args.length; j++) {
+                    final Object value = coerceArgument(primitiveToWrapper(componentType), args[j]);
+                    if (value == COERCION_FAILED || value == null && componentType.isPrimitive()) {
+                        return null;
                     }
-                } else {
-                    if (isVarArg) {
-                        Constructor<?> ctor = CLASS_2_STRING_CONSTRUCTOR_CACHE.get(toType).orElse(null);
-                        if (ctor == null) {
-                            return null;
-                        }
-                        coercedArgument = Array.newInstance(toType, args.length - i);
-                        for (int j = i; j < args.length; j++) {
-                            Array.set(coercedArgument, j - i, ctor.newInstance(args[j]));
-                        }
-                    } else if (toType == Character.class) {
-                        coercedArgument = args[i] == null ? null : args[i].charAt(0);
-                    } else if (Boolean.class == toType) {
-                        coercedArgument = Boolean.valueOf(args[i]);
-                    } else if (Integer.class == toType) {
-                        coercedArgument = Integer.valueOf(args[i]);
-                    } else if (Long.class == toType) {
-                        coercedArgument = Long.valueOf(args[i]);
-                    } else if (Double.class == toType) {
-                        coercedArgument = Double.valueOf(args[i]);
-                    } else if (Float.class == toType) {
-                        coercedArgument = Float.valueOf(args[i]);
-                    } else if (Byte.class == toType) {
-                        coercedArgument = Byte.valueOf(args[i]);
-                    } else if (Short.class == toType) {
-                        coercedArgument = Short.valueOf(args[i]);
-                    } else if (CharSequence.class.isAssignableFrom(toType)) {
-                        coercedArgument = args[i];
-                    } else if (BigDecimal.class.isAssignableFrom(toType)) {
-                        coercedArgument = new BigDecimal(args[i]);
-                    } else if (BigInteger.class.isAssignableFrom(toType)) {
-                        coercedArgument = new BigInteger(args[i]);
-                    } else {
-                        final Constructor<?> ctor = getConstructorWithString(toType);
-                        coercedArgument = ctor.newInstance(args[i]);
-                    }
+                    Array.set(values, j - i, value);
                 }
-                coerced[i] = coercedArgument;
-            } catch (InstantiationException | IllegalAccessException | IllegalArgumentException |
-                     InvocationTargetException | NoSuchMethodException | NoSuchMethodRuntimeException e) {
-                Throwable cause = unwrap(e);
-                Level level = cause instanceof IllegalArgumentException || cause instanceof NoSuchMethodException || cause instanceof NoSuchMethodRuntimeException ? FINE : SEVERE;
-                // Overload resolution tries every candidate, so failures are common: only build the message when it is logged
-                final String arg = args[i];
-                final String typeName = toType.getSimpleName();
-                LOG.log(level, e, () -> "Unable to coerce %s to %s via %s(String) constructor".formatted(arg, typeName, typeName));
-                return null;
+                coerced[i] = values;
+            } else {
+                final Object value = coerceArgument(primitiveToWrapper(parameterTypes[i]), args[i]);
+                if (value == COERCION_FAILED || value == null && parameterTypes[i].isPrimitive()) {
+                    return null;
+                }
+                coerced[i] = value;
             }
         }
         return coerced;
+    }
+
+    private static final Object COERCION_FAILED = new Object();
+
+    /**
+     * @return the argument coerced to {@code toType}, or {@link #COERCION_FAILED}
+     */
+    private static Object coerceArgument(Class<?> toType, String arg) {
+        try {
+            if (toType.isEnum()) {
+                Method method = toType.getMethod("valueOf", String.class);
+                return method.invoke(null, arg.substring(arg.indexOf(".") + 1));
+            } else if (toType == Character.class) {
+                if (arg == null) {
+                    return null;
+                }
+                return arg.isEmpty() ? COERCION_FAILED : arg.charAt(0);
+            } else if (Boolean.class == toType) {
+                return Boolean.valueOf(arg);
+            } else if (Integer.class == toType) {
+                return Integer.valueOf(arg);
+            } else if (Long.class == toType) {
+                return Long.valueOf(arg);
+            } else if (Double.class == toType) {
+                return Double.valueOf(arg);
+            } else if (Float.class == toType) {
+                return Float.valueOf(arg);
+            } else if (Byte.class == toType) {
+                return Byte.valueOf(arg);
+            } else if (Short.class == toType) {
+                return Short.valueOf(arg);
+            } else if (CharSequence.class.isAssignableFrom(toType)) {
+                return arg;
+            } else if (BigDecimal.class.isAssignableFrom(toType)) {
+                return new BigDecimal(arg);
+            } else if (BigInteger.class.isAssignableFrom(toType)) {
+                return new BigInteger(arg);
+            } else {
+                Constructor<?> ctor = CLASS_2_STRING_CONSTRUCTOR_CACHE.get(toType).orElse(null);
+                if (ctor == null) {
+                    LOG.fine(() -> "Unable to coerce %s to %s: no %s(String) constructor".formatted(arg, toType.getSimpleName(), toType.getSimpleName()));
+                    return COERCION_FAILED;
+                }
+                return ctor.newInstance(arg);
+            }
+        } catch (InstantiationException | IllegalAccessException | IllegalArgumentException |
+                 InvocationTargetException | NoSuchMethodException e) {
+            Throwable cause = unwrap(e);
+            Level level = cause instanceof IllegalArgumentException || cause instanceof NoSuchMethodException ? FINE : SEVERE;
+            // Overload resolution tries every candidate, so failures are common: only build the message when it is logged
+            final String typeName = toType.getSimpleName();
+            LOG.log(level, e, () -> "Unable to coerce %s to %s via %s(String) constructor".formatted(arg, typeName, typeName));
+            return COERCION_FAILED;
+        }
     }
 
     private static final Map<Class<?>, Class<?>> PRIMITIVE_WRAPPER_MAP = new IdentityHashMap<>();
@@ -1202,6 +1237,27 @@ public class FakeValuesService {
         PRIMITIVE_WRAPPER_MAP.put(Double.TYPE, Double.class);
         PRIMITIVE_WRAPPER_MAP.put(Float.TYPE, Float.class);
         PRIMITIVE_WRAPPER_MAP.put(Void.TYPE, Void.class);
+    }
+
+    private static final Map<Class<?>, Class<?>> WRAPPER_PRIMITIVE_MAP = new IdentityHashMap<>();
+
+    static {
+        PRIMITIVE_WRAPPER_MAP.forEach((primitive, wrapper) -> WRAPPER_PRIMITIVE_MAP.put(wrapper, primitive));
+    }
+
+    /**
+     * @return the rank of a primitive type (lower is more specific), or -1 for a reference type
+     */
+    private static int primitiveRank(Class<?> type) {
+        int numericRank = NUMERIC_PRIMITIVES.indexOf(type);
+        if (numericRank >= 0) {
+            return numericRank;
+        }
+        return type == Character.TYPE || type == Boolean.TYPE ? NUMERIC_PRIMITIVES.size() : -1;
+    }
+
+    private static Class<?> wrapperToPrimitive(Class<?> cls) {
+        return WRAPPER_PRIMITIVE_MAP.getOrDefault(cls, cls);
     }
 
     public static Class<?> primitiveToWrapper(final Class<?> cls) {
@@ -1344,19 +1400,5 @@ public class FakeValuesService {
 
     private static Throwable unwrap(Throwable e) {
         return e instanceof InvocationTargetException reflection ? unwrap(reflection.getTargetException()) : e;
-    }
-
-    private static Constructor<?> getConstructorWithString(Class<?> toType) {
-        try {
-            return toType.getConstructor(String.class);
-        } catch (NoSuchMethodException e) {
-            throw new NoSuchMethodRuntimeException(e);
-        }
-    }
-
-    private static class NoSuchMethodRuntimeException extends RuntimeException {
-        public NoSuchMethodRuntimeException(NoSuchMethodException cause) {
-            super(cause);
-        }
     }
 }
