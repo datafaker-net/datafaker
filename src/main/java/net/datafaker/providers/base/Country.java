@@ -75,8 +75,10 @@ public class Country extends AbstractProvider<BaseProviders> {
     }
 
     /**
+     * Returns a random currency name localized to the faker's locale.
+     *
      * @see Money#currency()
-     * @return a random detailed ISO 4217 currency display name
+     * @return a localized currency name
      */
     public String currency() {
         return faker.money().currency();

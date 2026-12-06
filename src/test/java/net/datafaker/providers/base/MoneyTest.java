@@ -1,11 +1,11 @@
 package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
+import net.datafaker.service.RandomService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.util.Currency;
 import java.util.Locale;
 import java.util.Random;
 
@@ -46,22 +46,30 @@ class MoneyTest {
 
     @ParameterizedTest
     @CsvSource({
-        "zh-CN",
-        "zh-TW",
-        "ja-JP",
-        "ko-KR",
-        "de-DE",
-        "fr-FR"
+        "zh-CN, 美元, US$",
+        "zh-TW, 美元, US$",
+        "ja-JP, 米ドル, $",
+        "ko-KR, 미국 달러, US$",
+        "de-DE, US-Dollar, $",
+        "fr-FR, dollar des États-Unis, $US"
     })
-    void currencyAndSymbolUseFakerLocale(String localeTag) {
+    void currencyAndSymbolUseFakerLocale(String localeTag, String expectedName, String expectedSymbol) {
         Locale locale = Locale.forLanguageTag(localeTag);
-        Currency drawn = Currency.getInstance(new Faker(locale, new Random(42)).money().currencyCode());
+        int seed = seedDrawingUsd();
 
-        assertThat(new Faker(locale, new Random(42)).money().currency())
-            .isEqualTo(drawn.getDisplayName(locale));
-        assertThat(new Faker(locale, new Random(42)).money().currencySymbol())
-            .isEqualTo(drawn.getSymbol(locale));
+        assertThat(new Faker(locale, new Random(seed)).money().currency()).isEqualTo(expectedName);
+        assertThat(new Faker(locale, new Random(seed)).money().currencySymbol()).isEqualTo(expectedSymbol);
     }
 
-}
+    // Looks up a seed whose first draw is USD; a hard-coded one could shift with the JDK's currency table.
+    private static int seedDrawingUsd() {
+        Faker probe = new Faker();
+        for (int seed = 0; ; seed++) {
+            probe.getContext().setRandomService(new RandomService(new Random(seed)));
+            if ("USD".equals(probe.money().currencyCode())) {
+                return seed;
+            }
+        }
+    }
+
 }

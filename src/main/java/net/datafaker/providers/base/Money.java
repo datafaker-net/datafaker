@@ -23,10 +23,10 @@ public class Money extends AbstractProvider<BaseProviders> {
     }
 
     /**
-     * This method returns a currency value in a more descriptive manner like "United States dollar", etc.
+     * Returns a random currency name localized to the faker's locale.
      *
      * @see Currency#getDisplayName(Locale)
-     * @return detailed currency value.
+     * @return a localized currency name.
      */
     public String currency() {
         return getRandomCurrency().getDisplayName(faker.getContext().getLocale());
@@ -54,8 +54,10 @@ public class Money extends AbstractProvider<BaseProviders> {
     }
 
     /**
+     * Returns a random currency symbol localized to the faker's locale.
+     *
      * @see Currency#getSymbol(Locale)
-     * @return an ISO 4217 currency symbol
+     * @return a localized ISO 4217 currency symbol
      * @since 2.2.0
      */
     public String currencySymbol() {
