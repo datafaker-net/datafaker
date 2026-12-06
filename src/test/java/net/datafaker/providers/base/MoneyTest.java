@@ -74,7 +74,6 @@ class MoneyTest {
                 return seed;
             }
         }
-        return fail("no seed draws USD");
+        return fail("no seed draws " + currency.getCurrencyCode());
     }
-
 }
