@@ -44,6 +44,22 @@ class FakerContextTest {
         assertThat(context.getLocaleChain()).containsExactlyElementsOf(context.localeChain(new Locale("pt", "BR")));
     }
 
+    @Test
+    void setLocaleKeepsScriptAndVariant() {
+        FakerContext context = new FakerContext(ENGLISH, random);
+
+        context.setLocale(Locale.forLanguageTag("zh-Hant"));
+        assertThat(context.getLocale()).isEqualTo(Locale.forLanguageTag("zh-Hant"));
+        assertThat(context.getLocaleChain()).containsExactlyElementsOf(context.localeChain(Locale.forLanguageTag("zh-Hant")));
+
+        context.setLocale(new Locale("en", "US", "POSIX"));
+        assertThat(context.getLocale()).isEqualTo(new Locale("en", "US", "POSIX"));
+
+        // An ill-formed variant is dropped as before
+        context.setLocale(new Locale("en", "US", "Traditional_WIN"));
+        assertThat(context.getLocale()).isEqualTo(new Locale("en", "US"));
+    }
+
     @ParameterizedTest
     @MethodSource("supportedLanguagesAndCountries")
     void appendsDefaultCountryForGivenLanguage(String language, String country) {
