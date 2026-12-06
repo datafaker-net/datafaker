@@ -4,6 +4,7 @@ import net.datafaker.internal.helper.SingletonLocale;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.IllformedLocaleException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -173,7 +174,7 @@ public class FakerContext {
     /**
      * @return a proper {@link Locale} instance with language and country code set regardless of how
      * it was instantiated.  new Locale("pt-br") will be normalized to a locale constructed
-     * with new Locale("pt","BR").
+     * with new Locale("pt","BR"). Script and variant are kept, so {@code zh-Hant} is not normalized to {@code zh}.
      */
     private SingletonLocale normalizeLocale(SingletonLocale singletonLocale) {
         return STRING_LOCALE_HASH_MAP.computeIfAbsent(singletonLocale, FakerContext::normalizeUncachedLocale);
@@ -188,10 +189,26 @@ public class FakerContext {
             parts = new String[] {locale.getLanguage(), locale.getCountry()};
         }
 
+        final SingletonLocale normalized;
         if (parts.length == 1) {
-            return SingletonLocale.getRequired(Locale.forLanguageTag(parts[0]));
+            normalized = SingletonLocale.getRequired(Locale.forLanguageTag(parts[0]));
+        } else {
+            normalized = SingletonLocale.getRequired(new Locale(parts[0], parts[1]));
         }
-        return SingletonLocale.getRequired(new Locale(parts[0], parts[1]));
+        if (locale.getScript().isEmpty() && locale.getVariant().isEmpty()) {
+            return normalized;
+        }
+        try {
+            return SingletonLocale.getRequired(
+                new Locale.Builder()
+                .setLocale(normalized.getLocale())
+                .setScript(locale.getScript())
+                .setVariant(locale.getVariant())
+                .build()
+            );
+        } catch (IllformedLocaleException ignored) {
+            return normalized;
+        }
     }
 
     public final synchronized void setCurrentLocale(Locale locale) {

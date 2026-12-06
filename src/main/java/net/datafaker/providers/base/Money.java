@@ -3,6 +3,7 @@ package net.datafaker.providers.base;
 import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Support for different kind of money currencies.
@@ -22,13 +23,13 @@ public class Money extends AbstractProvider<BaseProviders> {
     }
 
     /**
-     * This method returns a currency value in a more descriptive manner like "United States dollar", etc.
+     * Returns a random currency name localized to the faker's locale.
      *
-     * @see Currency#getDisplayName()
-     * @return detailed currency value.
+     * @see Currency#getDisplayName(Locale)
+     * @return a localized currency name.
      */
     public String currency() {
-        return getRandomCurrency().getDisplayName();
+        return getRandomCurrency().getDisplayName(faker.getContext().getLocale());
     }
 
     /**
@@ -53,12 +54,14 @@ public class Money extends AbstractProvider<BaseProviders> {
     }
 
     /**
-     * @see Currency#getSymbol()
-     * @return an ISO 4217 currency symbol
+     * Returns a random currency symbol localized to the faker's locale.
+     *
+     * @see Currency#getSymbol(Locale)
+     * @return a localized ISO 4217 currency symbol
      * @since 2.2.0
      */
     public String currencySymbol() {
-        return getRandomCurrency().getSymbol();
+        return getRandomCurrency().getSymbol(faker.getContext().getLocale());
     }
 
     private Currency getRandomCurrency() {
