@@ -9,6 +9,7 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.InetAddress;
 import java.net.URI;
@@ -188,6 +189,96 @@ class InternetTest {
         Faker trFaker = new Faker(new Locale("tr"));
         assertThat(trFaker.internet().safeEmailAddress("Işık Ilgaz")).startsWith("isik.ilgaz@");
         assertThat(trFaker.internet().safeEmailAddress("İsmail İbrahim")).startsWith("ismail.ibrahim@");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "zh-CN, 晓东 范",
+        "ja-JP, 山田 太郎",
+        "ko-KR, 김민수",
+        "ar, محمد علي",
+        "ru, Иван Иванов",
+    })
+    void testEmailAddressFallsBackToDigitsWhenNameHasNoAsciiLetters(String localeTag, String name) {
+        Faker localized = new Faker(Locale.forLanguageTag(localeTag));
+        Pattern nonEmptyLocalPart = Pattern.compile("^[a-z0-9]+(?:\\.[a-z0-9]+)*@.+$");
+        for (int i = 0; i < 10; i++) {
+            assertThat(localized.internet().emailAddress()).matches(nonEmptyLocalPart);
+            assertThat(localized.internet().safeEmailAddress()).matches(nonEmptyLocalPart);
+        }
+        // Deterministic: the same name always yields the same 8-digit local part, regardless of the domain
+        String localPart = localized.internet().emailAddress(name).split("@")[0];
+        assertThat(localPart).matches("\\d{8}");
+        assertThat(localized.internet().safeEmailAddress(name)).startsWith(localPart + "@");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Иван Smith, Иван Jones",
+        "И. Smith, И. Jones",
+        "Фёдор Smith, Фёдор Jones",
+        "김민수 Smith, 김민수 Jones",
+        "Dr. محمد Smith Jr., محمد Jones",
+    })
+    void testEmailAddressReplacesNonAsciiFirstNameByDigits(String name, String sameFirstName) {
+        String localPart = faker.internet().emailAddress(name).split("@")[0];
+        assertThat(localPart).matches("\\d{8}\\.smith");
+        String digits = localPart.substring(0, 8);
+        assertThat(faker.internet().safeEmailAddress(name)).startsWith(localPart + "@");
+        // The digits are derived from the non-ASCII part alone
+        assertThat(faker.internet().emailAddress(sameFirstName)).startsWith(digits + ".jones@");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"John 李", "John 李.", "Jane Mary 李"})
+    void testEmailAddressReplacesNonAsciiLastNameByDigits(String name) {
+        assertThat(faker.internet().emailAddress(name)).matches("^j(ohn|ane)\\.\\d{8}@.+$");
+        assertThat(faker.internet().safeEmailAddress(name)).matches("^j(ohn|ane)\\.\\d{8}@.+$");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "' John Smith', john.smith",
+        "'John  Smith ', john.smith",
+        "'  Hal', hal",
+    })
+    void testEmailAddressIgnoresExtraSpaces(String name, String expectedLocalPart) {
+        assertThat(faker.internet().emailAddress(name)).startsWith(expectedLocalPart + "@");
+    }
+
+    @Test
+    void testEmailAddressKeepsNonAsciiFirstNameAfterLeadingSpace() {
+        String expected = faker.internet().emailAddress("Иван Smith").split("@")[0];
+        assertThat(expected).matches("\\d{8}\\.smith");
+        assertThat(faker.internet().emailAddress(" Иван Smith")).startsWith(expected + "@");
+    }
+
+    @Test
+    void testEmailAddressKeepsInnerDotsOfInitials() {
+        assertThat(faker.internet().emailAddress("J.R. Ewing")).startsWith("j.r.ewing@");
+    }
+
+    @Test
+    void testEmailAddressDropsPunctuationOnlyNamePart() {
+        assertThat(faker.internet().emailAddress("John -")).startsWith("john@");
+        assertThat(faker.internet().emailAddress("- Smith")).startsWith("smith@");
+        assertThat(faker.internet().emailAddress("John .")).startsWith("john@");
+    }
+
+    @Test
+    void testEmailAddressTruncatesLocalPartTo64Characters() {
+        // 40 + 1 + 40 = 81 chars, truncated to 64
+        String longName = "a".repeat(40) + " " + "b".repeat(40);
+        String expectedLocalPart = "a".repeat(40) + "." + "b".repeat(23);
+        assertThat(faker.internet().emailAddress(longName)).startsWith(expectedLocalPart + "@");
+        assertThat(faker.internet().safeEmailAddress(longName)).startsWith(expectedLocalPart + "@");
+    }
+
+    @Test
+    void testEmailAddressTruncationDropsTrailingDot() {
+        // 63 + 1 + 1 = 65 chars; truncating to 64 leaves a trailing dot, which must be trimmed
+        String longName = "a".repeat(63) + " b";
+        assertThat(faker.internet().emailAddress(longName)).startsWith("a".repeat(63) + "@");
     }
 
     @ParameterizedTest
