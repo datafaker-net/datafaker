@@ -7,11 +7,62 @@ import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.random.RandomGenerator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FakerDoWithTest {
+    @Test
+    void usesCustomRandomGeneratorForTheCallback() {
+        Faker faker = new Faker(Locale.US);
+        var originalRandom = faker.random();
+        RandomGenerator generator = () -> 42L;
+
+        long value = faker.doWith(() -> {
+            assertThat(faker.getContext().getLocale()).isEqualTo(Locale.US);
+            return faker.number().randomNumber();
+        }, generator);
+
+        assertThat(value).isEqualTo(42L);
+        assertThat(faker.random()).isSameAs(originalRandom);
+    }
+
+    @Test
+    void usesCustomLocaleAndRandomGeneratorForTheCallback() {
+        Faker faker = new Faker(Locale.US);
+        var originalRandom = faker.random();
+        RandomGenerator generator = () -> 42L;
+
+        long value = faker.doWith(() -> {
+            assertThat(faker.getContext().getLocale()).isEqualTo(Locale.FRANCE);
+            return faker.random().nextLong();
+        }, Locale.FRANCE, generator);
+
+        assertThat(value).isEqualTo(42L);
+        assertThat(faker.getContext().getLocale()).isEqualTo(Locale.US);
+        assertThat(faker.random()).isSameAs(originalRandom);
+    }
+
+    @Test
+    void restoresEnclosingSettingsAfterException() {
+        Faker faker = new Faker(Locale.US);
+        RandomGenerator generator = () -> 42L;
+        var failure = new IllegalStateException("callback failed");
+
+        faker.doWith(() -> {
+            var enclosingRandom = faker.random();
+            assertThatThrownBy(() -> faker.doWith(() -> {
+                assertThat(faker.getContext().getLocale()).isEqualTo(Locale.JAPAN);
+                assertThat(faker.random().nextLong()).isEqualTo(42L);
+                throw failure;
+            }, Locale.JAPAN, generator)).isSameAs(failure);
+            assertThat(faker.random()).isSameAs(enclosingRandom);
+            assertThat(faker.getContext().getLocale()).isEqualTo(Locale.FRANCE);
+            return null;
+        }, Locale.FRANCE, 31L);
+    }
+
     @Test
     void overlappingCallsUseTheirOwnLocalesAndSeeds() throws Exception {
         Faker faker = new Faker(Locale.US, new Random(23));
