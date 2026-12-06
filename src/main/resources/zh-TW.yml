@@ -28,7 +28,7 @@ zh-TW:
         - "#{name}"
 
     gender:
-      types: ["未知的性別", "男性", "女性", "未說明的性別"]
+      types: ["男性", "女性", "非二元性別"]
       binary_types: ["男性", "女性"]
       short_binary_types: ["男", "女"]
 

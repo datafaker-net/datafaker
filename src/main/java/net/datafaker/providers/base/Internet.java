@@ -26,6 +26,10 @@ public class Internet extends AbstractProvider<BaseProviders> {
     private static final List<String> HTTP_SCHEMES = List.of("http://", "https://");
     private static final int MIN_PORT_NUMBER = 0;
     private static final int MAX_PORT_NUMBER = 65535;
+    /**
+     * Maximum total length of the local-part.
+     */
+    private static final int MAX_LOCAL_PART_LENGTH = 64;
 
     protected Internet(BaseProviders faker) {
         super(faker);
@@ -49,6 +53,10 @@ public class Internet extends AbstractProvider<BaseProviders> {
      * faker.internet().emailAddress("Jeanne d'Arc")); // jeanne.darc@yahoo.com
      * }
      * </pre>
+     * If no ASCII letters can be derived from the name (e.g. CJK, Arabic, or Cyrillic scripts),
+     * an 8-digit value derived from the name is used as the local part.
+     * In a mixed-script name (e.g. "Иван Smith"), the first or last name without ASCII letters
+     * is replaced by an 8-digit value derived from it (e.g. "12345678.smith").
      *
      * @param name The name to be used for generating the local part of the email address.
      * @return A String representing an email address.
@@ -70,6 +78,11 @@ public class Internet extends AbstractProvider<BaseProviders> {
      * faker.internet().safeEmailAddress("John McClane")); // john.mcclane@example.com
      * }
      * </pre>
+     * If no ASCII letters can be derived from the name (e.g. CJK, Arabic, or Cyrillic scripts),
+     * an 8-digit value derived from the name is used as the local part.
+     * In a mixed-script name (e.g. "Иван Smith"), the first or last name without ASCII letters
+     * is replaced by an 8-digit value derived from it (e.g. "12345678.smith").
+     *
      * @param name The name to be used for generating the local part of the email address.
      * @return A String representing an email address.
      * @see Name#name()
@@ -153,7 +166,7 @@ public class Internet extends AbstractProvider<BaseProviders> {
      */
     private String toLocalPart(String name) {
         String asciiName = stripAccents(name);
-        String[] parts = asciiName.split(" ");
+        String[] parts = asciiName.strip().split(" +");
 
         Object prefixObj = faker.fakeValuesService().fetchObject("name.prefix", faker.getContext());
         final List<String> prefixList = (prefixObj instanceof List<?> list
@@ -179,9 +192,45 @@ public class Internet extends AbstractProvider<BaseProviders> {
         } else if (parts.length == 1) {
             localPart = toAsciiLowerCase(parts[0]);
         } else {
-            localPart = toAsciiLowerCase(parts[0]) + "." + toAsciiLowerCase(parts[parts.length - 1]);
+            // Trim dots so that a dotted non-ASCII part (e.g. "И.") counts as empty
+            String first = trimDots(toAsciiLowerCase(parts[0]));
+            String last = trimDots(toAsciiLowerCase(parts[parts.length - 1]));
+            // In a mixed-script name (e.g. "Иван Smith"), replace the part without ASCII letters by digits
+            // instead of silently dropping it. If neither part has ASCII letters, the whole-name fallback below applies.
+            if (first.isEmpty() != last.isEmpty()) {
+                first = first.isEmpty() ? digitsFallback(parts[0]) : first;
+                last = last.isEmpty() ? digitsFallback(parts[parts.length - 1]) : last;
+            }
+            localPart = first + "." + last;
         }
-        return trimDots(REPEATED_DOTS.matcher(localPart).replaceAll("."));
+        localPart = trimDots(REPEATED_DOTS.matcher(localPart).replaceAll("."));
+        // Truncating may leave a trailing dot
+        if (localPart.length() > MAX_LOCAL_PART_LENGTH) {
+            localPart = trimDots(localPart.substring(0, MAX_LOCAL_PART_LENGTH));
+        }
+        // Return a non-empty local part, falling back to digits for non-ASCII scripts (e.g. CJK, Arabic, Cyrillic)
+        if (localPart.isEmpty()) {
+            localPart = hashDigits(name);
+        }
+        return localPart;
+    }
+
+    /**
+     * Returns 8 digits derived from the given name part if it contains letters or digits (e.g. a CJK, Arabic or
+     * Cyrillic word), or an empty string if it is just punctuation, which is safe to drop.
+     */
+    private static String digitsFallback(String part) {
+        if (part.codePoints().noneMatch(Character::isLetterOrDigit)) {
+            return "";
+        }
+        return hashDigits(part);
+    }
+
+    /**
+     * Returns 8 digits derived from the hash of the given text: deterministic, and consumes no random values.
+     */
+    private static String hashDigits(String text) {
+        return String.format(Locale.ROOT, "%08d", Integer.toUnsignedLong(text.hashCode()) % 100_000_000L);
     }
 
     /**

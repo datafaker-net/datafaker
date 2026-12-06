@@ -21,14 +21,14 @@ class GenderTest extends BaseFakerTest {
 
     @ParameterizedTest
     @CsvSource({
-        "zh-CN, 未知的性别, 未说明的性别",
-        "zh-TW, 未知的性別, 未說明的性別"
+        "zh-CN, 非二元性别",
+        "zh-TW, 非二元性別"
     })
-    void chineseGenderTypes(String locale, String unknown, String unstated) {
+    void chineseGenderTypes(String locale, String nonBinary) {
         BaseFaker chineseFaker = new BaseFaker(Locale.forLanguageTag(locale));
         Gender gender = chineseFaker.gender();
         for (int i = 0; i < 50; i++) {
-            assertThat(gender.types()).isIn(unknown, "男性", "女性", unstated);
+            assertThat(gender.types()).isIn("男性", "女性", nonBinary);
             assertThat(gender.binaryTypes()).isIn("男性", "女性");
             assertThat(gender.shortBinaryTypes()).isIn("男", "女");
         }
