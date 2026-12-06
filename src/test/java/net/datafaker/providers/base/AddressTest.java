@@ -188,7 +188,7 @@ class AddressTest {
 
     @Test
     void testCountryCode() {
-        assertThat(faker.address().countryCode()).matches("[A-Za-z ]+");
+        assertThat(faker.address().countryCode()).matches("[A-Z]{2}");
     }
 
     @Test

@@ -1,7 +1,7 @@
 package net.datafaker.providers.base;
 
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -21,8 +21,11 @@ public class Country extends AbstractProvider<BaseProviders> {
     private static final String FLAG_BASE_URL = "https://flagcdn.com/";
     private static final List<Locale> COUNTRY_ENTRIES = Arrays.stream(Locale.getISOCountries())
         .map(code -> new Locale("", code))
+        .sorted(Comparator.comparing(Locale::getCountry))
         .toList();
-    private static final List<String> CODE3_OF_COUNTRIES = new ArrayList<>(Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA3));
+    private static final List<String> CODE3_OF_COUNTRIES = Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA3).stream()
+        .sorted(Comparator.naturalOrder())
+        .toList();
 
     protected Country(BaseProviders faker) {
         super(faker);
