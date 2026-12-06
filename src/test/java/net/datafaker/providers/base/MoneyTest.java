@@ -34,6 +34,16 @@ class MoneyTest {
         assertThat(faker.money().currencySymbol()).isNotEmpty();
     }
 
+    @Test
+    void seededFakersReturnSameCurrency() {
+        Faker faker1 = new Faker(new Random(42));
+        Faker faker2 = new Faker(new Random(42));
+
+        for (int i = 0; i < 20; i++) {
+            assertThat(faker1.money().currencyCode()).isEqualTo(faker2.money().currencyCode());
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({
         "zh-CN",
@@ -53,4 +63,5 @@ class MoneyTest {
             .isEqualTo(drawn.getSymbol(locale));
     }
 
+}
 }

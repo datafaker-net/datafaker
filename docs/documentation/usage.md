@@ -187,34 +187,52 @@ In Datafaker 3.0, `doWith` applies temporary settings on the calling thread and 
 === "Java"
 
     ```java
+    import java.util.SplittableRandom;
+
     Faker faker = new Faker(Locale.US, new Random(42));
 
     String frenchCity = faker.doWith(faker.address()::city, Locale.FRANCE);
     String repeatableName = faker.doWith(faker.name()::firstName, 7L);
     String repeatableFrenchCity = faker.doWith(faker.address()::city, Locale.FRANCE, 7L);
+
+    var generator = new SplittableRandom(7L);
+    String nameWithGenerator = faker.doWith(faker.name()::firstName, generator);
+    String frenchCityWithGenerator = faker.doWith(faker.address()::city, Locale.FRANCE, generator);
     ```
 
 === "Kotlin"
 
     ```kotlin
+    import java.util.SplittableRandom
+
     val faker = Faker(Locale.US, Random(42))
 
     val frenchCity = faker.doWith({ faker.address().city() }, Locale.FRANCE)
     val repeatableName = faker.doWith({ faker.name().firstName() }, 7L)
     val repeatableFrenchCity = faker.doWith({ faker.address().city() }, Locale.FRANCE, 7L)
+
+    val generator = SplittableRandom(7L)
+    val nameWithGenerator = faker.doWith({ faker.name().firstName() }, generator)
+    val frenchCityWithGenerator = faker.doWith({ faker.address().city() }, Locale.FRANCE, generator)
     ```
 
 === "Groovy"
 
     ```groovy
+    import java.util.SplittableRandom
+
     def faker = new Faker(Locale.US, new Random(42))
 
     def frenchCity = faker.doWith({ faker.address().city() }, Locale.FRANCE)
     def repeatableName = faker.doWith({ faker.name().firstName() }, 7L)
     def repeatableFrenchCity = faker.doWith({ faker.address().city() }, Locale.FRANCE, 7L)
+
+    def generator = new SplittableRandom(7L)
+    def nameWithGenerator = faker.doWith({ faker.name().firstName() }, generator)
+    def frenchCityWithGenerator = faker.doWith({ faker.address().city() }, Locale.FRANCE, generator)
     ```
 
-A locale-only call uses the current random stream. A seed-only call uses the current locale. Nested calls restore the outer callback's settings when they return.
+A locale-only call uses the current random stream. A call with just a seed or generator uses the current locale. Nested calls restore the outer callback's settings when they return. Pass your own `RandomGenerator` implementation to use a custom distribution.
 
 ## Random selection
 
