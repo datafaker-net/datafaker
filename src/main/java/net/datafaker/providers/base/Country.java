@@ -75,7 +75,8 @@ public class Country extends AbstractProvider<BaseProviders> {
     }
 
     /**
-     * Returns a random currency name localized to the faker's locale.
+     * Returns a random currency name localized to the faker's locale,
+     * without any relation to a specific country.
      *
      * @see Money#currency()
      * @return a localized currency name
