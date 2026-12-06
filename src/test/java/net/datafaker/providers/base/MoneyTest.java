@@ -31,6 +31,14 @@ class MoneyTest {
     }
 
     @Test
+    void currencyExpressionsDelegateToMoney() {
+        assertThat(faker.expression("#{currency.code}")).matches("[A-Z]{3}");
+        assertThat(faker.expression("#{currency.numeric_code}")).isNotEmpty();
+        assertThat(faker.expression("#{currency.name}")).isNotEmpty();
+        assertThat(faker.expression("#{currency.symbol}")).isNotEmpty();
+    }
+
+    @Test
     void seededFakersReturnSameCurrency() {
         Faker faker1 = new Faker(new Random(42));
         Faker faker2 = new Faker(new Random(42));

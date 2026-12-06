@@ -1,0 +1,11 @@
+en:
+  faker:
+    currency:
+      code:
+      - "#{Money.currencyCode}"
+      numeric_code:
+      - "#{Money.currencyNumericCode}"
+      name:
+      - "#{Money.currency}"
+      symbol:
+      - "#{Money.currencySymbol}"
