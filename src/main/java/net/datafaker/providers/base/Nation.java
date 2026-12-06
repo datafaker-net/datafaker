@@ -7,7 +7,6 @@ import java.util.Locale;
  */
 public class Nation extends AbstractProvider<BaseProviders> {
     private static final String[] isoLanguages = Locale.getISOLanguages();
-    private static final String[] isoCountries = Locale.getISOCountries();
 
     protected Nation(BaseProviders faker) {
         super(faker);
@@ -34,6 +33,6 @@ public class Nation extends AbstractProvider<BaseProviders> {
     }
 
     public String isoCountry() {
-        return faker.selection().oneOf(isoCountries);
+        return faker.country().countryCode2(false);
     }
 }

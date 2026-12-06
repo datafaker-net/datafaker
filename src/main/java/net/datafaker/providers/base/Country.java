@@ -1,11 +1,15 @@
 package net.datafaker.providers.base;
 
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 /**
  * Provides methods for generating country-related data such as names, codes, capitals, and flags.
  * <p>
- * This provider is backed by the data defined in {@code country.yml}.
+ * Country display names and ISO 3166 codes are derived from JDK {@link Locale} data, while capitals
+ * are resolved from {@code country.yml}.
  * <p>
  * Flag images are served by <a href="https://flagcdn.com">flagcdn.com</a>
  * (see <a href="https://flagpedia.net/download/api">Flagpedia API</a>).
@@ -15,6 +19,13 @@ import java.util.Locale;
 public class Country extends AbstractProvider<BaseProviders> {
 
     private static final String FLAG_BASE_URL = "https://flagcdn.com/";
+    private static final List<Locale> COUNTRY_ENTRIES = Arrays.stream(Locale.getISOCountries())
+        .map(code -> new Locale("", code))
+        .sorted(Comparator.comparing(Locale::getCountry))
+        .toList();
+    private static final List<String> CODE3_OF_COUNTRIES = Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA3).stream()
+        .sorted(Comparator.naturalOrder())
+        .toList();
 
     protected Country(BaseProviders faker) {
         super(faker);
@@ -53,7 +64,21 @@ public class Country extends AbstractProvider<BaseProviders> {
      * @return a 2-letter lowercase country code
      */
     public String countryCode2() {
-        return resolve("country.code2");
+        return countryCode2(true);
+    }
+
+    /**
+     * Returns a random two-letter ISO 3166-1 alpha-2 country code.
+     *
+     * @param toLowerCase in lowercase if {@code true}, or uppercase otherwise
+     * @return a 2-letter country code
+     */
+    public String countryCode2(boolean toLowerCase) {
+        String result = faker.selection().oneOf(COUNTRY_ENTRIES).getCountry();
+        if (toLowerCase) {
+            return result.toLowerCase(Locale.ROOT);
+        }
+        return result;
     }
 
     /**
@@ -62,7 +87,21 @@ public class Country extends AbstractProvider<BaseProviders> {
      * @return a 3-letter lowercase country code
      */
     public String countryCode3() {
-        return resolve("country.code3");
+        return countryCode3(true);
+    }
+
+    /**
+     * Returns a random three-letter ISO 3166-1 alpha-3 country code.
+     *
+     * @param toLowerCase in lowercase if {@code true}, or uppercase otherwise
+     * @return a 3-letter country code
+     */
+    public String countryCode3(boolean toLowerCase) {
+        String result = faker.selection().oneOf(CODE3_OF_COUNTRIES);
+        if (toLowerCase) {
+            return result.toLowerCase(Locale.ROOT);
+        }
+        return result;
     }
 
     /**
@@ -91,12 +130,22 @@ public class Country extends AbstractProvider<BaseProviders> {
     }
 
     /**
-     * Returns a random country name.
+     * Returns a random country name localized in the faker's locale.
      *
-     * @return a country name
+     * @return a localized country name
      */
     public String name() {
-        return resolve("country.name");
+        return name(faker.getContext().getLocale());
+    }
+
+    /**
+     * Returns a random country name localized for the given {@link Locale}.
+     *
+     * @param locale the locale to display the country name in
+     * @return a localized country name
+     */
+    public String name(Locale locale) {
+        return faker.selection().oneOf(COUNTRY_ENTRIES).getDisplayCountry(locale);
     }
 
     /**
