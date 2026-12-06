@@ -166,7 +166,7 @@ public class Internet extends AbstractProvider<BaseProviders> {
      */
     private String toLocalPart(String name) {
         String asciiName = stripAccents(name);
-        String[] parts = asciiName.split(" ");
+        String[] parts = asciiName.strip().split(" +");
 
         Object prefixObj = faker.fakeValuesService().fetchObject("name.prefix", faker.getContext());
         final List<String> prefixList = (prefixObj instanceof List<?> list

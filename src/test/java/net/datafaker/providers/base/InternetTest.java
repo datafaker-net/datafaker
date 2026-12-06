@@ -236,6 +236,23 @@ class InternetTest {
         assertThat(faker.internet().safeEmailAddress(name)).matches("^j(ohn|ane)\\.\\d{8}@.+$");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "' John Smith', john.smith",
+        "'John  Smith ', john.smith",
+        "'  Hal', hal",
+    })
+    void testEmailAddressIgnoresExtraSpaces(String name, String expectedLocalPart) {
+        assertThat(faker.internet().emailAddress(name)).startsWith(expectedLocalPart + "@");
+    }
+
+    @Test
+    void testEmailAddressKeepsNonAsciiFirstNameAfterLeadingSpace() {
+        String expected = faker.internet().emailAddress("Иван Smith").split("@")[0];
+        assertThat(expected).matches("\\d{8}\\.smith");
+        assertThat(faker.internet().emailAddress(" Иван Smith")).startsWith(expected + "@");
+    }
+
     @Test
     void testEmailAddressKeepsInnerDotsOfInitials() {
         assertThat(faker.internet().emailAddress("J.R. Ewing")).startsWith("j.r.ewing@");
