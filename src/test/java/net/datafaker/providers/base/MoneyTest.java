@@ -38,10 +38,12 @@ class MoneyTest {
 
     @Test
     void currencyExpressionsDelegateToMoney() {
-        assertThat(faker.expression("#{currency.code}")).matches("[A-Z]{3}");
-        assertThat(faker.expression("#{currency.numeric_code}")).isNotEmpty();
-        assertThat(faker.expression("#{currency.name}")).isNotEmpty();
-        assertThat(faker.expression("#{currency.symbol}")).isNotEmpty();
+        for (int i = 0; i < 3000; i++) {
+            assertThat(faker.expression("#{currency.code}")).matches("[A-Z]{3}");
+            assertThat(faker.expression("#{currency.numeric_code}")).matches("\\d{3}").doesNotMatch("000");
+            assertThat(faker.expression("#{currency.name}")).isNotBlank();
+            assertThat(faker.expression("#{currency.symbol}")).isNotBlank();
+        }
     }
 
     @Test
