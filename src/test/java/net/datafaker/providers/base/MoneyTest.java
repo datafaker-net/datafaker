@@ -1,11 +1,17 @@
 package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
+import net.datafaker.service.RandomService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Currency;
+import java.util.Locale;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 class MoneyTest {
     private final Faker faker = new Faker();
@@ -46,5 +52,36 @@ class MoneyTest {
         for (int i = 0; i < 20; i++) {
             assertThat(faker1.money().currencyCode()).isEqualTo(faker2.money().currencyCode());
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "USD, zh-CN",
+        "USD, zh-TW",
+        "USD, ja-JP",
+        "USD, ko-KR",
+        "USD, de-DE",
+        "USD, fr-FR",
+        "EUR, zh-Hant"
+    })
+    void currencyAndSymbolUseFakerLocale(String currencyCode, String localeTag) {
+        Locale locale = Locale.forLanguageTag(localeTag);
+        Currency currency = Currency.getInstance(currencyCode);
+        int seed = seedDrawing(currency);
+
+        assertThat(new Faker(locale, new Random(seed)).money().currency()).isEqualTo(currency.getDisplayName(locale));
+        assertThat(new Faker(locale, new Random(seed)).money().currencySymbol()).isEqualTo(currency.getSymbol(locale));
+    }
+
+    // Looks up a seed whose first draw is the given currency; a hard-coded one could shift with the JDK's currency table.
+    private static int seedDrawing(Currency currency) {
+        Faker probe = new Faker();
+        for (int seed = 0; seed < 10_000; seed++) {
+            probe.getContext().setRandomService(new RandomService(new Random(seed)));
+            if (currency.getCurrencyCode().equals(probe.money().currencyCode())) {
+                return seed;
+            }
+        }
+        return fail("no seed draws " + currency.getCurrencyCode());
     }
 }
