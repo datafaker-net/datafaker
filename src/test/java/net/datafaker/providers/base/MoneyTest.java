@@ -56,7 +56,7 @@ class MoneyTest {
     void numericCodeIsNeverZero() {
         // XFO and XFU have no numeric code, so a missing filter draws "000" about once in 115 calls.
         for (int i = 0; i < 2000; i++) {
-            assertThat(faker.money().currencyNumericCode()).matches("\\d{3}");
+            assertThat(faker.money().currencyNumericCode()).matches("\\d{3}").isNotEqualTo("000");
         }
     }
 
