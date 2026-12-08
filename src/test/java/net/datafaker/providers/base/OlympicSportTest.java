@@ -25,7 +25,7 @@ class OlympicSportTest extends BaseFakerTest {
 
     @ParameterizedTest
     @CsvSource({
-        "zh-CN, 乒乓球, 竞技体操",
+        "zh-CN, 乒乓球, 花样游泳",
         "zh-TW, 桌球, 水上芭蕾"
     })
     void chineseOlympicSports(String locale, String tableTennis, String artisticSwimming) {
