@@ -9,6 +9,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.util.Currency;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
@@ -34,6 +36,44 @@ class MoneyTest {
     @Test
     void testCurrencySymbol() {
         assertThat(faker.money().currencySymbol()).isNotEmpty();
+    }
+
+    @Test
+    void currencyExpressionsDelegateToMoney() {
+        Faker expressionFaker = new Faker(new Random(42));
+        Faker moneyFaker = new Faker(new Random(42));
+        Set<String> codes = Currency.getAvailableCurrencies().stream().map(Currency::getCurrencyCode).collect(Collectors.toSet());
+
+        for (int i = 0; i < 20; i++) {
+            assertThat(expressionFaker.expression("#{currency.code}")).isEqualTo(moneyFaker.money().currencyCode()).isIn(codes);
+            assertThat(expressionFaker.expression("#{currency.numeric_code}")).isEqualTo(moneyFaker.money().currencyNumericCode());
+            assertThat(expressionFaker.expression("#{currency.name}")).isEqualTo(moneyFaker.money().currency());
+            assertThat(expressionFaker.expression("#{currency.symbol}")).isEqualTo(moneyFaker.money().currencySymbol());
+        }
+    }
+
+    @Test
+    void numericCodeIsNeverZero() {
+        // XFO and XFU have no numeric code, so a missing filter draws "000" about once in 115 calls.
+        for (int i = 0; i < 2000; i++) {
+            assertThat(faker.money().currencyNumericCode()).matches("\\d{3}").isNotEqualTo("000");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "USD, en, $",
+        "USD, zh-CN, US$",
+        "CNY, zh-CN, ¥",
+        "JPY, zh-CN, JP¥"
+    })
+    void currencyExpressionsUseFakerLocale(String currencyCode, String localeTag, String symbol) {
+        Locale locale = Locale.forLanguageTag(localeTag);
+        Currency currency = Currency.getInstance(currencyCode);
+        int seed = seedDrawing(currency);
+
+        assertThat(new Faker(locale, new Random(seed)).expression("#{currency.symbol}")).isEqualTo(symbol);
+        assertThat(new Faker(locale, new Random(seed)).expression("#{currency.name}")).isEqualTo(currency.getDisplayName(locale));
     }
 
     @Test

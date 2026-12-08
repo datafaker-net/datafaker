@@ -15,6 +15,7 @@ public class Money extends AbstractProvider<BaseProviders> {
     // Currency.getAvailableCurrencies() returns a HashSet whose iteration order depends on identity hash codes,
     // so it differs between JVM runs. Sort it to make seeded Fakers reproducible.
     private static final List<Currency> AVAILABLE_CURRENCIES = Currency.getAvailableCurrencies().stream()
+        .filter(currency -> currency.getNumericCode() > 0)
         .sorted(Comparator.comparing(Currency::getCurrencyCode))
         .toList();
 
