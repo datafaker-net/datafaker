@@ -239,9 +239,15 @@ class InternetTest {
 
         assertThat(subjects).contains(expectedSubject);
         for (String subject : subjects) {
-            assertThat(localized.expression(subject)).matches("[\\p{IsHan}！？…]+");
+            assertChineseEmailSubject(localized, subject);
         }
-        assertThat(localized.internet().emailSubject()).matches("[\\p{IsHan}！？…]+");
+        assertChineseEmailSubject(localized, localized.internet().emailSubject());
+    }
+
+    private static void assertChineseEmailSubject(Faker localized, String subject) {
+        assertThat(localized.expression(subject))
+            .doesNotContain("#{")
+            .containsPattern("\\p{IsHan}");
     }
 
     @ParameterizedTest

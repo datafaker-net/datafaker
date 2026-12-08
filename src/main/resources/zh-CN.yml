@@ -77,7 +77,7 @@ zh-CN:
                 蒙得维的亚, 塔什干, 维拉港, 加拉加斯, 河内, 夏洛特阿马利亚, 马塔乌图, 萨那, 卢萨卡, 哈拉雷, 北尼科西亚, 迪戈加西亚]
 
     internet:
-      free_email: [qq.com, 163.com, 126.com, yeah.net, gmail.com, outlook.com, hotmail.com]
+      free_email: [qq.com, 163.com, 126.com, yeah.net, sina.com, sohu.com, 139.com, foxmail.com, outlook.com, hotmail.com]
       email_subject:
         - "诚邀您的参与！"
         - "欢迎来#{Country.name}旅游"
