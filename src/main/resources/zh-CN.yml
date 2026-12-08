@@ -91,4 +91,10 @@ zh-CN:
                 鬼脸大赛, 啤酒箱长跑, 涂油摔跤, 小熊维尼扔木棍, 背妻大赛, 悠波球]
 
     internet:
-      email_subject: ["研究表明只有10%的人会#{OlympicSport.summerOlympics}！"]
+      free_email: [qq.com, 163.com, 126.com, yeah.net, sina.com, sohu.com, 139.com, foxmail.com, outlook.com, hotmail.com]
+      email_subject:
+        - "诚邀您的参与！"
+        - "欢迎来#{Country.name}旅游"
+        - "想玩个游戏吗？"
+        - "既然我们不能都中彩票……"
+        - "研究表明只有10%的人会#{OlympicSport.summerOlympics}！"

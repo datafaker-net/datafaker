@@ -78,4 +78,10 @@ zh-TW:
                 鬼臉大賽, 啤酒箱長跑, 塗油摔角, 小熊維尼擲木棒, 揹妻大賽, 悠波球]
 
     internet:
-      email_subject: ["研究顯示只有10%的人會#{OlympicSport.summerOlympics}！"]
+      free_email: [gmail.com, yahoo.com.tw, outlook.com, hotmail.com, icloud.com, hinet.net]
+      email_subject:
+        - "誠邀您的參與！"
+        - "歡迎來#{Country.name}旅遊"
+        - "想玩個遊戲嗎？"
+        - "既然我們無法都中樂透……"
+        - "研究顯示只有10%的人會#{OlympicSport.summerOlympics}！"
