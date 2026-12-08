@@ -1,9 +1,10 @@
 package net.datafaker.providers.base;
 
-import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
+
+import static java.util.Comparator.comparing;
 
 /**
  * Support for different kind of money currencies.
@@ -12,11 +13,11 @@ import java.util.Locale;
  */
 public class Money extends AbstractProvider<BaseProviders> {
 
-    // Currency.getAvailableCurrencies() returns a HashSet whose iteration order depends on identity hash codes,
-    // so it differs between JVM runs. Sort it to make seeded Fakers reproducible.
+    // Currency.getAvailableCurrencies() returns Set with no guaranteed order.
+    // Sort them to make seeded Fakers reproducible.
     private static final List<Currency> AVAILABLE_CURRENCIES = Currency.getAvailableCurrencies().stream()
         .filter(currency -> currency.getNumericCode() > 0)
-        .sorted(Comparator.comparing(Currency::getCurrencyCode))
+        .sorted(comparing(Currency::getCurrencyCode))
         .toList();
 
     public Money(BaseProviders faker) {
@@ -65,9 +66,12 @@ public class Money extends AbstractProvider<BaseProviders> {
         return getRandomCurrency().getSymbol(faker.getContext().getLocale());
     }
 
-    private Currency getRandomCurrency() {
-        int randomIndex = faker.random().nextInt(AVAILABLE_CURRENCIES.size());
-        return AVAILABLE_CURRENCIES.get(randomIndex);
+    // for tests
+    static List<Currency> availableCurrencies() {
+        return AVAILABLE_CURRENCIES;
     }
 
+    private Currency getRandomCurrency() {
+        return faker.selection().oneOf(AVAILABLE_CURRENCIES);
+    }
 }

@@ -1,7 +1,6 @@
 package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
-import net.datafaker.service.RandomService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -13,28 +12,29 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.fail;
 
 class MoneyTest {
     private final Faker faker = new Faker();
 
     @Test
-    void testCurrency() {
+    void currency() {
         assertThat(faker.money().currency()).isNotEmpty();
     }
 
     @Test
-    void testCurrencyCode() {
+    void currencyCode() {
         assertThat(faker.money().currencyCode()).isNotEmpty();
     }
 
     @Test
-    void testNumericCode() {
-        assertThat(faker.money().currencyNumericCode()).isNotEmpty();
+    void numericCode() {
+        assertThat(faker.money().currencyNumericCode())
+            .isNotEmpty()
+            .matches("\\d{3}");
     }
 
     @Test
-    void testCurrencySymbol() {
+    void currencySymbol() {
         assertThat(faker.money().currencySymbol()).isNotEmpty();
     }
 
@@ -54,9 +54,15 @@ class MoneyTest {
 
     @Test
     void numericCodeIsNeverZero() {
-        // XFO and XFU have no numeric code, so a missing filter draws "000" about once in 115 calls.
-        for (int i = 0; i < 2000; i++) {
-            assertThat(faker.money().currencyNumericCode()).matches("\\d{3}").isNotEqualTo("000");
+        assertThat(Money.availableCurrencies()).hasSizeGreaterThan(200);
+
+        for (Currency currency : Money.availableCurrencies()) {
+            String currencyCode = new Faker(picking(currency)).money().currencyNumericCode();
+            assertThat(currencyCode).matches("\\d{3}");
+
+            assertThat(currencyCode)
+                .as("Currencies without numeric code should be filtered out, such as XFO and XFU")
+                .isNotEqualTo("000");
         }
     }
 
@@ -70,10 +76,10 @@ class MoneyTest {
     void currencyExpressionsUseFakerLocale(String currencyCode, String localeTag, String symbol) {
         Locale locale = Locale.forLanguageTag(localeTag);
         Currency currency = Currency.getInstance(currencyCode);
-        int seed = seedDrawing(currency);
 
-        assertThat(new Faker(locale, new Random(seed)).expression("#{currency.symbol}")).isEqualTo(symbol);
-        assertThat(new Faker(locale, new Random(seed)).expression("#{currency.name}")).isEqualTo(currency.getDisplayName(locale));
+        Faker localeFaker = new Faker(locale, picking(currency));
+        assertThat(localeFaker.expression("#{currency.symbol}")).isEqualTo(symbol);
+        assertThat(localeFaker.expression("#{currency.name}")).isEqualTo(currency.getDisplayName(locale));
     }
 
     @Test
@@ -99,21 +105,22 @@ class MoneyTest {
     void currencyAndSymbolUseFakerLocale(String currencyCode, String localeTag) {
         Locale locale = Locale.forLanguageTag(localeTag);
         Currency currency = Currency.getInstance(currencyCode);
-        int seed = seedDrawing(currency);
+        Random picker = picking(currency);
+        Faker currencyFaker = new Faker(locale, picker);
 
-        assertThat(new Faker(locale, new Random(seed)).money().currency()).isEqualTo(currency.getDisplayName(locale));
-        assertThat(new Faker(locale, new Random(seed)).money().currencySymbol()).isEqualTo(currency.getSymbol(locale));
+        assertThat(currencyFaker.money().currency()).isEqualTo(currency.getDisplayName(locale));
+        assertThat(currencyFaker.money().currencySymbol()).isEqualTo(currency.getSymbol(locale));
     }
 
-    // Looks up a seed whose first draw is the given currency; a hard-coded one could shift with the JDK's currency table.
-    private static int seedDrawing(Currency currency) {
-        Faker probe = new Faker();
-        for (int seed = 0; seed < 10_000; seed++) {
-            probe.getContext().setRandomService(new RandomService(new Random(seed)));
-            if (currency.getCurrencyCode().equals(probe.money().currencyCode())) {
-                return seed;
+    /** A {@link Random} that makes {@link Money} pick the given currency; any other draw returns 0. */
+    private static Random picking(Currency currency) {
+        int index = Money.availableCurrencies().indexOf(currency);
+        assertThat(index).as(() -> "Money cannot return " + currency).isNotNegative();
+        return new Random() {
+            @Override
+            public int nextInt(int bound) {
+                return bound == Money.availableCurrencies().size() ? index : 0;
             }
-        }
-        return fail("no seed draws " + currency.getCurrencyCode());
+        };
     }
 }
