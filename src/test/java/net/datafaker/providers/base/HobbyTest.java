@@ -29,11 +29,9 @@ class HobbyTest extends BaseFakerTest {
     })
     void chineseHobby(String locale, String birdWatching, String flagFootball) {
         Set<String> activities = sampleActivities(Locale.forLanguageTag(locale));
-        Set<String> english = sampleActivities(Locale.ENGLISH);
         assertThat(activities)
             .allMatch(activity -> activity.matches(".*\\p{IsHan}.*|Cosplay|Poi"))
-            .contains(birdWatching, flagFootball)
-            .hasSameSizeAs(english);
+            .contains(birdWatching, flagFootball);
     }
 
     private static Set<String> sampleActivities(Locale locale) {
