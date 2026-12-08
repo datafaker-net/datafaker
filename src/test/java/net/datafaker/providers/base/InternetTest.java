@@ -214,6 +214,44 @@ class InternetTest {
 
     @ParameterizedTest
     @CsvSource({
+        "zh-CN, qq.com",
+        "zh-TW, hinet.net"
+    })
+    void chineseEmailAddress(String localeTag, String localDomain) {
+        Faker localized = new Faker(Locale.forLanguageTag(localeTag));
+        List<String> freeEmail = localized.fakeValuesService().fetchObject("internet.free_email", localized.getContext());
+
+        assertThat(freeEmail).contains(localDomain).allMatch(domain -> domain.matches("[a-z0-9-]+(\\.[a-z0-9-]+)+"));
+        for (int i = 0; i < 50; i++) {
+            String emailAddress = localized.internet().emailAddress();
+            assertThat(emailAddress.substring(emailAddress.indexOf('@') + 1)).isIn(freeEmail);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "zh-CN, 想玩个游戏吗？",
+        "zh-TW, 想玩個遊戲嗎？"
+    })
+    void chineseEmailSubject(String localeTag, String expectedSubject) {
+        Faker localized = new Faker(Locale.forLanguageTag(localeTag));
+        List<String> subjects = localized.fakeValuesService().fetchObject("internet.email_subject", localized.getContext());
+
+        assertThat(subjects).contains(expectedSubject);
+        for (String subject : subjects) {
+            assertChineseEmailSubject(localized, subject);
+        }
+        assertChineseEmailSubject(localized, localized.internet().emailSubject());
+    }
+
+    private static void assertChineseEmailSubject(Faker localized, String subject) {
+        assertThat(localized.expression(subject))
+            .doesNotContain("#{")
+            .containsPattern("\\p{IsHan}");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "Иван Smith, Иван Jones",
         "И. Smith, И. Jones",
         "Фёдор Smith, Фёдор Jones",

@@ -77,4 +77,10 @@ zh-TW:
                 蒙特維多, 塔什干, 維拉港, 卡拉卡斯, 河內, 夏洛特阿馬利亞, 馬塔烏圖, 沙那, 路沙卡, 哈拉雷, 北尼古西亞, 迪戈加西亞]
 
     internet:
-      email_subject: ["你對#{Hobby.activity}有興趣嗎？"]
+      free_email: [gmail.com, yahoo.com.tw, outlook.com, hotmail.com, icloud.com, hinet.net]
+      email_subject:
+        - "誠邀您的參與！"
+        - "歡迎來#{Country.name}旅遊"
+        - "想玩個遊戲嗎？"
+        - "你對#{Hobby.activity}有興趣嗎？"
+        - "既然我們無法都中樂透……"
