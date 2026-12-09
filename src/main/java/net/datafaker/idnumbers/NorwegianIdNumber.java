@@ -46,8 +46,13 @@ public class NorwegianIdNumber implements IdNumberGenerator {
         LocalDate birthday = birthday(faker, request);
         Gender gender = gender(faker, request);
 
-        String basePart = basePart(faker, birthday, gender);
-        String idNumber = "%s%02d".formatted(basePart, checksum(basePart));
+        String basePart;
+        int checksum;
+        do {
+            basePart = basePart(faker, birthday, gender);
+            checksum = checksum(basePart);
+        } while (checksum < 0);
+        String idNumber = "%s%02d".formatted(basePart, checksum);
         return new PersonIdNumber(idNumber, birthday, gender);
     }
 
@@ -101,10 +106,19 @@ public class NorwegianIdNumber implements IdNumberGenerator {
     /**
      * k1 = 11 - ((3 × d1 + 7 × d2 + 6 × m1 + 1 × m2 + 8 × å1 + 9 × å2 + 4 × i1 + 5 × i2 + 2 × i3) mod 11),
      * k2 = 11 - ((5 × d1 + 4 × d2 + 3 × m1 + 2 × m2 + 7 × å1 + 6 × å2 + 5 × i1 + 4 × i2 + 3 × i3 + 2 × k1) mod 11).
+     * A result of 11 becomes 0. A result of 10 means that no valid number has these first 9 digits.
+     *
+     * @return the two check digits, or -1 if no valid number starts with {@code numbers}
      */
     int checksum(String numbers) {
         int k1 = modulo11(numbers, CHECKSUM_COEFFICIENTS_K1);
+        if (k1 == 10) {
+            return -1;
+        }
         int k2 = modulo11(numbers + k1, CHECKSUM_COEFFICIENTS_K2);
+        if (k2 == 10) {
+            return -1;
+        }
         return k1 * 10 + k2;
     }
 
@@ -115,7 +129,7 @@ public class NorwegianIdNumber implements IdNumberGenerator {
             checkSum += checksumCoefficients[i] * digit;
         }
 
-        return (11 - checkSum % 11) % 10;
+        return (11 - checkSum % 11) % 11;
     }
 
 }
