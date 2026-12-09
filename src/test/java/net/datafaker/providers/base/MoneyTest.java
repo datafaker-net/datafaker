@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Comparator;
 import java.util.Currency;
 import java.util.Locale;
 import java.util.Random;
@@ -54,7 +55,7 @@ class MoneyTest {
 
     @Test
     void numericCodeIsNeverZero() {
-        assertThat(Money.availableCurrencies()).hasSizeGreaterThan(200);
+        assertThat(Money.availableCurrencies()).hasSizeGreaterThan(100);
 
         for (Currency currency : Money.availableCurrencies()) {
             String currencyCode = new Faker(picking(currency)).money().currencyNumericCode();
@@ -64,6 +65,40 @@ class MoneyTest {
                 .as("Currencies without numeric code should be filtered out, such as XFO and XFU")
                 .isNotEqualTo("000");
         }
+    }
+
+    @Test
+    void obsoleteCurrenciesAreExcluded() {
+        assertThat(Money.availableCurrencies()).map(Currency::getCurrencyCode)
+            .doesNotContain("ATS", "BEF", "CYP", "DEM", "EEK", "ESP", "FIM", "FRF", "GRD", "IEP", "ITL",
+                "LTL", "LUF", "LVL", "MTL", "NLG", "PTE", "SIT", "SKK");
+    }
+
+    @Test
+    void codesWithoutACountryAreExcluded() {
+        assertThat(Money.availableCurrencies()).map(Currency::getCurrencyCode)
+            .doesNotContain("XAU", "XAG", "XPT", "XPD", "XDR", "XBA", "XBB", "XBC", "XBD", "XSU", "XUA",
+                "XFO", "XFU", "XTS", "XXX");
+    }
+
+    @Test
+    void fundCodesAreExcluded() {
+        assertThat(Money.availableCurrencies()).map(Currency::getCurrencyCode)
+            .doesNotContain("BOV", "CHE", "CHW", "CLF", "COU", "MXV", "USN", "USS", "UYI");
+    }
+
+    @Test
+    void currenciesSharedBySeveralCountriesAreKept() {
+        assertThat(Money.availableCurrencies()).map(Currency::getCurrencyCode)
+            .contains("EUR", "USD", "XAF", "XCD", "XOF", "XPF");
+    }
+
+    @Test
+    void availableCurrenciesAreSortedAndDistinct() {
+        assertThat(Money.availableCurrencies())
+            .doesNotHaveDuplicates()
+            .doesNotContainNull()
+            .isSortedAccordingTo(Comparator.comparing(Currency::getCurrencyCode));
     }
 
     @ParameterizedTest

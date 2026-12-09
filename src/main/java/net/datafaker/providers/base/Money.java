@@ -1,5 +1,6 @@
 package net.datafaker.providers.base;
 
+import java.util.Arrays;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
@@ -13,10 +14,21 @@ import static java.util.Comparator.comparing;
  */
 public class Money extends AbstractProvider<BaseProviders> {
 
-    // Currency.getAvailableCurrencies() returns Set with no guaranteed order.
+    // The currency of every ISO 3166 country. This leaves out obsolete currencies (DEM, ITL), fund
+    // codes (CLF, MXV), precious metals (XAU, XAG), accounting units (XDR, XUA) and the testing and
+    // no-currency codes (XTS, XXX). Several countries share a currency (EUR, USD), so keep one of each.
     // Sort them to make seeded Fakers reproducible.
-    private static final List<Currency> AVAILABLE_CURRENCIES = Currency.getAvailableCurrencies().stream()
-        .filter(currency -> currency.getNumericCode() > 0)
+    private static final List<Currency> AVAILABLE_CURRENCIES = Arrays.stream(Locale.getISOCountries())
+        .<Currency>mapMulti((country, downstream) -> {
+            try {
+                Currency currency = Currency.getInstance(new Locale("", country));
+                if (currency != null) {
+                    downstream.accept(currency);
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
+        })
+        .distinct()
         .sorted(comparing(Currency::getCurrencyCode))
         .toList();
 
