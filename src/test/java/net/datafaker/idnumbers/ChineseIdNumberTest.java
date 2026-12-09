@@ -1,12 +1,16 @@
 package net.datafaker.idnumbers;
 
 import net.datafaker.providers.base.BaseFaker;
+import net.datafaker.providers.base.IdNumber.GenderRequest;
+import net.datafaker.providers.base.IdNumber.IdNumberRequest;
+import net.datafaker.providers.base.PersonIdNumber;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Locale;
 
+import static net.datafaker.providers.base.PersonIdNumber.Gender.MALE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ChineseIdNumberTest {
@@ -43,6 +47,19 @@ class ChineseIdNumberTest {
         ChineseIdNumber id = new ChineseIdNumber();
         String idNumber = id.generateValid(faker);
         assertThatSsnNumberValid(idNumber.length(), idNumber);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MALE", "FEMALE", "ANY"})
+    void sequenceCodeMatchesGender(GenderRequest gender) {
+        ChineseIdNumber id = new ChineseIdNumber();
+        for (int i = 0; i < 100; i++) {
+            PersonIdNumber person = id.generateValid(faker, new IdNumberRequest(0, 100, gender));
+            int genderDigit = person.idNumber().charAt(16) - '0';
+            assertThat(genderDigit % 2 == 1)
+                .as(() -> "17th digit of %s for %s".formatted(person.idNumber(), person.gender()))
+                .isEqualTo(person.gender() == MALE);
+        }
     }
 
     private static void assertThatSsnNumberValid(int idNumber, String idNumber1) {
