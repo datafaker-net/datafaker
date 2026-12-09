@@ -55,7 +55,7 @@ class MoneyTest {
 
     @Test
     void numericCodeIsNeverZero() {
-        assertThat(Money.availableCurrencies()).hasSizeGreaterThan(100);
+        assertThat(Money.availableCurrencies()).hasSizeGreaterThan(140);
 
         for (Currency currency : Money.availableCurrencies()) {
             String currencyCode = new Faker(picking(currency)).money().currencyNumericCode();

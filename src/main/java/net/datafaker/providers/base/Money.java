@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import static java.util.Comparator.comparing;
 
@@ -14,23 +15,21 @@ import static java.util.Comparator.comparing;
  */
 public class Money extends AbstractProvider<BaseProviders> {
 
-    // The currency of every ISO 3166 country. This leaves out obsolete currencies (DEM, ITL), fund
-    // codes (CLF, MXV), precious metals (XAU, XAG), accounting units (XDR, XUA) and the testing and
-    // no-currency codes (XTS, XXX). Several countries share a currency (EUR, USD), so keep one of each.
+    private static final List<Currency> AVAILABLE_CURRENCIES = loadAvailableCurrencies();
+
+    // The currency of every ISO 3166 country. This leaves out obsolete currencies (DEM, FRF, ITL, etc.),
+    // fund codes (CLF, MXV, etc.), precious metals (XAU, XAG, XPT, XPD), accounting units
+    // (XDR, XFO, XFU, etc.) and the testing and no-currency codes (XTS, XXX). Several countries share
+    // a currency (EUR, USD), so keep one of each.
     // Sort them to make seeded Fakers reproducible.
-    private static final List<Currency> AVAILABLE_CURRENCIES = Arrays.stream(Locale.getISOCountries())
-        .<Currency>mapMulti((country, downstream) -> {
-            try {
-                Currency currency = Currency.getInstance(new Locale("", country));
-                if (currency != null) {
-                    downstream.accept(currency);
-                }
-            } catch (IllegalArgumentException ignored) {
-            }
-        })
-        .distinct()
-        .sorted(comparing(Currency::getCurrencyCode))
-        .toList();
+    private static List<Currency> loadAvailableCurrencies() {
+        return Arrays.stream(Locale.getISOCountries())
+            .map(country -> Currency.getInstance(new Locale("", country)))
+            .filter(Objects::nonNull) // a few territories have no currency
+            .distinct()
+            .sorted(comparing(Currency::getCurrencyCode))
+            .toList();
+    }
 
     public Money(BaseProviders faker) {
         super(faker);
