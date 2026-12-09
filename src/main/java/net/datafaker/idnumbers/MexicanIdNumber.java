@@ -43,12 +43,15 @@ public class MexicanIdNumber implements IdNumberGenerator {
 
     private static final char[] VOWEL = {'A', 'E', 'I', 'O', 'U'};
 
-    private static final String[] STATES = {"AG", "BC", "BS", "CM", "CS",
-        "CH", "CO", "CL", "DF", "DG", "GT", "GR",
-        "HG", "JA", "EM", "MI", "MO", "NA", "NL",
-        "OA", "PU", "QT", "QR", "SL", "SI", "SO",
-        "TB", "TM", "TL", "VE", "YU", "ZA", "NE",
+    // State codes of the CURP catalogue (DOF, 23 October 1996); NE is for people born abroad
+    private static final String[] STATES = {"AS", "BC", "BS", "CC", "CL",
+        "CM", "CS", "CH", "DF", "DG", "GT", "GR",
+        "HG", "JC", "MC", "MN", "MS", "NT", "NL",
+        "OC", "PL", "QT", "QR", "SP", "SL", "SR",
+        "TC", "TS", "TL", "VZ", "YN", "ZS", "NE",
     };
+
+    private static final String CHECKSUM_ALPHABET = "0123456789ABCDEFGHIJKLMN\u00D1OPQRSTUVWXYZ";
 
     /**
      * Get A valid MEX CURP.
@@ -71,10 +74,10 @@ public class MexicanIdNumber implements IdNumberGenerator {
         System.arraycopy(birthDay, 0, ssn, 4, 6);
         ssn[10] = genderCharacter(gender);
         System.arraycopy(selection.oneOf(STATES).toCharArray(), 0, ssn, 11, 2);
-        ssn[13] = selection.oneOf(VOWEL);
-        ssn[14] = selection.oneOf(VOWEL);
-        ssn[15] = selection.oneOf(VOWEL);
-        ssn[16] = (birthDay[0] == '1' ? '0' : selection.oneOf(CONSONANT));
+        ssn[13] = selection.oneOf(CONSONANT);
+        ssn[14] = selection.oneOf(CONSONANT);
+        ssn[15] = selection.oneOf(CONSONANT);
+        ssn[16] = (birthday.getYear() < 2000 ? '0' : selection.oneOf(CONSONANT));
         ssn[17] = String.valueOf(getChecksum(ssn)).charAt(0);
         return new PersonIdNumber(String.valueOf(ssn), birthday, gender);
     }
@@ -101,7 +104,7 @@ public class MexicanIdNumber implements IdNumberGenerator {
      * Formats given birthday to fit into ID Number
      */
     private String formatBirthday(LocalDate birthday) {
-        return String.valueOf(birthday.getYear() * 10000 + birthday.getMonthValue() * 100 + birthday.getDayOfMonth());
+        return "%02d%02d%02d".formatted(birthday.getYear() % 100, birthday.getMonthValue(), birthday.getDayOfMonth());
     }
 
     /**
@@ -110,18 +113,12 @@ public class MexicanIdNumber implements IdNumberGenerator {
      * @param str input string
      * @return Checksum.
      */
-    private int getChecksum(char[] str) {
+    static int getChecksum(char[] str) {
         int sum = 0;
-        int v = str.length;
         for (int i = 0; i < str.length - 1; i++) {
-            int number;
-            if (str[i] < '9')
-                number = str[i] - '0';
-            else number = str[i] - 'A' + 10;
-            sum += number * v--;
+            sum += CHECKSUM_ALPHABET.indexOf(str[i]) * (str.length - i);
         }
-        sum = Math.abs((sum % 10) - 10);
-        return (sum == 10) ? 0 : sum;
+        return (10 - sum % 10) % 10;
     }
 
 }
