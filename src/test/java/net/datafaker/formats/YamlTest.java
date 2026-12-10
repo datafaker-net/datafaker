@@ -72,7 +72,26 @@ class YamlTest {
                   - 456
                   - true
                 """)),
+            of(Schema.of(field("array", () -> new int[]{123, 456, 789})), lines("""
+                array:
+                  - 123
+                  - 456
+                  - 789
+                """)),
+            of(Schema.of(field("array", () -> new double[]{1.5, 2.0})), lines("""
+                array:
+                  - 1.5
+                  - 2.0
+                """)),
+            of(Schema.of(field("array", () -> new boolean[]{true, false})), lines("""
+                array:
+                  - true
+                  - false
+                """)),
             of(Schema.of(field("emptyarray", () -> new Long[]{})), lines("""
+                emptyarray:
+                """)),
+            of(Schema.of(field("emptyarray", () -> new long[]{})), lines("""
                 emptyarray:
                 """)),
             of(Schema.of(field("emptyarray", Collections::emptyList)), lines("""
