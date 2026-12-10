@@ -3,6 +3,7 @@ package net.datafaker.idnumbers;
 import net.datafaker.providers.base.BaseProviders;
 import net.datafaker.providers.base.IdNumber.IdNumberRequest;
 import net.datafaker.providers.base.PersonIdNumber;
+import net.datafaker.providers.base.PersonIdNumber.Gender;
 import net.datafaker.service.RandomService;
 
 import java.time.LocalDate;
@@ -36,6 +37,7 @@ public class ChineseIdNumber implements IdNumberGenerator {
     @Override
     public PersonIdNumber generateValid(BaseProviders faker, IdNumberRequest request) {
         LocalDate birthday = birthday(faker, request);
+        Gender gender = gender(faker, request);
         RandomService rand = faker.random();
         String loc = faker.selection().oneOf(LOCATIONS);
         final int dayLength = 8;
@@ -48,8 +50,9 @@ public class ChineseIdNumber implements IdNumberGenerator {
         fillBirthday(res, locLength, birthday);
         res[locLength + dayLength] = (char)('0' + rand.nextInt(10));
         res[locLength + dayLength + 1] = (char)('0' + rand.nextInt(10));
-        res[locLength + dayLength + 2] = (char)('0' + rand.nextInt(10));
-        return new PersonIdNumber(idNumber(res), birthday, gender(faker, request));
+        // The last digit of the sequence code is odd for men and even for women
+        res[locLength + dayLength + 2] = (char)('0' + 2 * rand.nextInt(5) + (gender == Gender.MALE ? 1 : 0));
+        return new PersonIdNumber(idNumber(res), birthday, gender);
     }
 
     static String idNumber(char[] res) {
