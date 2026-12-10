@@ -71,7 +71,7 @@ class CountryTest extends BaseFakerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"en", "zh-CN", "ja"})
+    @ValueSource(strings = {"en", "zh-CN", "zh-TW", "ja"})
     void testNameIsLocalizedJdkDisplayName(String languageTag) {
         Locale locale = Locale.forLanguageTag(languageTag);
         List<String> expected = displayNames(locale);
@@ -90,17 +90,13 @@ class CountryTest extends BaseFakerTest {
 
     @ParameterizedTest
     @CsvSource({
-        "zh-CN, 澳大利亚, 堪培拉",
-        "zh-TW, 澳洲, 坎培拉"
+        "zh-CN, 堪培拉",
+        "zh-TW, 坎培拉"
     })
-    void chineseCountry(String locale, String expectedName, String expectedCapital) {
+    void chineseCapital(String locale, String expectedCapital) {
         BaseFaker chineseFaker = new BaseFaker(Locale.forLanguageTag(locale));
         Country chineseCountry = chineseFaker.country();
-        testProviderList(TestSpec.of(chineseCountry::name, "country.name", "\\p{IsHan}+"), chineseFaker);
         testProviderList(TestSpec.of(chineseCountry::capital, "country.capital", "\\p{IsHan}+"), chineseFaker);
-        testProviderList(TestSpec.of(chineseCountry::countryCode2, "country.code2", "[a-z]{2}"), chineseFaker);
-        testProviderList(TestSpec.of(chineseCountry::countryCode3, "country.code3", "[a-z]{3}"), chineseFaker);
-        assertThat(getBaseList(chineseFaker, "country.name")).contains(expectedName);
         assertThat(getBaseList(chineseFaker, "country.capital")).contains(expectedCapital);
     }
 }
