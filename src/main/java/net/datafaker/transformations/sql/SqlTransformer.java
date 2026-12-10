@@ -270,6 +270,12 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
             for (double v : array) {
                 joiner.add(String.valueOf(v));
             }
+        } else if (componentType == char.class) {
+            char[] array = (char[]) value;
+            for (char c : array) {
+                // A char is a text value, so it is quoted and escaped like a Character
+                joiner.add(handleObject(c));
+            }
         }
         return joiner.toString();
     }
