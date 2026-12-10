@@ -43,6 +43,8 @@ public class MexicanIdNumber implements IdNumberGenerator {
 
     private static final char[] VOWEL = {'A', 'E', 'I', 'O', 'U'};
 
+    private static final char[] LETTER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray();
+
     // State codes of the CURP catalogue (DOF, 23 October 1996); NE is for people born abroad
     private static final String[] STATES = {"AS", "BC", "BS", "CC", "CL",
         "CM", "CS", "CH", "DF", "DG", "GT", "GR",
@@ -55,6 +57,10 @@ public class MexicanIdNumber implements IdNumberGenerator {
 
     /**
      * Get A valid MEX CURP.
+     *
+     * <p>The first four letters are random: a consonant, a vowel and two consonants. The CURP replaces
+     * the second letter with X when the first four letters form an inconvenient word, but none of
+     * those words has this pattern, so the rule never applies here.
      *
      * @param faker faker
      * @return A valid MEX CURP.
@@ -77,7 +83,8 @@ public class MexicanIdNumber implements IdNumberGenerator {
         ssn[13] = selection.oneOf(CONSONANT);
         ssn[14] = selection.oneOf(CONSONANT);
         ssn[15] = selection.oneOf(CONSONANT);
-        ssn[16] = (birthday.getYear() < 2000 ? '0' : selection.oneOf(CONSONANT));
+        // A digit for people born before 2000, any letter from 2000 on
+        ssn[16] = (birthday.getYear() < 2000 ? '0' : selection.oneOf(LETTER));
         ssn[17] = String.valueOf(getChecksum(ssn)).charAt(0);
         return new PersonIdNumber(String.valueOf(ssn), birthday, gender);
     }
@@ -112,11 +119,16 @@ public class MexicanIdNumber implements IdNumberGenerator {
      *
      * @param str input string
      * @return Checksum.
+     * @throws IllegalArgumentException if a character before the last one is not in the CURP alphabet
      */
     static int getChecksum(char[] str) {
         int sum = 0;
         for (int i = 0; i < str.length - 1; i++) {
-            sum += CHECKSUM_ALPHABET.indexOf(str[i]) * (str.length - i);
+            int value = CHECKSUM_ALPHABET.indexOf(str[i]);
+            if (value == -1) {
+                throw new IllegalArgumentException("Not a CURP character: '" + str[i] + "' at position " + (i + 1));
+            }
+            sum += value * (str.length - i);
         }
         return (10 - sum % 10) % 10;
     }
