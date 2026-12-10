@@ -45,6 +45,7 @@ class IdNumberTest {
     private static final Faker NORWEGIAN = new Faker(new Locale("no", "NO"));
     private static final Faker SPANISH = new Faker(new Locale("es", "ES"));
     private static final Faker POLISH = new Faker(new Locale("pl", "PL"));
+    private static final Faker IRISH = new Faker(new Locale("en", "IE"));
 
     @Test
     void testValid() {
@@ -325,6 +326,18 @@ class IdNumberTest {
     @RepeatedTest(100)
     void spanishIdNumber_invalid() {
         assertThatPin(SPANISH.idNumber().invalid()).matches(IdNumberPatterns.SPANISH);
+    }
+
+    @RepeatedTest(100)
+    void irishIdNumber_valid() {
+        assertThatPin(IRISH.idNumber().valid()).matches(IdNumberPatterns.IRISH);
+        assertThatPin(IRISH.expression("#{id_number.valid}")).matches(IdNumberPatterns.IRISH);
+        assertThatPin(IRISH.idNumber().valid(new IdNumberRequest(20, 30, ANY)).idNumber()).matches(IdNumberPatterns.IRISH);
+    }
+
+    @RepeatedTest(100)
+    void irishIdNumber_invalid() {
+        assertThatPin(IRISH.idNumber().invalid()).matches(IdNumberPatterns.IRISH);
     }
 
     private static AbstractStringAssert<?> assertThatPin(String pin) {
