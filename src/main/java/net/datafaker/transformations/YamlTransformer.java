@@ -1,8 +1,11 @@
 package net.datafaker.transformations;
 
+import java.lang.reflect.Array;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.StringJoiner;
 
@@ -89,6 +92,19 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
             sb.append(System.lineSeparator());
         }
     }
+
+    private static List<Object> arrayToList(Object array) {
+        if (array instanceof Object[] objects) {
+            return Arrays.asList(objects);
+        }
+        // a primitive array, such as int[], can't be cast to Object[]
+        final int length = Array.getLength(array);
+        final List<Object> list = new ArrayList<>(length);
+        for (int i = 0; i < length; i++) {
+            list.add(Array.get(array, i));
+        }
+        return list;
+    }
     private void value2String(@Nullable Object value, StringBuilder sb, String offset) {
         if (value instanceof Schema schemaValue) {
             Field<IN, ?>[] fields = schemaValue.getFields();
@@ -100,7 +116,7 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
         } else if (value != null && value.getClass().isArray()) {
             sb.append(System.lineSeparator());
             offset += INDENTATION;
-            addCollection(sb, Arrays.asList((Object[]) value), offset);
+            addCollection(sb, arrayToList(value), offset);
         } else {
             if (sb.charAt(sb.length() - 1) != ':') {
                 sb.append(offset);
