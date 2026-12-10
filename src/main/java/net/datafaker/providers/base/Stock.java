@@ -2,8 +2,6 @@ package net.datafaker.providers.base;
 
 import net.datafaker.internal.helper.LuhnCheckDigit;
 
-import java.util.Locale;
-
 /**
  * @since 0.8.0
  */
@@ -53,7 +51,7 @@ public class Stock extends AbstractProvider<BaseProviders> {
      * @since 3.0.0
      */
     public String isin() {
-        String countryCode = faker.country().countryCode2().toUpperCase(Locale.ROOT);
+        String countryCode = faker.country().countryCode2(false);
         String nsin = faker.regexify("[0-9A-Z]{9}");
         String baseIsin = countryCode + nsin;
 

@@ -97,7 +97,7 @@ public class Finance extends AbstractProvider<BaseProviders> {
      * @return a valid-formatted BIC
      */
     public String bic() {
-        String countryCode = faker.country().countryCode2().toUpperCase(Locale.ROOT);
+        String countryCode = faker.country().countryCode2(false);
         String regex = String.format("[A-Z]{4}%s[0-9A-Z]{2}(?:[0-9A-Z]{3})?", countryCode);
         return faker.regexify(regex);
     }
