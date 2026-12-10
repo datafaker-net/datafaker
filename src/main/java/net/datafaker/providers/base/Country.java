@@ -20,7 +20,7 @@ public class Country extends AbstractProvider<BaseProviders> {
 
     private static final String FLAG_BASE_URL = "https://flagcdn.com/";
     private static final List<Locale> COUNTRY_ENTRIES = Arrays.stream(Locale.getISOCountries())
-        .map(code -> new Locale("", code))
+        .map(code -> new Locale.Builder().setRegion(code).build())
         .sorted(Comparator.comparing(Locale::getCountry))
         .toList();
     private static final List<String> CODE3_OF_COUNTRIES = Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA3).stream()
@@ -133,7 +133,8 @@ public class Country extends AbstractProvider<BaseProviders> {
     }
 
     /**
-     * Returns a random country name localized in the faker's locale.
+     * Returns a random country name localized in the faker's locale,
+     * falling back to English when the locale has no name for the country.
      *
      * @return a localized country name
      */
@@ -142,13 +143,20 @@ public class Country extends AbstractProvider<BaseProviders> {
     }
 
     /**
-     * Returns a random country name localized for the given {@link Locale}.
+     * Returns a random country name localized for the given {@link Locale},
+     * falling back to English when it has no name for the country.
      *
      * @param locale the locale to display the country name in
      * @return a localized country name
      */
     public String name(Locale locale) {
-        return faker.selection().oneOf(COUNTRY_ENTRIES).getDisplayCountry(locale);
+        return displayCountry(faker.selection().oneOf(COUNTRY_ENTRIES), locale);
+    }
+
+    static String displayCountry(Locale country, Locale locale) {
+        String name = country.getDisplayCountry(locale);
+        // Without a name for the country, the JDK returns its code
+        return name.equalsIgnoreCase(country.getCountry()) ? country.getDisplayCountry(Locale.ENGLISH) : name;
     }
 
     /**

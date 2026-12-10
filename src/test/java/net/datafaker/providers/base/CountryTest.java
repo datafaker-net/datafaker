@@ -82,9 +82,22 @@ class CountryTest extends BaseFakerTest {
         }
     }
 
+    @Test
+    void testNameFallsBackToEnglishWhenTheLocaleHasNoNames() {
+        Locale locale = Locale.forLanguageTag("xx");
+
+        for (String code : Locale.getISOCountries()) {
+            Locale region = new Locale.Builder().setRegion(code).build();
+            assertThat(Country.displayCountry(region, locale))
+                .isNotEqualTo(code)
+                .isEqualTo(region.getDisplayCountry(Locale.ENGLISH));
+        }
+        assertThat(country.name(locale)).isIn(displayNames(locale));
+    }
+
     private static List<String> displayNames(Locale locale) {
         return Arrays.stream(Locale.getISOCountries())
-            .map(code -> new Locale("", code).getDisplayCountry(locale))
+            .map(code -> Country.displayCountry(new Locale.Builder().setRegion(code).build(), locale))
             .toList();
     }
 
