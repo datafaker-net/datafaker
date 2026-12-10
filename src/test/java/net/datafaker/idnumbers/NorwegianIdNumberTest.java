@@ -28,9 +28,21 @@ class NorwegianIdNumberTest {
     @CsvSource({
         "110779410, 12",
         "010203987, 67",
+        "010190004, 7",
+        "010190008, 30",
+        "181211791, 60",
     })
     void checksum(String basePart, int expectedChecksum) {
         assertThat(generator.checksum(basePart)).isEqualTo(expectedChecksum);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "010190012",
+        "010190007",
+    })
+    void noChecksumWhenACheckDigitWouldBe10(String basePart) {
+        assertThat(generator.checksum(basePart)).isEqualTo(-1);
     }
 
     @ParameterizedTest

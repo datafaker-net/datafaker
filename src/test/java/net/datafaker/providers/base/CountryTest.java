@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -85,5 +86,21 @@ class CountryTest extends BaseFakerTest {
         return Arrays.stream(Locale.getISOCountries())
             .map(code -> new Locale("", code).getDisplayCountry(locale))
             .toList();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "zh-CN, 澳大利亚, 堪培拉",
+        "zh-TW, 澳洲, 坎培拉"
+    })
+    void chineseCountry(String locale, String expectedName, String expectedCapital) {
+        BaseFaker chineseFaker = new BaseFaker(Locale.forLanguageTag(locale));
+        Country chineseCountry = chineseFaker.country();
+        testProviderList(TestSpec.of(chineseCountry::name, "country.name", "\\p{IsHan}+"), chineseFaker);
+        testProviderList(TestSpec.of(chineseCountry::capital, "country.capital", "\\p{IsHan}+"), chineseFaker);
+        testProviderList(TestSpec.of(chineseCountry::countryCode2, "country.code2", "[a-z]{2}"), chineseFaker);
+        testProviderList(TestSpec.of(chineseCountry::countryCode3, "country.code3", "[a-z]{3}"), chineseFaker);
+        assertThat(getBaseList(chineseFaker, "country.name")).contains(expectedName);
+        assertThat(getBaseList(chineseFaker, "country.capital")).contains(expectedCapital);
     }
 }

@@ -95,7 +95,7 @@ jobs:
         java-version: ['21', '25']
     steps:
       - uses: actions/checkout@v7
-      - uses: graalvm/setup-graalvm@v1.6.10
+      - uses: graalvm/setup-graalvm@v1.6.11
         with:
           java-version: ${{ matrix.java-version }}
           distribution: graalvm
