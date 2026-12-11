@@ -176,11 +176,11 @@ public class Faker extends BaseFaker implements SportProviders, FoodProviders, E
         /**
          * Sets a predicate to restrict which {@code Provider} classes are allowed to be loaded.
          *
-         * @param whiteListPredicate the provider whitelist predicate
+         * @param allowProviders the predicate determining allowed provider
          * @throws NullPointerException if {@code whiteListPredicate} is {@code null}
          */
-        public Builder whiteListPredicate(Predicate<Class<?>> whiteListPredicate) {
-            this.whiteListPredicate = requireNonNull(whiteListPredicate, "whiteListPredicate must not be null");
+        public Builder allowProviders(Predicate<Class<?>> allowProviders) {
+            this.whiteListPredicate = requireNonNull(allowProviders, "allowProviders must not be null");
             return this;
         }
 

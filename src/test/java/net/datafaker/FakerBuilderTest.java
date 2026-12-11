@@ -77,7 +77,7 @@ class FakerBuilderTest {
     void builderSupportsStandaloneWhiteListPredicate() {
         Faker restricted = Faker.builder()
             .locale(Locale.ENGLISH)
-            .whiteListPredicate(c -> c != Name.class)
+            .allowProviders(c -> c != Name.class)
             .build();
 
         assertThatNoException().isThrownBy(() -> restricted.address().country());
@@ -104,8 +104,8 @@ class FakerBuilderTest {
         assertThatThrownBy(() -> builder.fakerContext(null))
             .isInstanceOf(NullPointerException.class)
             .hasMessage("fakerContext must not be null");
-        assertThatThrownBy(() -> builder.whiteListPredicate(null))
+        assertThatThrownBy(() -> builder.allowProviders(null))
             .isInstanceOf(NullPointerException.class)
-            .hasMessage("whiteListPredicate must not be null");
+            .hasMessage("allowProviders must not be null");
     }
 }
