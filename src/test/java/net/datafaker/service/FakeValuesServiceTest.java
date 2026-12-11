@@ -634,6 +634,21 @@ class FakeValuesServiceTest {
             "Unable to resolve #{Name.nonExistentMethod} directive");
     }
 
+    // equals, hashCode and toString are not listed: BaseFaker/AbstractProvider override them, so they stay resolvable
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "#{getClass.forName 'java.lang.Runtime'}",
+        "#{getClass}", "#{Name.getClass}",
+        "#{notify}", "#{Name.notify}",
+        "#{notifyAll}", "#{Name.notifyAll}",
+        "#{wait}", "#{Name.wait}",
+        "#{wait '1'}", "#{Name.wait '1'}",
+        "#{wait '1','1'}", "#{Name.wait '1','1'}"
+    })
+    void expressionWithObjectMethod(String expression) {
+        expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
+    }
+
     /**
      * Two things are important here:
      * 1) the message in the exception should be USEFUL

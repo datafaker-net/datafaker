@@ -75,6 +75,9 @@ public class FakeValuesService {
             Method[] classMethods = clazz.getMethods();
             Map<String, Collection<Method>> methodMap = new HashMap<>(classMethods.length);
             for (Method m : classMethods) {
+                if (m.getDeclaringClass() == Object.class) {
+                    continue;
+                }
                 methodMap.computeIfAbsent(m.getName().toLowerCase(ROOT), k -> new ArrayList<>()).add(m);
             }
             LOG.fine(() -> "Cached %s methods of %s".formatted(classMethods.length, clazz.getSimpleName()));
