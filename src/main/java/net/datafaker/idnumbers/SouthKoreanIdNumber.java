@@ -27,7 +27,6 @@ public class SouthKoreanIdNumber implements IdNumberGenerator {
     public PersonIdNumber generateValid(BaseProviders f, IdNumberRequest request) {
         StringBuilder patternBuilder = new StringBuilder();
         LocalDate birthday = birthday(f, request);
-        String iso = f.nation().isoCountry();
         Gender gender = gender(f, request);
 
         // 1st to 6th digits indicate date of birth
@@ -37,8 +36,8 @@ public class SouthKoreanIdNumber implements IdNumberGenerator {
         // Matches RRN Pattern ( ######-####### )
         patternBuilder.append('-');
 
-        // 7th digit indicates birth century, gender, nationality
-        patternBuilder.append(get7thDigit(birthday.getYear(), gender, iso));
+        // 7th digit indicates birth century and gender (Korean citizen)
+        patternBuilder.append(get7thDigit(birthday.getYear(), gender));
 
         // From Oct 2020, 8 to 13 digits are randomized
         // 8th to 13th digits are random digits
@@ -48,18 +47,16 @@ public class SouthKoreanIdNumber implements IdNumberGenerator {
         return new PersonIdNumber(idNumber, birthday, gender);
     }
 
-    private int get7thDigit(int year, Gender gender, String isoCountry) {
-        // Local starts with 1, foreigner starts with 5
-        int locality = isoCountry.equalsIgnoreCase("kr") ? 1 : 5;
+    private int get7thDigit(int year, Gender gender) {
         if (year < 1900) {
             // Male: 9 | Female: 0
             return gender == MALE ? 9 : 0;
         } else if (year < 2000) {
-            // Male: 1, 5 | Female: 2, 6
-            return locality + (gender == MALE ? 0 : 1);
+            // Male: 1 | Female: 2
+            return gender == MALE ? 1 : 2;
         } else {
-            // Male: 3, 7 | Female: 4, 8
-            return locality + (gender == MALE ? 2 : 3);
+            // Male: 3 | Female: 4
+            return gender == MALE ? 3 : 4;
         }
     }
 
