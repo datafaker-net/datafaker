@@ -80,7 +80,7 @@ class FakerBuilderTest {
             .whiteListPredicate(c -> c != Name.class)
             .build();
 
-        assertThatNoException().isThrownBy(() -> restricted.address().city());
+        assertThatNoException().isThrownBy(() -> restricted.address().country());
         assertThatThrownBy(() -> restricted.expression("#{Name.fullName}"))
             .hasRootCauseMessage("Provider 'net.datafaker.providers.base.Name' is not in white list");
     }
