@@ -14,19 +14,24 @@ import static net.datafaker.idnumbers.Utils.gender;
 /**
  * Hungarian personal identification number
  * <p>
- * The structure of such number is GYYMMDDXXC, whereas
+ * The structure of such number is GYYMMDDXXXC, whereas
  * <ul>
  *  <li>G indicates century of birth and gender,</li>
  *  <li>YYMMDD indicates birth year, month and day,</li>
- *  <li>XX is the serial number, and</li>
+ *  <li>XXX is the serial number, and</li>
  *  <li>C is a checksum digit.</li>
  * </ul>
  * <p>
+ * The checksum digit is the weighted sum of the first 10 digits modulo 11.
+ * The weights are 1, 2, ..., 10 for people born before 1997, and 10, 9, ..., 1 for people born later.
+ * <p>
  * See <a href="https://en.wikipedia.org/wiki/National_identification_number#Hungary">Hungarian identification number</a>
+ * and <a href="https://hu.wikipedia.org/wiki/Szem%C3%A9lyi_azonos%C3%ADt%C3%B3">személyi azonosító</a>
  */
 public class HungarianIdNumber implements IdNumberGenerator {
 
     private static final DateTimeFormatter BIRTHDAY_FORMAT = DateTimeFormatter.ofPattern("yyMMdd");
+    private static final LocalDate REVERSED_WEIGHTS_SINCE = LocalDate.of(1997, 1, 1);
 
     @Override
     public String countryCode() {
@@ -36,8 +41,8 @@ public class HungarianIdNumber implements IdNumberGenerator {
     @Override
     public String generateInvalid(BaseProviders faker) {
         String validIdNumber = generateValid(faker);
-        String basePart = validIdNumber.substring(0, 9);
-        int validCheckDigit = getNumericValue(validIdNumber.charAt(9));
+        String basePart = validIdNumber.substring(0, 10);
+        int validCheckDigit = getNumericValue(validIdNumber.charAt(10));
         int invalidCheckDigit = (validCheckDigit + 1) % 10;
         return basePart + invalidCheckDigit;
     }
@@ -50,7 +55,7 @@ public class HungarianIdNumber implements IdNumberGenerator {
         String basePart;
         do {
             basePart = basePart(faker, birthday, gender);
-            checkDigit = getCheckDigit(basePart);
+            checkDigit = getCheckDigit(basePart, birthday);
         } while (checkDigit == 10);
 
         String idNumber = basePart + checkDigit;
@@ -60,14 +65,16 @@ public class HungarianIdNumber implements IdNumberGenerator {
     private String basePart(BaseProviders faker, LocalDate birthday, PersonIdNumber.Gender gender) {
         return firstDigit(birthday.getYear(), gender) +
             BIRTHDAY_FORMAT.format(birthday) +
-            faker.number().digits(2);
+            faker.number().digits(3);
     }
 
-    static int getCheckDigit(String basePart) {
+    static int getCheckDigit(String basePart, LocalDate birthday) {
+        boolean reversedWeights = !birthday.isBefore(REVERSED_WEIGHTS_SINCE);
         char[] numbers = basePart.toCharArray();
         int sum = 0;
         for (int i = 0; i < numbers.length; i++) {
-            sum += getNumericValue(numbers[i]) * (i + 1);
+            int weight = reversedWeights ? numbers.length - i : i + 1;
+            sum += getNumericValue(numbers[i]) * weight;
         }
 
         return sum % 11;
