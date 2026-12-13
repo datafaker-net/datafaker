@@ -16,6 +16,10 @@ import static net.datafaker.providers.base.PersonIdNumber.Gender.MALE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SwedishIdNumberTest {
+    // The birth number in YYMMDD-NNNC
+    private static final int BIRTH_NUMBER_START = 7;
+    private static final int BIRTH_NUMBER_END = 10;
+
     private final Faker faker = new Faker();
     private final SwedenIdNumber impl = new SwedenIdNumber();
 
@@ -38,9 +42,11 @@ class SwedishIdNumberTest {
     void swedishSsn_birthNumberMatchesGender(GenderRequest gender) {
         for (int i = 0; i < 100; i++) {
             PersonIdNumber person = impl.generateValid(faker, new IdNumberRequest(0, 99, gender));
-            int genderDigit = person.idNumber().charAt(9) - '0';
+            String birthNumber = person.idNumber().substring(BIRTH_NUMBER_START, BIRTH_NUMBER_END);
+            assertThat(birthNumber).as(person.idNumber()).isNotEqualTo("000");
+            int genderDigit = birthNumber.charAt(birthNumber.length() - 1) - '0';
             assertThat(genderDigit % 2 == 1)
-                .as(() -> "9th digit of %s for %s".formatted(person.idNumber(), person.gender()))
+                .as(() -> "last digit of the birth number of %s for %s".formatted(person.idNumber(), person.gender()))
                 .isEqualTo(person.gender() == MALE);
             assertThat(SwedenIdNumber.isValidSwedishSsn(person.idNumber())).as(person.idNumber()).isTrue();
         }

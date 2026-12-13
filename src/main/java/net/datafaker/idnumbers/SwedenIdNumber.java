@@ -48,12 +48,9 @@ public class SwedenIdNumber implements IdNumberGenerator {
 
     private String generateEndPart(BaseProviders f, Gender gender) {
         // The birth number is never 000, and its last digit is odd for men and even for women
-        int birthNumber;
-        do {
-            birthNumber = 10 * f.number().numberBetween(0, 100)
-                + 2 * f.number().numberBetween(0, 5)
-                + (gender == Gender.MALE ? 1 : 0);
-        } while (birthNumber == 0);
+        int birthNumber = gender == Gender.MALE
+            ? 2 * f.number().numberBetween(0, 500) + 1
+            : 2 * f.number().numberBetween(1, 500);
         return "%03d".formatted(birthNumber);
     }
 
