@@ -97,6 +97,23 @@ class YamlTest {
             of(Schema.of(field("emptyarray", Collections::emptyList)), lines("""
                 emptyarray:
                 """)),
+            of(Schema.of(field("matrix", () -> new int[][]{{1, 2}, {3}})), lines("""
+                matrix:
+                  -
+                    - 1
+                    - 2
+                  -
+                    - 3
+                """)),
+            of(Schema.of(field("matrix", () -> List.of(new int[]{1, 2}, List.of("a", "b")))), lines("""
+                matrix:
+                  -
+                    - 1
+                    - 2
+                  -
+                    - a
+                    - b
+                """)),
             of(Schema.of(field("key", () -> "value"),
                     field("nested", () -> Schema.of(field("nestedkey", () -> "nestedvalue")))),
                 lines("""
