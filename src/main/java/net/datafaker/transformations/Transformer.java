@@ -39,12 +39,18 @@ public interface Transformer<IN, OUT> {
         return Stream.generate(() -> {
             StringBuilder res = new StringBuilder();
             if (item.current == 0) {
-                res.append(getStartStream(schema)).append(getLineSeparator());
+                String startStream = getStartStream(schema);
+                if (!startStream.isEmpty()) {
+                    res.append(startStream).append(getLineSeparator());
+                }
             }
             res.append(apply(null, schema, item.current));
 
             if (item.current == limit - 1) {
-                res.append(getLineSeparator()).append(getEndStream());
+                String endStream = getEndStream();
+                if (!endStream.isEmpty()) {
+                    res.append(getLineSeparator()).append(endStream);
+                }
             } else {
                 if (!getElementSeparator().isEmpty()) {
                     res.append(getElementSeparator());

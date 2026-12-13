@@ -367,7 +367,7 @@ class FakeStreamTest {
         }
 
         assertThat(Files.linesOf(csvFile, StandardCharsets.UTF_8))
-            .containsAll(expected);
+            .containsExactlyElementsOf(expected);
     }
 
     private static Stream<Arguments> inputForFilesCreatedTest() {
@@ -377,6 +377,9 @@ class FakeStreamTest {
                 "<FirstName>Carlena</FirstName><LastName>Jenkins</LastName>")),
             Arguments.of("csv", CsvTransformer.builder().build(), List.of(
                 "\"FirstName\";\"LastName\"",
+                "\"Willis\";\"Huels\"",
+                "\"Carlena\";\"Jenkins\"")),
+            Arguments.of("csv without header", CsvTransformer.builder().header(false).build(), List.of(
                 "\"Willis\";\"Huels\"",
                 "\"Carlena\";\"Jenkins\"")),
             Arguments.of("sql", SqlTransformer.builder().build(), List.of(
