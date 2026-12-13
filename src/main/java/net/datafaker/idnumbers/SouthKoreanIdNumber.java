@@ -47,7 +47,7 @@ public class SouthKoreanIdNumber implements IdNumberGenerator {
         return new PersonIdNumber(idNumber, birthday, gender);
     }
 
-    private int get7thDigit(int year, Gender gender) {
+    static int get7thDigit(int year, Gender gender) {
         if (year < 1900) {
             // Male: 9 | Female: 0
             return gender == MALE ? 9 : 0;
