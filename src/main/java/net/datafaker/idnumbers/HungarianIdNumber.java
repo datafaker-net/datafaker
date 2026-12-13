@@ -22,10 +22,16 @@ import static net.datafaker.idnumbers.Utils.gender;
  *  <li>C is a checksum digit.</li>
  * </ul>
  * <p>
- * The checksum digit is the weighted sum of the first 10 digits modulo 11.
- * The weights are 1, 2, ..., 10 for people born before 1997, and 10, 9, ..., 1 for people born later.
+ * The checksum digit is the weighted sum of the first 10 digits modulo 11. A serial number that gives 10 is not used.
+ * <ul>
+ *  <li>Born before 1997-01-01: the digit in position 1 is multiplied by 1, position 2 by 2, ..., position 10 by 10.</li>
+ *  <li>Born after 1996-12-31: the digit in position 10 is multiplied by 1, position 9 by 2, ..., position 1 by 10.</li>
+ * </ul>
  * <p>
- * See <a href="https://en.wikipedia.org/wiki/National_identification_number#Hungary">Hungarian identification number</a>
+ * The official rules are in Annex 3 of the Hungarian Act XX of 1996 (1996. évi XX. törvény, 6. § (3)):
+ * part I for people born before 1997, part II for people born after 1996.
+ * See <a href="https://njt.jog.gov.hu/jogszabaly/1996-20-00-00">1996. évi XX. törvény</a>,
+ * <a href="https://en.wikipedia.org/wiki/National_identification_number#Hungary">Hungarian identification number</a>
  * and <a href="https://hu.wikipedia.org/wiki/Szem%C3%A9lyi_azonos%C3%ADt%C3%B3">személyi azonosító</a>
  */
 public class HungarianIdNumber implements IdNumberGenerator {
@@ -51,6 +57,10 @@ public class HungarianIdNumber implements IdNumberGenerator {
     public PersonIdNumber generateValid(BaseProviders faker, IdNumber.IdNumberRequest request) {
         LocalDate birthday = birthday(faker, request);
         PersonIdNumber.Gender gender = gender(faker, request);
+        return generateValid(faker, birthday, gender);
+    }
+
+    PersonIdNumber generateValid(BaseProviders faker, LocalDate birthday, PersonIdNumber.Gender gender) {
         int checkDigit;
         String basePart;
         do {

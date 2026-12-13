@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Random;
 
 import static net.datafaker.providers.base.PersonIdNumber.Gender.FEMALE;
 import static net.datafaker.providers.base.PersonIdNumber.Gender.MALE;
@@ -62,6 +63,42 @@ class HungarianIdNumberTest {
     void validHasElevenDigitsWithCheckDigit() {
         assertValidIdNumber(hungarianIdNumber.generateValid(faker, new IdNumberRequest(60, 80, GenderRequest.ANY)));
         assertValidIdNumber(hungarianIdNumber.generateValid(faker, new IdNumberRequest(1, 20, GenderRequest.ANY)));
+    }
+
+    @Test
+    void validOnBothSidesOfTheWeightChange() {
+        BaseFaker seeded = new BaseFaker(new Random(42));
+        for (int i = 0; i < 100; i++) {
+            PersonIdNumber before = hungarianIdNumber.generateValid(seeded, LocalDate.of(1996, 12, 31), MALE);
+            assertThat(before.idNumber()).startsWith("1961231");
+            assertCheckDigit(before.idNumber(), new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
+
+            PersonIdNumber after = hungarianIdNumber.generateValid(seeded, LocalDate.of(1997, 1, 1), FEMALE);
+            assertThat(after.idNumber()).startsWith("2970101");
+            assertCheckDigit(after.idNumber(), new int[]{10, 9, 8, 7, 6, 5, 4, 3, 2, 1});
+        }
+    }
+
+    @RepeatedTest(10)
+    void invalidHasAWrongCheckDigit() {
+        long seed = faker.number().randomNumber();
+        PersonIdNumber valid = hungarianIdNumber.generateValid(new BaseFaker(new Random(seed)), new IdNumberRequest(18, 65, GenderRequest.ANY));
+        String invalid = hungarianIdNumber.generateInvalid(new BaseFaker(new Random(seed)));
+
+        String basePart = valid.idNumber().substring(0, 10);
+        assertThat(invalid).matches("[1-4]\\d{10}");
+        assertThat(invalid).startsWith(basePart);
+        assertThat(Character.getNumericValue(invalid.charAt(10)))
+            .isNotEqualTo(HungarianIdNumber.getCheckDigit(basePart, valid.birthDate()));
+    }
+
+    private static void assertCheckDigit(String idNumber, int[] weights) {
+        assertThat(idNumber).matches("[1-4]\\d{10}");
+        int sum = 0;
+        for (int i = 0; i < 10; i++) {
+            sum += Character.getNumericValue(idNumber.charAt(i)) * weights[i];
+        }
+        assertThat(Character.getNumericValue(idNumber.charAt(10))).isEqualTo(sum % 11);
     }
 
     private static void assertValidIdNumber(PersonIdNumber person) {
