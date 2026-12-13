@@ -6,12 +6,14 @@ import net.datafaker.providers.base.IdNumber.IdNumberRequest;
 import net.datafaker.providers.base.PersonIdNumber;
 import net.datafaker.providers.base.PersonIdNumber.Gender;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Random;
 import java.util.regex.Pattern;
 
 import static net.datafaker.idnumbers.SouthKoreanIdNumber.get7thDigit;
@@ -38,24 +40,79 @@ class SouthKoreanIdNumberTest {
 
     @ParameterizedTest
     @CsvSource({
-        "1890, MALE, 9", "1890, FEMALE, 0",
-        "1899, MALE, 9", "1899, FEMALE, 0",
-        "1900, MALE, 1", "1900, FEMALE, 2",
-        "1985, MALE, 1", "1985, FEMALE, 2",
-        "1999, MALE, 1", "1999, FEMALE, 2",
-        "2000, MALE, 3", "2000, FEMALE, 4",
-        "2005, MALE, 3", "2005, FEMALE, 4",
+        "1890, MALE, false, 9", "1890, FEMALE, false, 0",
+        "1899, MALE, false, 9", "1899, FEMALE, false, 0",
+        "1900, MALE, false, 1", "1900, FEMALE, false, 2",
+        "1985, MALE, false, 1", "1985, FEMALE, false, 2",
+        "1999, MALE, false, 1", "1999, FEMALE, false, 2",
+        "2000, MALE, false, 3", "2000, FEMALE, false, 4",
+        "2005, MALE, false, 3", "2005, FEMALE, false, 4",
+        "1890, MALE, true, 9", "1890, FEMALE, true, 0",
+        "1900, MALE, true, 5", "1900, FEMALE, true, 6",
+        "1985, MALE, true, 5", "1985, FEMALE, true, 6",
+        "1999, MALE, true, 5", "1999, FEMALE, true, 6",
+        "2000, MALE, true, 7", "2000, FEMALE, true, 8",
+        "2005, MALE, true, 7", "2005, FEMALE, true, 8",
     })
-    void seventhDigitOfKoreanCitizen(int year, Gender gender, int expected) {
-        assertThat(get7thDigit(year, gender)).isEqualTo(expected);
+    void seventhDigit(int year, Gender gender, boolean foreigner, int expected) {
+        assertThat(get7thDigit(year, gender, foreigner)).isEqualTo(expected);
     }
 
-    @RepeatedTest(100)
-    void generatedSeventhDigitIsKoreanCitizens() {
-        PersonIdNumber person = new SouthKoreanIdNumber().generateValid(new BaseFaker(), new IdNumberRequest(0, 130, ANY));
+    @Test
+    void generatesMostlyCitizenNumbersAndSometimesForeignerNumbers() {
+        BaseFaker faker = new BaseFaker(new Random(42));
+        SouthKoreanIdNumber generator = new SouthKoreanIdNumber();
+        int citizens = 0;
+        int foreigners = 0;
 
-        assertThat(person.idNumber().charAt(7))
-            .as(person.idNumber())
-            .isIn('1', '2', '3', '4', '9', '0');
+        for (int i = 0; i < 1000; i++) {
+            PersonIdNumber person = generator.generateValid(faker, new IdNumberRequest(0, 100, ANY));
+            char digit = person.idNumber().charAt(7);
+            if (isCitizenDigit(digit, person)) {
+                citizens++;
+            } else {
+                assertThat(digit).as(person.idNumber()).isEqualTo(foreignerDigit(person));
+                foreigners++;
+            }
+        }
+
+        assertThat(citizens).isGreaterThan(900);
+        assertThat(foreigners).isPositive();
+    }
+
+    @Test
+    void generatesForeignerNumbersOnRequest() {
+        BaseFaker faker = new BaseFaker(new Random(42));
+        SouthKoreanIdNumber generator = new SouthKoreanIdNumber();
+
+        for (int i = 0; i < 100; i++) {
+            PersonIdNumber person = generator.generateValidForeigner(faker, new IdNumberRequest(0, 100, ANY));
+            assertThat(person.idNumber()).matches(D_6_D_7);
+            assertThat(person.idNumber().charAt(7)).as(person.idNumber()).isEqualTo(foreignerDigit(person));
+        }
+    }
+
+    @RepeatedTest(10)
+    void southKoreanForeignerRegistrationNumber() {
+        String number = new BaseFaker().idNumber().southKoreanForeignerRegistrationNumber();
+
+        assertThat(number).matches(D_6_D_7);
+        assertThat(number.charAt(7)).as(number).isIn('5', '6', '7', '8');
+    }
+
+    private static boolean isCitizenDigit(char digit, PersonIdNumber person) {
+        int year = person.birthDate().getYear();
+        boolean male = person.gender() == Gender.MALE;
+        char expected;
+        if (year < 1900) expected = male ? '9' : '0';
+        else if (year < 2000) expected = male ? '1' : '2';
+        else expected = male ? '3' : '4';
+        return digit == expected;
+    }
+
+    private static char foreignerDigit(PersonIdNumber person) {
+        int year = person.birthDate().getYear();
+        boolean male = person.gender() == Gender.MALE;
+        return year < 2000 ? (male ? '5' : '6') : (male ? '7' : '8');
     }
 }
