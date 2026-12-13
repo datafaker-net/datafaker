@@ -632,6 +632,9 @@
       "type": "net.datafaker.idnumbers.HungarianIdNumber"
     },
     {
+      "type": "net.datafaker.idnumbers.IrishIdNumber"
+    },
+    {
       "type": "net.datafaker.idnumbers.ItalianIdNumber"
     },
     {
