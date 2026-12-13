@@ -233,49 +233,41 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private String handlePrimitivesInArray(Class<?> componentType, Object value) {
         StringJoiner joiner = new StringJoiner(", ");
-        if (componentType == byte.class) {
-            byte[] array = (byte[]) value;
+        if (value instanceof byte[] array) {
             for (byte b : array) {
                 joiner.add(String.valueOf(b));
             }
-        }
-        if (componentType == short.class) {
-            short[] array = (short[]) value;
-            for (short i : array) {
-                joiner.add(String.valueOf(i));
+        } else if (value instanceof short[] array) {
+            for (short s : array) {
+                joiner.add(String.valueOf(s));
             }
-        }
-        if (componentType == boolean.class) {
-            boolean[] array = (boolean[]) value;
+        } else if (value instanceof boolean[] array) {
             for (boolean b : array) {
                 joiner.add(String.valueOf(b));
             }
-        } else if (componentType == int.class) {
-            int[] array = (int[]) value;
+        } else if (value instanceof int[] array) {
             for (int i : array) {
                 joiner.add(String.valueOf(i));
             }
-        } else if (componentType == long.class) {
-            long[] array = (long[]) value;
+        } else if (value instanceof long[] array) {
             for (long l : array) {
                 joiner.add(String.valueOf(l));
             }
-        } else if (componentType == float.class) {
-            float[] array = (float[]) value;
-            for (float v : array) {
-                joiner.add(String.valueOf(v));
+        } else if (value instanceof float[] array) {
+            for (float f : array) {
+                joiner.add(String.valueOf(f));
             }
-        } else if (componentType == double.class) {
-            double[] array = (double[]) value;
-            for (double v : array) {
-                joiner.add(String.valueOf(v));
+        } else if (value instanceof double[] array) {
+            for (double d : array) {
+                joiner.add(String.valueOf(d));
             }
-        } else if (componentType == char.class) {
-            char[] array = (char[]) value;
+        } else if (value instanceof char[] array) {
             for (char c : array) {
                 // A char is a text value, so it is quoted and escaped like a Character
                 joiner.add(handleObject(c));
             }
+        } else {
+            throw new IllegalArgumentException("Unsupported primitive array type: " + componentType);
         }
         return joiner.toString();
     }
