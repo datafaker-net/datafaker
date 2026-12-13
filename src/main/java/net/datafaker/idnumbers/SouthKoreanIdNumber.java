@@ -18,16 +18,16 @@ import static net.datafaker.providers.base.PersonIdNumber.Gender.MALE;
  * <a href="https://en.wikipedia.org/wiki/Resident_registration_number">Wikipedia - Resident registration number</a>
  */
 public class SouthKoreanIdNumber implements IdNumberGenerator {
-    @Override
-    public String countryCode() {
-        return "KR";
-    }
-
     /**
      * Roughly 1 in 20 generated numbers is a foreigner registration number,
      * close to the share of foreign residents in Korea's population.
      */
     private static final int FOREIGNER_ONE_IN = 20;
+
+    @Override
+    public String countryCode() {
+        return "KR";
+    }
 
     @Override
     public PersonIdNumber generateValid(BaseProviders f, IdNumberRequest request) {
@@ -37,6 +37,9 @@ public class SouthKoreanIdNumber implements IdNumberGenerator {
     /**
      * Generates a foreigner registration number (외국인등록번호): the same format as a
      * resident registration number, with a 7th digit of 5 to 8.
+     * <p>
+     * There are no foreigner digits for birth years before 1900, so if the request
+     * allows such old ages, the number gets the citizen digit 9 or 0 instead.
      */
     public PersonIdNumber generateValidForeigner(BaseProviders f, IdNumberRequest request) {
         return generateValid(f, request, true);
