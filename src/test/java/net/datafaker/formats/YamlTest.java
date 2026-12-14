@@ -72,11 +72,47 @@ class YamlTest {
                   - 456
                   - true
                 """)),
+            of(Schema.of(field("array", () -> new int[]{123, 456, 789})), lines("""
+                array:
+                  - 123
+                  - 456
+                  - 789
+                """)),
+            of(Schema.of(field("array", () -> new double[]{1.5, 2.0})), lines("""
+                array:
+                  - 1.5
+                  - 2.0
+                """)),
+            of(Schema.of(field("array", () -> new boolean[]{true, false})), lines("""
+                array:
+                  - true
+                  - false
+                """)),
             of(Schema.of(field("emptyarray", () -> new Long[]{})), lines("""
+                emptyarray:
+                """)),
+            of(Schema.of(field("emptyarray", () -> new long[]{})), lines("""
                 emptyarray:
                 """)),
             of(Schema.of(field("emptyarray", Collections::emptyList)), lines("""
                 emptyarray:
+                """)),
+            of(Schema.of(field("matrix", () -> new int[][]{{1, 2}, {3}})), lines("""
+                matrix:
+                  -
+                    - 1
+                    - 2
+                  -
+                    - 3
+                """)),
+            of(Schema.of(field("matrix", () -> List.of(new int[]{1, 2}, List.of("a", "b")))), lines("""
+                matrix:
+                  -
+                    - 1
+                    - 2
+                  -
+                    - a
+                    - b
                 """)),
             of(Schema.of(field("key", () -> "value"),
                     field("nested", () -> Schema.of(field("nestedkey", () -> "nestedvalue")))),

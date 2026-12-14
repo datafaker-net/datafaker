@@ -1,8 +1,11 @@
 package net.datafaker.transformations;
 
+import java.lang.reflect.Array;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.StringJoiner;
 
@@ -89,18 +92,41 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
             sb.append(System.lineSeparator());
         }
     }
+
+    private static List<Object> arrayToList(Object array) {
+        if (array instanceof Object[] objects) {
+            return Arrays.asList(objects);
+        }
+        // a primitive array, such as int[], can't be cast to Object[]
+        final int length = Array.getLength(array);
+        final List<Object> list = new ArrayList<>(length);
+        for (int i = 0; i < length; i++) {
+            list.add(Array.get(array, i));
+        }
+        return list;
+    }
+
+    private void addSequence(StringBuilder sb, Collection<Object> collection, String offset) {
+        if (offset.endsWith("-")) {
+            // a sequence nested in a sequence: the dash stays on its own line, its items are indented below it
+            sb.append(offset).append(System.lineSeparator());
+            addCollection(sb, collection, offset.substring(0, offset.length() - 1) + INDENTATION);
+            // the enclosing addCollection terminates this element with a line separator
+            sb.setLength(sb.length() - System.lineSeparator().length());
+        } else {
+            sb.append(System.lineSeparator());
+            addCollection(sb, collection, offset + INDENTATION);
+        }
+    }
+
     private void value2String(@Nullable Object value, StringBuilder sb, String offset) {
         if (value instanceof Schema schemaValue) {
             Field<IN, ?>[] fields = schemaValue.getFields();
             apply(sb, null, fields, offset);
         } else if (value instanceof Collection<?> collection) {
-            sb.append(System.lineSeparator());
-            offset += INDENTATION;
-            addCollection(sb, (Collection<Object>) collection, offset);
+            addSequence(sb, (Collection<Object>) collection, offset);
         } else if (value != null && value.getClass().isArray()) {
-            sb.append(System.lineSeparator());
-            offset += INDENTATION;
-            addCollection(sb, Arrays.asList((Object[]) value), offset);
+            addSequence(sb, arrayToList(value), offset);
         } else {
             if (sb.charAt(sb.length() - 1) != ':') {
                 sb.append(offset);

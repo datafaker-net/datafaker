@@ -1,4 +1,5 @@
 # encoding: utf-8
+# Catalan language, Catalonia
 ca-CAT:
   faker:
     address:

@@ -3,6 +3,7 @@ package net.datafaker.idnumbers;
 import net.datafaker.providers.base.BaseProviders;
 import net.datafaker.providers.base.IdNumber;
 import net.datafaker.providers.base.PersonIdNumber;
+import net.datafaker.providers.base.PersonIdNumber.Gender;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -32,20 +33,25 @@ public class SwedenIdNumber implements IdNumberGenerator {
     @Override
     public PersonIdNumber generateValid(BaseProviders f, IdNumber.IdNumberRequest request) {
         LocalDate birthday = birthday(f, request);
-        String end = generateEndPart(f);
+        Gender gender = gender(f, request);
+        String end = generateEndPart(f, gender);
         String basePart = DATE_TIME_FORMATTER.format(birthday)
             + generateSymbol(birthday)
             + end;
         String idNumber = basePart + calculateChecksum(basePart);
-        return new PersonIdNumber(idNumber, birthday, gender(f, request));
+        return new PersonIdNumber(idNumber, birthday, gender);
     }
 
     private String generateSymbol(LocalDate date){
         return isYearOver100YearsAgo(date.toString().substring(0, 4), LocalDate.now()) ? "+" : "-";
     }
 
-    private String generateEndPart(BaseProviders f) {
-        return "%03d".formatted(f.number().numberBetween(1, 1000));
+    private String generateEndPart(BaseProviders f, Gender gender) {
+        // The birth number is never 000, and its last digit is odd for men and even for women
+        int birthNumber = gender == Gender.MALE
+            ? 2 * f.number().numberBetween(0, 500) + 1
+            : 2 * f.number().numberBetween(1, 500);
+        return "%03d".formatted(birthNumber);
     }
 
     @Override
