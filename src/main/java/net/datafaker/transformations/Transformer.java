@@ -22,8 +22,18 @@ public interface Transformer<IN, OUT> {
     OUT generate(final Schema<IN, ?> schema, int limit);
 
 
+    /**
+     * Returns the text that {@link #generateStream} writes before the first element, such as a header.
+     * An empty string means none: the stream then starts with the first element, without a line
+     * separator in front of it. It must not be {@code null}.
+     */
     String getStartStream(final Schema<IN, ?> schema);
 
+    /**
+     * Returns the text that {@link #generateStream} writes after the last element. An empty string
+     * means none: the stream then ends with the last element, without a line separator after it.
+     * It must not be {@code null}.
+     */
     String getEndStream();
 
     default String getLineSeparator() {
