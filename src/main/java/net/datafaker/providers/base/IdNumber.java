@@ -4,6 +4,7 @@ import net.datafaker.idnumbers.AmericanIdNumber;
 import net.datafaker.idnumbers.IdNumberGenerator;
 import net.datafaker.idnumbers.SingaporeIdNumber;
 import net.datafaker.idnumbers.SingaporeIdNumber.Type;
+import net.datafaker.idnumbers.SouthKoreanIdNumber;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
@@ -85,6 +86,13 @@ public class IdNumber extends AbstractProvider<BaseProviders> {
 
     public String singaporeanUinBefore2000() {
         return SingaporeIdNumber.getValidFIN(faker, Type.SINGAPOREAN_TWENTIETH_CENTURY);
+    }
+
+    /**
+     * A South Korean foreigner registration number (외국인등록번호), whose 7th digit is 5 to 8.
+     */
+    public String southKoreanForeignerRegistrationNumber() {
+        return provider(SouthKoreanIdNumber.class).generateValidForeigner(faker, new IdNumberRequest(18, 65, GenderRequest.ANY)).idNumber();
     }
 
     @SuppressWarnings({"unchecked", "SameParameterValue"})
