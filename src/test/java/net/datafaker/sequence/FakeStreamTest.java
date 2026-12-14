@@ -9,8 +9,10 @@ import net.datafaker.transformations.CsvTransformer;
 import net.datafaker.transformations.Field;
 import net.datafaker.transformations.JsonTransformer;
 import net.datafaker.transformations.Schema;
+import net.datafaker.transformations.TomlTransformer;
 import net.datafaker.transformations.Transformer;
 import net.datafaker.transformations.XmlTransformer;
+import net.datafaker.transformations.YamlTransformer;
 import net.datafaker.transformations.sql.SqlTransformer;
 import org.assertj.core.util.Files;
 import org.junit.jupiter.api.RepeatedTest;
@@ -366,8 +368,10 @@ class FakeStreamTest {
             throw new RuntimeException(e);
         }
 
-        assertThat(Files.linesOf(csvFile, StandardCharsets.UTF_8))
-            .containsExactlyElementsOf(expected);
+        // The whole content, so that a blank line at the start or at the end fails the test too
+        String separator = System.lineSeparator();
+        assertThat(Files.contentOf(csvFile, StandardCharsets.UTF_8))
+            .isEqualTo(String.join(separator, expected) + separator);
     }
 
     private static Stream<Arguments> inputForFilesCreatedTest() {
@@ -375,6 +379,21 @@ class FakeStreamTest {
             Arguments.of("xml", new XmlTransformer.XmlTransformerBuilder().build(), List.of(
                 "<FirstName>Willis</FirstName><LastName>Huels</LastName>",
                 "<FirstName>Carlena</FirstName><LastName>Jenkins</LastName>")),
+            // A YAML record ends with a line separator of its own, so a blank line follows each record
+            Arguments.of("yaml", new YamlTransformer<>(), List.of(
+                "FirstName: Willis",
+                "LastName: Huels",
+                "",
+                "FirstName: Carlena",
+                "LastName: Jenkins",
+                "")),
+            Arguments.of("toml", new TomlTransformer<>(), List.of(
+                "[[records]]",
+                "FirstName = \"Willis\"",
+                "LastName = \"Huels\"",
+                "[[records]]",
+                "FirstName = \"Carlena\"",
+                "LastName = \"Jenkins\"")),
             Arguments.of("csv", CsvTransformer.builder().build(), List.of(
                 "\"FirstName\";\"LastName\"",
                 "\"Willis\";\"Huels\"",
@@ -392,6 +411,42 @@ class FakeStreamTest {
                 "{\"FirstName\": \"Carlena\", \"LastName\": \"Jenkins\"}",
                 "]"
             ))
+        );
+    }
+
+    @ParameterizedTest(name = "{index}: {0}")
+    @MethodSource("inputForStreamElementsTest")
+    void streamElementsHaveNoLineSeparatorForAnEmptyStartOrEnd(final String testName, final Transformer transformer, final List<String> expected) {
+        BaseFaker faker = new BaseFaker(new Random(10L));
+        Name name = faker.name();
+        Schema<Object, ?> schema = Schema.of(
+            field("FirstName", name::firstName),
+            field("LastName", name::lastName)
+        );
+
+        assertThat(transformer.generateStream(schema, 2).toList())
+            .containsExactlyElementsOf(expected);
+    }
+
+    private static Stream<Arguments> inputForStreamElementsTest() {
+        String separator = System.lineSeparator();
+        return Stream.of(
+            Arguments.of("xml", new XmlTransformer.XmlTransformerBuilder().build(), List.of(
+                "<FirstName>Willis</FirstName><LastName>Huels</LastName>",
+                "<FirstName>Carlena</FirstName><LastName>Jenkins</LastName>")),
+            Arguments.of("yaml", new YamlTransformer<>(), List.of(
+                "FirstName: Willis" + separator + "LastName: Huels" + separator,
+                "FirstName: Carlena" + separator + "LastName: Jenkins" + separator)),
+            Arguments.of("toml", new TomlTransformer<>(), List.of(
+                "[[records]]" + separator + "FirstName = \"Willis\"" + separator + "LastName = \"Huels\"",
+                "[[records]]" + separator + "FirstName = \"Carlena\"" + separator + "LastName = \"Jenkins\"")),
+            Arguments.of("csv without header", CsvTransformer.builder().header(false).build(), List.of(
+                "\"Willis\";\"Huels\"",
+                "\"Carlena\";\"Jenkins\"")),
+            // A start and an end that are not empty keep their line separator
+            Arguments.of("json", JsonTransformer.builder().build(), List.of(
+                "[" + separator + "{\"FirstName\": \"Willis\", \"LastName\": \"Huels\"},",
+                "{\"FirstName\": \"Carlena\", \"LastName\": \"Jenkins\"}" + separator + "]"))
         );
     }
 }
