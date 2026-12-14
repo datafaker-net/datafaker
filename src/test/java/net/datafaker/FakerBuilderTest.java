@@ -6,7 +6,9 @@ import net.datafaker.service.RandomService;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
+import java.util.Random;
 import java.util.SplittableRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.random.RandomGenerator;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,9 +32,14 @@ class FakerBuilderTest {
 
     @Test
     void builderSupportsJava17RandomGenerator() {
-        RandomGenerator generator = () -> 42L;
+        AtomicBoolean invoked = new AtomicBoolean(false);
+        RandomGenerator generator = () -> {
+            invoked.set(true);
+            return 42L;
+        };
         Faker custom = Faker.builder().random(generator).build();
-        assertThat(custom.number().randomNumber()).isEqualTo(42L);
+        assertThat(custom.random().nextLong()).isEqualTo(42L);
+        assertThat(invoked).isTrue();
 
         Faker splittable1 = Faker.builder().random(new SplittableRandom(99L)).build();
         Faker splittable2 = Faker.builder().random(new SplittableRandom(99L)).build();
@@ -40,26 +47,75 @@ class FakerBuilderTest {
     }
 
     @Test
-    void builderAppliesLastWriteWinsForMutuallyExclusiveOptions() {
-        FakerContext customContext = new FakerContext(Locale.FRANCE, new RandomService());
-
-        Faker overriddenByLocale = Faker.builder()
-            .fakerContext(customContext)
+    void builderAllowsOverridingSameOption() {
+        Faker overriddenLocale = Faker.builder()
+            .locale(Locale.FRANCE)
             .locale(Locale.GERMANY)
             .build();
-        assertThat(overriddenByLocale.getContext().getLocale()).isEqualTo(Locale.GERMANY);
+        assertThat(overriddenLocale.getContext().getLocale()).isEqualTo(Locale.GERMANY);
 
-        Faker overriddenByContext = Faker.builder()
-            .locale(Locale.GERMANY)
-            .fakerContext(customContext)
-            .build();
-        assertThat(overriddenByContext.getContext()).isSameAs(customContext);
-
-        Faker overriddenRandom = Faker.builder()
+        Faker overriddenSeed = Faker.builder()
             .seed(1L)
             .seed(42L)
             .build();
-        assertThat(overriddenRandom.name().fullName()).isEqualTo(Faker.ofSeed(42L).name().fullName());
+        assertThat(overriddenSeed.name().fullName()).isEqualTo(Faker.ofSeed(42L).name().fullName());
+
+        RandomService customRandomService = new RandomService(new Random(7L));
+        Faker overriddenWithService = Faker.builder()
+            .seed(1L)
+            .randomService(customRandomService)
+            .build();
+        assertThat(overriddenWithService.random()).isSameAs(customRandomService);
+
+        FakerContext firstContext = new FakerContext(Locale.FRANCE, new RandomService());
+        FakerContext secondContext = new FakerContext(Locale.ITALY, new RandomService());
+        Faker overriddenContext = Faker.builder()
+            .fakerContext(firstContext)
+            .fakerContext(secondContext)
+            .build();
+        assertThat(overriddenContext.getContext()).isSameAs(secondContext);
+    }
+
+    @Test
+    void builderRejectsMixingFakerContextWithLocaleOrRandomSource() {
+        FakerContext customContext = new FakerContext(Locale.FRANCE, new RandomService());
+
+        assertThatThrownBy(() -> Faker.builder().fakerContext(customContext).locale(Locale.GERMANY))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set locale when fakerContext is already set");
+        assertThatThrownBy(() -> Faker.builder().fakerContext(customContext).seed(42L))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set random source when fakerContext is already set");
+        assertThatThrownBy(() -> Faker.builder().fakerContext(customContext).random(new Random(42L)))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set random source when fakerContext is already set");
+        assertThatThrownBy(() -> Faker.builder().fakerContext(customContext).randomService(new RandomService()))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set random source when fakerContext is already set");
+
+        assertThatThrownBy(() -> Faker.builder().locale(Locale.GERMANY).fakerContext(customContext))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set fakerContext when locale or random source is already set");
+        assertThatThrownBy(() -> Faker.builder().seed(42L).fakerContext(customContext))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set fakerContext when locale or random source is already set");
+        assertThatThrownBy(() -> Faker.builder().random(new Random(42L)).fakerContext(customContext))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set fakerContext when locale or random source is already set");
+        assertThatThrownBy(() -> Faker.builder().randomService(new RandomService()).fakerContext(customContext))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Cannot set fakerContext when locale or random source is already set");
+    }
+
+    @Test
+    void builderProducesIndependentFakersForSameSeedAcrossMultipleBuilds() {
+        Faker.Builder builder = Faker.builder().locale(Locale.ENGLISH).seed(42L);
+
+        Faker first = builder.build();
+        Faker second = builder.build();
+
+        assertThat(first.getContext()).isNotSameAs(second.getContext());
+        assertThat(first.name().fullName()).isEqualTo(second.name().fullName());
     }
 
     @Test
@@ -70,7 +126,8 @@ class FakerBuilderTest {
         Faker second = builder.seed(20L).build();
 
         assertThat(first.getContext()).isNotSameAs(second.getContext());
-        assertThat(first.name().fullName()).isNotEqualTo(second.name().fullName());
+        assertThat(first.name().fullName()).isEqualTo(Faker.ofSeed(10L).name().fullName());
+        assertThat(second.name().fullName()).isEqualTo(Faker.ofSeed(20L).name().fullName());
     }
 
     @Test

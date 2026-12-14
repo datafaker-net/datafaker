@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 import java.util.Random;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 
 import static java.util.Objects.requireNonNull;
@@ -91,7 +92,7 @@ public class Faker extends BaseFaker implements SportProviders, FoodProviders, E
     public static final class Builder {
         private @Nullable Locale locale;
 
-        private @Nullable RandomService randomService;
+        private @Nullable Supplier<RandomService> randomServiceFactory;
 
         private @Nullable FakeValuesService fakeValuesService;
 
@@ -102,54 +103,77 @@ public class Faker extends BaseFaker implements SportProviders, FoodProviders, E
         Builder() {}
 
         /**
-         * Sets the {@link Locale} for the generated data and clears any previously configured {@link FakerContext}.
+         * Sets the {@link Locale} for the generated data.
          *
          * @param locale the locale to use
-         * @throws NullPointerException if {@code locale} is {@code null}
+         * @throws NullPointerException  if {@code locale} is {@code null}
+         * @throws IllegalStateException if a {@link FakerContext} has already been set
          */
         public Builder locale(Locale locale) {
-            this.locale = requireNonNull(locale, "locale must not be null");
-            this.fakerContext = null;
+            requireNonNull(locale, "locale must not be null");
+            if (this.fakerContext != null) {
+                throw new IllegalStateException("Cannot set locale when fakerContext is already set");
+            }
+            this.locale = locale;
             return this;
         }
 
         /**
          * Configures a deterministic {@link Random} generator initialized with the given seed,
-         * overriding any previously configured random source or {@link FakerContext}.
+         * overriding any previously configured random source.
          *
          * @param seed the initial seed
+         * @throws IllegalStateException if a {@link FakerContext} has already been set
          */
         public Builder seed(long seed) {
-            return random(new Random(seed));
+            if (this.fakerContext != null) {
+                throw new IllegalStateException("Cannot set random source when fakerContext is already set");
+            }
+            this.randomServiceFactory = () -> new RandomService(new Random(seed));
+            return this;
         }
 
         /**
          * Sets the {@link RandomGenerator} to back the {@link RandomService},
-         * overriding any previously configured random source or {@link FakerContext}.
+         * overriding any previously configured random source.
+         * <p>Note that this random generator will be shared with all {@link Faker}
+         * instances built from this builder.
          *
          * @param random the random generator to use
-         * @throws NullPointerException if {@code random} is {@code null}
+         * @throws NullPointerException  if {@code random} is {@code null}
+         * @throws IllegalStateException if a {@link FakerContext} has already been set
          */
         public Builder random(RandomGenerator random) {
             requireNonNull(random, "random must not be null");
+            if (this.fakerContext != null) {
+                throw new IllegalStateException("Cannot set random source when fakerContext is already set");
+            }
             return randomService(new RandomService(random));
         }
 
         /**
          * Sets the {@link RandomService} directly, overriding any previously configured
-         * random source or {@link FakerContext}.
+         * random source.
+         * <p>Note that this random service will be shared with all {@link Faker}
+         * instances built from this builder.
          *
          * @param randomService the random service to use
-         * @throws NullPointerException if {@code randomService} is {@code null}
+         * @throws NullPointerException  if {@code randomService} is {@code null}
+         * @throws IllegalStateException if a {@link FakerContext} has already been set
          */
         public Builder randomService(RandomService randomService) {
-            this.randomService = requireNonNull(randomService, "randomService must not be null");
-            this.fakerContext = null;
+            requireNonNull(randomService, "randomService must not be null");
+            if (this.fakerContext != null) {
+                throw new IllegalStateException("Cannot set random source when fakerContext is already set");
+            }
+            this.randomServiceFactory = () -> randomService;
             return this;
         }
 
         /**
          * Sets a custom {@link FakeValuesService} for resolving localized fake data.
+         * <p>Note that this fake values service will be shared with all {@link Faker}
+         * instances built from this builder.
          *
          * @param fakeValuesService the fake values service to use
          * @throws NullPointerException if {@code fakeValuesService} is {@code null}
@@ -160,16 +184,20 @@ public class Faker extends BaseFaker implements SportProviders, FoodProviders, E
         }
 
         /**
-         * Sets a custom {@link FakerContext} directly and clears any previously configured
-         * {@link Locale} or random source.
+         * Sets a custom {@link FakerContext} directly.
+         * <p>Note that this faker context will be shared with all {@link Faker}
+         * instances built from this builder.
          *
          * @param context the faker context to use
-         * @throws NullPointerException if {@code context} is {@code null}
+         * @throws NullPointerException  if {@code context} is {@code null}
+         * @throws IllegalStateException if {@code locale} or a random source has already been set
          */
         public Builder fakerContext(FakerContext context) {
-            this.fakerContext = requireNonNull(context, "fakerContext must not be null");
-            this.locale = null;
-            this.randomService = null;
+            requireNonNull(context, "fakerContext must not be null");
+            if (this.locale != null || this.randomServiceFactory != null) {
+                throw new IllegalStateException("Cannot set fakerContext when locale or random source is already set");
+            }
+            this.fakerContext = context;
             return this;
         }
 
@@ -191,7 +219,8 @@ public class Faker extends BaseFaker implements SportProviders, FoodProviders, E
         private FakerContext resolveFakerContext() {
             return requireNonNullElseGet(this.fakerContext, () -> {
                 Locale resolvedLocale = requireNonNullElse(this.locale, Locale.ENGLISH);
-                RandomService resolvedRandomService = requireNonNullElseGet(this.randomService, RandomService::new);
+                RandomService resolvedRandomService = this.randomServiceFactory != null
+                    ? this.randomServiceFactory.get() : new RandomService();
                 return new FakerContext(resolvedLocale, resolvedRandomService);
             });
         }
