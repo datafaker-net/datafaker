@@ -11,7 +11,9 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -67,6 +69,58 @@ class FinanceTest {
             final String iban = finance.iban(givenCountryCode).toUpperCase(faker.getContext().getLocale());
             assertIbanIsValid(iban, givenCountryCode);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BE", "ES", "ME", "NO"})
+    void ibanHasValidNationalCheckDigits(String countryCode) {
+        for (int i = 0; i < 100; i++) {
+            String iban = finance.iban(countryCode);
+            assertIbanIsValid(iban, countryCode);
+            assertThat(hasValidNationalCheckDigits(iban))
+                .as("IBAN '%s' should have valid national check digits", iban)
+                .isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BE68539007547034", "ES9121000418450200051332", "ME25505000012345678951", "NO9386011117947"})
+    void nationalCheckDigitsOfIbanRegistryExamples(String iban) {
+        assertThat(hasValidNationalCheckDigits(iban)).isTrue();
+    }
+
+    /**
+     * The check digits inside the BBAN, like python-stdnum checks them (be.iban, es.ccc, me.iban, no.kontonr).
+     */
+    private static boolean hasValidNationalCheckDigits(String iban) {
+        String bban = iban.substring(4);
+        return switch (iban.substring(0, 2)) {
+            case "BE" -> {
+                long check = Long.parseLong(bban.substring(0, 10)) % 97;
+                yield Long.parseLong(bban.substring(10)) == (check == 0 ? 97 : check);
+            }
+            case "ES" -> bban.substring(8, 10).equals(
+                spanishCheckDigit("00" + bban.substring(0, 8)) + spanishCheckDigit(bban.substring(10)));
+            case "ME" -> new BigInteger(bban).mod(BigInteger.valueOf(97)).intValue() == 1;
+            case "NO" -> {
+                int[] weights = {5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1};
+                int sum = 0;
+                for (int i = 0; i < weights.length; i++) {
+                    sum += weights[i] * (bban.charAt(i) - '0');
+                }
+                yield sum % 11 == 0;
+            }
+            default -> throw new IllegalArgumentException(iban);
+        };
+    }
+
+    private static String spanishCheckDigit(String tenDigits) {
+        int sum = 0;
+        for (int i = 0; i < 10; i++) {
+            sum += (tenDigits.charAt(i) - '0') << i; // weights 2^i
+        }
+        int check = sum % 11;
+        return String.valueOf(check < 2 ? check : 11 - check);
     }
 
     @ParameterizedTest(name = "[{index}] {0}")

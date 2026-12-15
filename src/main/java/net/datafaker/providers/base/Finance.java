@@ -120,9 +120,53 @@ public class Finance extends AbstractProvider<BaseProviders> {
      * @return a valid IBAN
      */
     public String iban(String countryCode) {
-        String basicBankAccountNumber = faker.regexify(countryCodeToBasicBankAccountNumberPattern.get(countryCode));
+        String basicBankAccountNumber = basicBankAccountNumber(countryCode);
         String checkSum = calculateIbanChecksum(countryCode, basicBankAccountNumber);
         return countryCode + checkSum + basicBankAccountNumber;
+    }
+
+    /**
+     * Generates a BBAN for the given country.
+     * For some countries the BBAN has its own (national) check digits, so they are calculated here.
+     */
+    private String basicBankAccountNumber(String countryCode) {
+        String bban = faker.regexify(countryCodeToBasicBankAccountNumberPattern.get(countryCode));
+        return switch (countryCode) {
+            // bank (3) + account (7) + check digits (2): the first 10 digits mod 97, or 97 instead of 0
+            case "BE" -> {
+                int check = (int) (Long.parseLong(bban.substring(0, 10)) % 97);
+                yield bban.substring(0, 10) + padLeftZeros(String.valueOf(check == 0 ? 97 : check), 2);
+            }
+            // bank (4) + branch (4) + check digits (2) + account (10)
+            case "ES" -> bban.substring(0, 8)
+                + spanishCheckDigit("00" + bban.substring(0, 8))
+                + spanishCheckDigit(bban.substring(10))
+                + bban.substring(10);
+            // bank (3) + account (13) + check digits (2): ISO 7064 MOD 97-10
+            case "ME" -> {
+                int mod97 = new BigInteger(bban.substring(0, 16) + "00").mod(A_CODE).intValue();
+                yield bban.substring(0, 16) + padLeftZeros(String.valueOf(98 - mod97), 2);
+            }
+            // bank (4) + account (6) + check digit (1): MOD 11; an account with check digit 10 does not exist
+            case "NO" -> {
+                int check = weightedSumMod11(bban.substring(0, 10), 6, 7, 8, 9, 4, 5, 6, 7, 8, 9);
+                yield check == 10 ? basicBankAccountNumber(countryCode) : bban.substring(0, 10) + check;
+            }
+            default -> bban;
+        };
+    }
+
+    private static int spanishCheckDigit(String digits) {
+        int check = 11 - weightedSumMod11(digits, 1, 2, 4, 8, 5, 10, 9, 7, 3, 6);
+        return check == 11 ? 0 : check == 10 ? 1 : check;
+    }
+
+    private static int weightedSumMod11(String digits, int... weights) {
+        int sum = 0;
+        for (int i = 0; i < weights.length; i++) {
+            sum += weights[i] * (digits.charAt(i) - '0');
+        }
+        return sum % 11;
     }
 
     /**
