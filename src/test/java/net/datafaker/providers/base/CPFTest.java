@@ -2,6 +2,9 @@ package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
+
+import java.util.stream.IntStream;
 
 import static net.datafaker.helpers.IdNumberPatterns.BRAZILIAN;
 import static net.datafaker.idnumbers.pt.br.IdNumberGeneratorPtBrUtil.isCPFValid;
@@ -26,6 +29,28 @@ class CPFTest {
     @RepeatedTest(100)
     void isInvalidCPF() {
         assertThat(isCPFValid(faker.cpf().invalid())).isFalse();
+    }
+
+    @Test
+    void validCpfBaseDigitsCanContainNine() {
+        // The 9 base digits are drawn from 0-9, so in 1000 numbers some of them contain a 9
+        boolean containsNine = IntStream.range(0, 1000)
+            .mapToObj(i -> faker.cpf().valid(false).substring(0, 9))
+            .anyMatch(baseDigits -> baseDigits.indexOf('9') >= 0);
+        assertThat(containsNine).isTrue();
+    }
+
+    @Test
+    void repeatedDigitCpfIsInvalid() {
+        // 111.111.111-11 satisfies the checksum arithmetic, but is not a valid CPF
+        assertThat(isCPFValid("111.111.111-11")).isFalse();
+        assertThat(isCPFValid("00000000000")).isFalse();
+    }
+
+    @Test
+    void cpfWithWrongLengthIsInvalid() {
+        assertThat(isCPFValid("123")).isFalse();
+        assertThat(isCPFValid("")).isFalse();
     }
 
     /**

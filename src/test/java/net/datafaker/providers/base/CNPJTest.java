@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import static java.lang.Integer.parseInt;
 import static net.datafaker.idnumbers.pt.br.IdNumberGeneratorPtBrUtil.isCNPJValid;
@@ -64,6 +65,27 @@ class CNPJTest {
 
         assertThat(parseInt(branch)).describedAs("Branch " + branch).isGreaterThan(1);
         assertThat(isCNPJValid(cnpj)).describedAs("Current value " + cnpj).isFalse();
+    }
+
+    @Test
+    void validCnpjBaseDigitsCanContainNine() {
+        // The 8 base digits are drawn from 0-9, so in 1000 numbers some of them contain a 9
+        boolean containsNine = IntStream.range(0, 1000)
+            .mapToObj(i -> faker.cnpj().valid(false).substring(0, 8))
+            .anyMatch(baseDigits -> baseDigits.indexOf('9') >= 0);
+        assertThat(containsNine).isTrue();
+    }
+
+    @Test
+    void repeatedDigitCnpjIsInvalid() {
+        assertThat(isCNPJValid("00.000.000/0000-00")).isFalse();
+    }
+
+    @Test
+    void cnpjWithWrongLengthIsInvalid() {
+        // A valid CNPJ with an extra digit appended is not valid
+        assertThat(isCNPJValid("57.615.644/1633-299")).isFalse();
+        assertThat(isCNPJValid("123")).isFalse();
     }
 
     @Test

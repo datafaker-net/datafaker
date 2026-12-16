@@ -19,7 +19,7 @@ public final class IdNumberGeneratorPtBrUtil {
         if (valid) {
             StringBuilder partial = new StringBuilder();
             for (int i = 0; i < 8; i++) {
-                partial.append(faker.random().nextInt(9));
+                partial.append(faker.random().nextInt(10));
             }
 
             if (multiBranch) {
@@ -62,7 +62,7 @@ public final class IdNumberGeneratorPtBrUtil {
         if (valid) {
             char[] partial = new char[9];
             for (int i = 0; i < 9; i++) {
-                partial[i] = (char)('0' + faker.random().nextInt(9));
+                partial[i] = (char)('0' + faker.random().nextInt(10));
             }
             cpf = String.valueOf(partial);
 
@@ -95,7 +95,7 @@ public final class IdNumberGeneratorPtBrUtil {
     public static boolean isCNPJValid(final String cnpj) {
         String cnpjUnmask = DocumentFormatterUtil.unmask(cnpj);
         final int cnpjPartialLength = 12;
-        if (!cnpjUnmask.regionMatches(0, cnpjUnmask, 0, cnpjPartialLength)) {
+        if (cnpjUnmask.length() != cnpjPartialLength + 2 || allDigitsEqual(cnpjUnmask)) {
             return false;
         }
 
@@ -115,6 +115,9 @@ public final class IdNumberGeneratorPtBrUtil {
      */
     public static Boolean isCPFValid(final String cpf) {
         String cpfUnmask = DocumentFormatterUtil.unmask(cpf);
+        if (cpfUnmask.length() != 11 || allDigitsEqual(cpfUnmask)) {
+            return false;
+        }
 
         String cpfPartial = cpfUnmask.substring(0, 9);
 
@@ -124,6 +127,17 @@ public final class IdNumberGeneratorPtBrUtil {
         return cpfUnmask.equals((cpfPartial + d1) + d2);
     }
 
+
+    // Numbers made of a single repeated digit (e.g. 111.111.111-11) satisfy the
+    // checksum arithmetic, but are not valid CPF/CNPJ numbers.
+    private static boolean allDigitsEqual(String digits) {
+        for (int i = 1; i < digits.length(); i++) {
+            if (digits.charAt(i) != digits.charAt(0)) {
+                return false;
+            }
+        }
+        return !digits.isEmpty();
+    }
 
     private static int calculateWeight(final String num, final int weight, int start, int end) {
         int sum = 0;
