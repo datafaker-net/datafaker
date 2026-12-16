@@ -106,8 +106,14 @@ public class Number extends AbstractProvider<BaseProviders> {
         if (numberOfDigits <= 0) {
             throw new IllegalArgumentException("Number of digits must be positive");
         }
+        // A long holds at most 19 decimal digits (Long.MAX_VALUE has 19), so larger
+        // requests cannot be represented: both 'min' and 'max' below would overflow.
+        if (numberOfDigits > 19) {
+            throw new IllegalArgumentException("Number of digits must not exceed 19 (the maximum a long can hold)");
+        }
         long min = pow(10, numberOfDigits - 1);
-        long max = min * 10;
+        // For 19 digits the exclusive upper bound 10^19 overflows a long, so cap it at Long.MAX_VALUE.
+        long max = numberOfDigits == 19 ? Long.MAX_VALUE : min * 10;
         return faker.random().nextLong(min, max);
     }
 
