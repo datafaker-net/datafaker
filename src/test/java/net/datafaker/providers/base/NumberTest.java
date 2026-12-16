@@ -106,6 +106,25 @@ class NumberTest {
     }
 
     @Test
+    void randomNumberWith19DigitsDoesNotOverflow() {
+        final Number number = faker.number();
+        for (int i = 0; i < 1000; ++i) {
+            long value = number.randomNumber(19);
+            assertThat(value).isPositive();
+            assertThat(String.valueOf(value)).hasSize(19);
+        }
+    }
+
+    @Test
+    void randomNumberWithMoreThan19DigitsIsRejected() {
+        final Number number = faker.number();
+        assertThatThrownBy(() -> number.randomNumber(20))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> number.randomNumber(25))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void testRandomDouble() {
         final Number number = faker.number();
         for (int i = 1; i < 5; ++i) {
