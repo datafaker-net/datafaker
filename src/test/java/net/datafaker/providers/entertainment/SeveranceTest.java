@@ -10,7 +10,9 @@ class SeveranceTest extends EntertainmentFakerTest {
     @Override
     protected Collection<TestSpec> providerListTest() {
         return List.of(
-            TestSpec.of(severance::character, "severance.characters")
+            TestSpec.of(severance::character, "severance.characters"),
+            TestSpec.of(severance::quote, "severance.quotes"),
+            TestSpec.of(severance::word, "severance.words")
         );
     }
 }

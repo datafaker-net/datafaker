@@ -17,4 +17,12 @@ public class Severance extends AbstractProvider<EntertainmentProviders> {
         return resolve("severance.characters");
     }
 
+    public String quote() {
+        return resolve("severance.quotes");
+    }
+
+    public String word() {
+        return resolve("severance.words");
+    }
+
 }
