@@ -456,6 +456,47 @@ class AddressTest {
     }
 
     @Nested
+    class PakistaniAddress {
+        // the provinces and territories since FATA merged into Khyber Pakhtunkhwa in 2018
+        private static final Set<String> PROVINCES = Set.of(
+            "Balochistan", "Khyber Pakhtunkhwa", "Punjab", "Sindh",
+            "Islamabad Capital Territory", "Azad Jammu and Kashmir", "Gilgit-Baltistan");
+
+        @ParameterizedTest
+        @ValueSource(strings = {"PK", "PAK"})
+        void stateListsTheCurrentProvincesAndTerritories(String country) {
+            BaseFaker pkFaker = new BaseFaker(new Locale("en", country));
+            List<String> states = pkFaker.fakeValuesService().fetchObject("address.state", pkFaker.getContext());
+            assertThat(states).hasSize(7).containsExactlyInAnyOrderElementsOf(PROVINCES);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"PK", "PAK"})
+        void cityIsAPakistaniCity(String country) {
+            BaseFaker pkFaker = new BaseFaker(new Locale("en", country));
+            List<String> cities = pkFaker.fakeValuesService().fetchObject("address.city", pkFaker.getContext());
+            assertThat(cities).contains("Karachi", "Lahore", "Islamabad").doesNotHaveDuplicates();
+            assertThat(pkFaker.address().city()).isIn(cities);
+            assertThat(pkFaker.address().cityName()).isIn(cities);
+        }
+
+        @RepeatedTest(20)
+        void postcodeIsFiveDigitsWithoutLeadingZero() {
+            assertThat(new BaseFaker(new Locale("en", "PK")).address().postcode()).matches("[1-9][0-9]{4}");
+        }
+
+        @RepeatedTest(20)
+        void fullAddressEndsWithCityAndPostcode() {
+            BaseFaker pkFaker = new BaseFaker(new Locale("en", "PK"));
+            List<String> cities = pkFaker.fakeValuesService().fetchObject("address.city", pkFaker.getContext());
+            String fullAddress = pkFaker.address().fullAddress();
+            String tail = fullAddress.substring(fullAddress.lastIndexOf(", ") + 2);
+            assertThat(tail).matches(".+ [1-9][0-9]{4}");
+            assertThat(tail.substring(0, tail.lastIndexOf(' '))).isIn(cities);
+        }
+    }
+
+    @Nested
     class UsPostcodesByState extends ProviderListTest<BaseFaker> {
         private static final String KEY = "address.postcode_by_state";
         private final BaseFaker usFaker = new BaseFaker(new Locale("en", "US"));
