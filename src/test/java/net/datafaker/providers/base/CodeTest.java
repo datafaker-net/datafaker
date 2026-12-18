@@ -8,6 +8,7 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -134,5 +135,19 @@ class CodeTest {
     void isbnRegistrant() {
         String isbnRegistrant = faker.code().isbnRegistrant();
         assertThat(isbnRegistrant).matches("[0-9]{1,7}-[0-9]{1,6}");
+    }
+
+    @Test
+    void imeiUsesAllDigits() {
+        // the first two digits are a fixed prefix and the last one is the check digit
+        assertThat(IntStream.range(0, 1000).mapToObj(i -> faker.code().imei().substring(2, 14)))
+            .anyMatch(digits -> digits.contains("9"));
+    }
+
+    @Test
+    void isbnRegistrantUsesWholeTwoDigitRange() {
+        // two digit registrants of the English language groups are 00-19
+        assertThat(IntStream.range(0, 1000).mapToObj(i -> faker.code().isbnRegistrant()))
+            .anyMatch(registrant -> registrant.matches("1\\d-\\d{6}"));
     }
 }
