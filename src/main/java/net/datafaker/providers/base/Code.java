@@ -64,12 +64,12 @@ public class Code extends AbstractProvider<BaseProviders> {
     public String isbnRegistrant() {
         int ct = faker.random().nextInt(6) + 1;
         return switch (ct) {
-            case 6 -> faker.number().numberBetween(0, 1) + faker.number().digit() + "-" + faker.number().digits(6);
-            case 5 -> faker.number().numberBetween(200, 699) + "-" + faker.number().digits(5);
-            case 4 -> faker.number().numberBetween(7000, 8499) + "-" + faker.number().digits(4);
-            case 3 -> faker.number().numberBetween(85000, 89999) + "-" + faker.number().digits(3);
-            case 2 -> faker.number().numberBetween(900000, 949999) + "-" + faker.number().digits(2);
-            case 1 -> faker.number().numberBetween(9500000, 9999999) + "-" + faker.number().digits(1);
+            case 6 -> faker.number().numberBetween(0, 2) + faker.number().digit() + "-" + faker.number().digits(6);
+            case 5 -> faker.number().numberBetween(200, 700) + "-" + faker.number().digits(5);
+            case 4 -> faker.number().numberBetween(7000, 8500) + "-" + faker.number().digits(4);
+            case 3 -> faker.number().numberBetween(85000, 90000) + "-" + faker.number().digits(3);
+            case 2 -> faker.number().numberBetween(900000, 950000) + "-" + faker.number().digits(2);
+            case 1 -> faker.number().numberBetween(9500000, 10000000) + "-" + faker.number().digits(1);
             default -> throw new IllegalStateException("Invalid random " + ct);
         };
     }
@@ -167,7 +167,7 @@ public class Code extends AbstractProvider<BaseProviders> {
         baseDigits[1] = Character.getNumericValue(str[1]);
 
         for (int i = 2; i < len - 1; i++) {
-            int randomDigit = faker.number().numberBetween(0, 9);
+            int randomDigit = faker.number().randomDigit();
             str[i] = Character.forDigit(randomDigit, 10);
             baseDigits[i] = randomDigit;
         }
