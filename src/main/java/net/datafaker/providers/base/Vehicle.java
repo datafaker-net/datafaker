@@ -12,7 +12,9 @@ import java.util.Locale;
  */
 public class Vehicle extends AbstractProvider<BaseProviders> {
 
-    static final String VIN_REGEX = "([A-HJ-NPR-Z0-9]){3}[A-HJ-NPR-Z0-9]{5}[A-HJ-NPR-Z0-9]{1}[A-HJ-NPR-Z0-9]{1}[A-HJ-NPR-Z0-0]{1}[A-HJ-NPR-Z0-9]{1}\\d{5}";
+    // The 10th character is the model year: a year code has no I, O, Q, U, Z or 0.
+    // The 11th character is the plant of manufacture.
+    static final String VIN_REGEX = "([A-HJ-NPR-Z0-9]){3}[A-HJ-NPR-Z0-9]{5}[A-HJ-NPR-Z0-9]{1}[A-HJ-NPR-TV-Y1-9]{1}[A-HJ-NPR-Z0-9]{1}[A-HJ-NPR-Z0-9]{1}\\d{5}";
 
     public Vehicle(BaseProviders faker) {
         super(faker);
