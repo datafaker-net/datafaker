@@ -170,6 +170,18 @@ class TimeAndDateTest {
     }
 
     @Test
+    void testBetween_sameMillisecond() {
+        assertThat(timeAndDate.between(Instant.EPOCH, Instant.EPOCH.plusNanos(1))).isEqualTo(Instant.EPOCH);
+
+        Instant from = Instant.EPOCH.plusNanos(100);
+        Instant to = Instant.EPOCH.plusNanos(900_000);
+        assertThat(timeAndDate.between(from, to)).isEqualTo(from);
+
+        Instant beforeEpoch = Instant.ofEpochSecond(-1, 500_000_100);
+        assertThat(timeAndDate.between(beforeEpoch, beforeEpoch.plusNanos(500))).isEqualTo(beforeEpoch);
+    }
+
+    @Test
     void testBetweenWithMaskReturningString() {
         Instant now = Instant.now();
         Instant then = Instant.now().plusMillis(1000);
