@@ -397,7 +397,12 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
             return from;
         }
 
-        long offsetMillis = faker.random().nextLong(to.toEpochMilli() - from.toEpochMilli());
+        long rangeMillis = to.toEpochMilli() - from.toEpochMilli();
+        if (rangeMillis == 0) {
+            return from;
+        }
+
+        long offsetMillis = faker.random().nextLong(rangeMillis);
         return from.plusMillis(offsetMillis);
     }
 
