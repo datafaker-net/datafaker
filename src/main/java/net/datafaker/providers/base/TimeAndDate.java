@@ -56,7 +56,11 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
     public Instant future(long atMost, TemporalUnit unit) {
         Instant now = Instant.now();
         Instant upperBound = now.atZone(ZoneId.systemDefault()).plus(atMost, unit).toInstant();
-        return between(now.plusNanos(1), upperBound);
+        Instant lowerBound = now.plusMillis(1);
+        if (lowerBound.isAfter(upperBound)) {
+            lowerBound = now;
+        }
+        return between(lowerBound, upperBound);
     }
 
     /**

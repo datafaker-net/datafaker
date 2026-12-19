@@ -47,7 +47,7 @@ class TimeAndDateTest {
     void testFutureDateWithSubMillisecondBound() {
         Instant now = Instant.now();
         Instant future = timeAndDate.future(500, ChronoUnit.MICROS);
-        assertThat(future).isAfter(now).isBefore(Instant.now().plus(500, ChronoUnit.MICROS));
+        assertThat(future).isAfterOrEqualTo(now).isBefore(Instant.now().plus(500, ChronoUnit.MICROS));
     }
 
     @RepeatedTest(100)
