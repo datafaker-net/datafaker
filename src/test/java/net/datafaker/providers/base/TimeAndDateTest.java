@@ -43,6 +43,13 @@ class TimeAndDateTest {
         assertThat(future).isBetween(now, Instant.now().plusSeconds(1));
     }
 
+    @RepeatedTest(20)
+    void testFutureDateWithSubMillisecondBound() {
+        Instant now = Instant.now();
+        Instant future = timeAndDate.future(500, ChronoUnit.MICROS);
+        assertThat(future).isAfter(now).isBefore(Instant.now().plus(500, ChronoUnit.MICROS));
+    }
+
     @RepeatedTest(100)
     void testFutureDateWithBoundsFromGivenMoment() {
         Instant moment = Instant.now().minus(10, ChronoUnit.DAYS);
