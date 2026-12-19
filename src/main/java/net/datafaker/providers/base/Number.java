@@ -10,7 +10,9 @@ import java.math.RoundingMode;
  */
 public class Number extends AbstractProvider<BaseProviders> {
 
-    private static final char[] DIGITS = "0123456789".toCharArray();
+    private static final long LONG_UNSIGNED_DIVISOR = 1_000_000_000_000_000_000L;
+    // 18 * 10^18 does not fit a signed long, but its bits are right as an unsigned value.
+    private static final long LONG_UNSIGNED_LIMIT = 18L * LONG_UNSIGNED_DIVISOR;
 
     protected Number(BaseProviders faker) {
         super(faker);
@@ -171,17 +173,20 @@ public class Number extends AbstractProvider<BaseProviders> {
     }
 
     public String digits(int count) {
-        final char[] tmp = new char[count];
-        int filled = 0;
-        while (filled < count) {
-            byte[] input = faker.random().nextRandomBytes(count - filled);
-            for (byte b : input) {
-                int value = b & 0xFF;
-                // 250 is the largest multiple of 10 that is not more than 256. A value from 250 to 255 is drawn
-                // again, because it would give the digits 0 to 5 one more chance than the other digits.
-                if (value < 250) {
-                    tmp[filled++] = DIGITS[value % 10];
-                }
+        // 18e18 is the largest multiple of 10^18 below 2^64; a draw outside [0, 18e18) is redrawn (~2.4%)
+        // so that w % 10^18 is uniform over [0, 10^18) and each of its 18 decimal digits is exactly 1/10.
+        char[] tmp = new char[count];
+        int i = 0;
+        while (i < count) {
+            long w;
+            do {
+                w = faker.random().nextLong();
+            } while (Long.compareUnsigned(w, LONG_UNSIGNED_LIMIT) >= 0);
+            long r = Long.remainderUnsigned(w, LONG_UNSIGNED_DIVISOR); // uniform [0, 10^18)
+            int budget = Math.min(count - i, 18);
+            for (int k = 0; k < budget; k++) {
+                tmp[i++] = (char) ('0' + (int) (r % 10));
+                r /= 10;
             }
         }
         return new String(tmp);
