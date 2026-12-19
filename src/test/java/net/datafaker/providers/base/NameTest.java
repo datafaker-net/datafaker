@@ -95,6 +95,12 @@ class NameTest {
         assertThat(name.suffix()).matches("\\w+\\.?");
     }
 
+    @RepeatedTest(10)
+    void suffixInItalian() {
+        // it.yml has no suffixes, so the English ones are used, as in the other locales without suffixes.
+        assertThat(new BaseFaker(Locale.ITALIAN).name().suffix()).matches("\\w+\\.?");
+    }
+
     @Test
     void testTitle() {
         assertThat(name.title()).matches("(\\w+\\.?( )?){3}");
