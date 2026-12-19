@@ -343,6 +343,22 @@ class NumberTest {
         assertThat(digits).matches("[0-9]{5}");
     }
 
+    @Test
+    void digitsAreEvenlyDistributed() {
+        BaseFaker seeded = new BaseFaker(new Random(42));
+        int[] counts = new int[10];
+        for (int i = 0; i < 1000; i++) {
+            for (char digit : seeded.number().digits(1000).toCharArray()) {
+                counts[digit - '0']++;
+            }
+        }
+
+        // Each digit is expected 100,000 times. 1,500 is 5 standard deviations.
+        for (int digit = 0; digit < 10; digit++) {
+            assertThat(counts[digit]).as("count of digit %d", digit).isBetween(98_500, 101_500);
+        }
+    }
+
     /**
      * Over the series of numbers identified from RANDOMIZATION_QUALITY_RANGE_START to
      * RANDOMIZATION_QUALITY_RANGE_END, create a min/max range of -value/value and

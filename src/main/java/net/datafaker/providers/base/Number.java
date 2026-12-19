@@ -172,9 +172,17 @@ public class Number extends AbstractProvider<BaseProviders> {
 
     public String digits(int count) {
         final char[] tmp = new char[count];
-        byte[] input = faker.random().nextRandomBytes(count);
-        for (int i = 0; i < input.length; i++) {
-            tmp[i] = DIGITS[Math.abs(input[i]) % 10];
+        int filled = 0;
+        while (filled < count) {
+            byte[] input = faker.random().nextRandomBytes(count - filled);
+            for (byte b : input) {
+                int value = b & 0xFF;
+                // 250 is the largest multiple of 10 that is not more than 256. A value from 250 to 255 is drawn
+                // again, because it would give the digits 0 to 5 one more chance than the other digits.
+                if (value < 250) {
+                    tmp[filled++] = DIGITS[value % 10];
+                }
+            }
         }
         return new String(tmp);
     }
