@@ -14,12 +14,33 @@ public class Vehicle extends AbstractProvider<BaseProviders> {
 
     static final String VIN_REGEX = "([A-HJ-NPR-Z0-9]){3}[A-HJ-NPR-Z0-9]{5}[A-HJ-NPR-Z0-9]{1}[A-HJ-NPR-Z0-9]{1}[A-HJ-NPR-Z0-0]{1}[A-HJ-NPR-Z0-9]{1}\\d{5}";
 
+    // The weight of each position of a VIN in its check digit, and the value of each letter from A to Z.
+    // I, O and Q do not occur in a VIN.
+    private static final int[] VIN_WEIGHTS = {8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2};
+    private static final String VIN_LETTER_VALUES = "12345678-12345-7-923456789";
+
     public Vehicle(BaseProviders faker) {
         super(faker);
     }
 
+    /**
+     * Returns a vehicle identification number. Its 9th character is the check digit, which North American
+     * VINs must have: a digit, or X for 10.
+     */
     public String vin() {
-        return faker.regexify(VIN_REGEX);
+        String vin = faker.regexify(VIN_REGEX);
+        return vin.substring(0, 8) + vinCheckDigit(vin) + vin.substring(9);
+    }
+
+    static char vinCheckDigit(String vin) {
+        int sum = 0;
+        for (int i = 0; i < VIN_WEIGHTS.length; i++) {
+            char c = vin.charAt(i);
+            int value = c >= '0' && c <= '9' ? c - '0' : VIN_LETTER_VALUES.charAt(c - 'A') - '0';
+            sum += value * VIN_WEIGHTS[i];
+        }
+        int remainder = sum % 11;
+        return remainder == 10 ? 'X' : (char) ('0' + remainder);
     }
 
     public String manufacturer() {

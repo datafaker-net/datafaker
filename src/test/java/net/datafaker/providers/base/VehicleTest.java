@@ -3,6 +3,7 @@ package net.datafaker.providers.base;
 import net.datafaker.Faker;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.List;
@@ -21,6 +22,32 @@ class VehicleTest {
     @RepeatedTest(10)
     void testVin() {
         assertThat(faker.vehicle().vin()).matches(Vehicle.VIN_REGEX);
+    }
+
+    @RepeatedTest(100)
+    void vinHasAValidCheckDigit() {
+        String vin = faker.vehicle().vin();
+        assertThat(vin.charAt(8)).as(vin).isEqualTo(expectedVinCheckDigit(vin));
+    }
+
+    @Test
+    void vinCheckDigitOfKnownVins() {
+        assertThat(Vehicle.vinCheckDigit("1M8GDM9AXKP042788")).isEqualTo('X');
+        assertThat(Vehicle.vinCheckDigit("11111111111111111")).isEqualTo('1');
+        assertThat(Vehicle.vinCheckDigit("1HGCM82633A004352")).isEqualTo('3');
+    }
+
+    private static char expectedVinCheckDigit(String vin) {
+        String letters = "ABCDEFGHJKLMNPRSTUVWXYZ";
+        int[] letterValues = {1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 7, 9, 2, 3, 4, 5, 6, 7, 8, 9};
+        int[] weights = {8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2};
+        int sum = 0;
+        for (int i = 0; i < 17; i++) {
+            char c = vin.charAt(i);
+            int value = Character.isDigit(c) ? c - '0' : letterValues[letters.indexOf(c)];
+            sum += value * weights[i];
+        }
+        return sum % 11 == 10 ? 'X' : Character.forDigit(sum % 11, 10);
     }
 
     @RepeatedTest(10)
