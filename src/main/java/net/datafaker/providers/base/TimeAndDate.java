@@ -397,8 +397,13 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
             return from;
         }
 
-        long offsetMillis = faker.random().nextLong(to.toEpochMilli() - from.toEpochMilli());
-        return from.plusMillis(offsetMillis);
+        try {
+            return from.plusNanos(faker.random().nextLong(Duration.between(from, to).toNanos()));
+        } catch (ArithmeticException tooWideForNanos) {
+            // the range is wider than ~292 years: fall back to millisecond precision
+            long offsetMillis = faker.random().nextLong(to.toEpochMilli() - from.toEpochMilli());
+            return from.plusMillis(offsetMillis);
+        }
     }
 
     /**
