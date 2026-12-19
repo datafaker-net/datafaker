@@ -1,11 +1,14 @@
 package net.datafaker.service;
 
 import net.datafaker.Faker;
+import net.datafaker.annotations.PlainLookup;
 import net.datafaker.internal.helper.SingletonLocale;
 import net.datafaker.providers.base.AbstractProvider;
 import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.BaseProviders;
+import net.datafaker.providers.base.Name;
 import org.apache.commons.validator.routines.checkdigit.LuhnCheckDigit;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -26,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static java.time.temporal.ChronoUnit.DAYS;
@@ -798,6 +802,266 @@ class FakeValuesServiceTest {
     public static class ThrowerFaker extends BaseFaker {
         public Thrower thrower() {
             return getProvider(Thrower.class, Thrower::new);
+        }
+    }
+
+    @Test
+    void aliasSameAsResolving() {
+        Faker direct = new Faker(new Random(42));
+        Faker resolving = new NameFaker<>(new Random(42), PassThroughName.class, PassThroughName::new);
+        for (int i = 0; i < 1000; i++) {
+            assertThat(direct.name().firstName()).isEqualTo(resolving.name().firstName());
+        }
+    }
+
+    @Test
+    void aliasCallsTransformingMethods(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                address:
+                  number_alias: ["#{building_number}"]
+                  building_number: ["###"]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, addition);
+
+        assertThat(custom.expression("#{address.number_alias}")).matches("\\d{3}");
+    }
+
+    @Test
+    void aliasSkipsPlainLookup() {
+        Faker skipping = new NameFaker<>(new Random(42), SkippedName.class, SkippedName::new);
+        for (int i = 0; i < 100; i++) {
+            assertThat(skipping.name().firstName()).isNotEqualTo("Method");
+        }
+    }
+
+    @Test
+    void aliasNotFlattened(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                name:
+                  template_alias: ["#{female_first_name} Jr"]
+                  mixed_alias: ["#{female_first_name}", "Plain"]
+                  nested:
+                    alias: ["#{female_first_name}"]
+                address:
+                  other_provider_alias: ["#{Name.femaleFirstName}"]
+                  female_first_name: ["Wrong"]
+            """);
+        Faker skipping = new NameFaker<>(new Random(42), SkippedName.class, SkippedName::new);
+        skipping.addPath(Locale.ENGLISH, addition);
+
+        assertThat(skipping.expression("#{name.template_alias}")).isEqualTo("Method Jr");
+        assertThat(skipping.expression("#{name.mixed_alias}")).isIn("Method", "Plain");
+        assertThat(skipping.expression("#{name.nested.alias}")).isEqualTo("Method");
+        assertThat(skipping.expression("#{address.other_provider_alias}")).isEqualTo("Method");
+    }
+
+    @Test
+    void aliasUsesKeyOfMethod(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                name:
+                  femaleFirstName: [Custom]
+                  maleFirstName: [Custom]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, addition);
+        for (int i = 0; i < 100; i++) {
+            assertThat(custom.name().firstName()).isNotEqualTo("Custom");
+        }
+    }
+
+    @Test
+    void aliasUsesOverriddenSafeFetch() {
+        FakeValuesService service = new FakeValuesService() {
+            @Override
+            public @Nullable String safeFetch(String key, FakerContext context, @Nullable String defaultIfNull) {
+                return "name.first_name".equals(key) ? "Service" : super.safeFetch(key, context, defaultIfNull);
+            }
+        };
+        Faker custom = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        assertThat(custom.name().firstName()).isEqualTo("Service");
+    }
+
+    @Test
+    void aliasUsesOverriddenResolve() {
+        Faker resolving = new NameFaker<>(new Random(42), ResolvingName.class, ResolvingName::new);
+        assertThat(resolving.name().firstName()).isEqualTo("Resolved");
+    }
+
+    @Test
+    void aliasUsesServiceOfRoot(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                name:
+                  female_first_name: [Root]
+                  male_first_name: [Root]
+            """);
+        Faker root = new Faker(Locale.ENGLISH);
+        root.addPath(Locale.ENGLISH, addition);
+        Faker other = new Faker(Locale.ENGLISH);
+
+        assertThat(other.fakeValuesService().resolve("name.first_name", null, root, () -> "", other.getContext()))
+            .isEqualTo("Root");
+    }
+
+    @Test
+    void aliasNeedsExactPrefix(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                name:
+                  lower_alias: ["#{name.femaleFirstName}", "#{name.maleFirstName}"]
+                  femaleFirstName: [Lower]
+                  maleFirstName: [Lower]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, addition);
+        assertThat(custom.expression("#{name.lower_alias}")).isEqualTo("Lower");
+    }
+
+    @Test
+    void aliasUsesFakerOfProvider(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                name:
+                  female_first_name: [Delegated]
+                  male_first_name: [Delegated]
+            """);
+        Faker delegate = new Faker(Locale.ENGLISH);
+        delegate.addPath(Locale.ENGLISH, addition);
+        Faker outer = new DelegatingNameFaker(delegate);
+
+        assertThat(outer.expression("#{name.first_name}")).isEqualTo("Delegated");
+    }
+
+    @Test
+    void aliasRechecksSwitchedProvider() {
+        SwitchingNameFaker switching = new SwitchingNameFaker();
+        switching.name().firstName();
+        switching.constant = true;
+        assertThat(switching.name().firstName()).isIn("Female", "Male");
+    }
+
+    @Test
+    void aliasKeepsOriginalItems() {
+        Faker en = new Faker(Locale.ENGLISH);
+        en.name().firstName();
+        List<String> items = en.fakeValuesService().fetchObject("name.first_name", en.getContext());
+        assertThat(items).containsExactly("#{Name.femaleFirstName}", "#{Name.maleFirstName}");
+        assertThat(en.fakeValuesService().safeFetch("name.first_name", en.getContext(), null))
+            .isIn("#{Name.femaleFirstName}", "#{Name.maleFirstName}");
+    }
+
+    public static class PassThroughName extends Name {
+        PassThroughName(BaseProviders faker) {
+            super(faker);
+        }
+
+        @Override
+        public String femaleFirstName() {
+            return super.femaleFirstName();
+        }
+
+        @Override
+        public String maleFirstName() {
+            return super.maleFirstName();
+        }
+    }
+
+    public static class ConstantName extends Name {
+        ConstantName(BaseProviders faker) {
+            super(faker);
+        }
+
+        @Override
+        public String femaleFirstName() {
+            return "Female";
+        }
+
+        @Override
+        public String maleFirstName() {
+            return "Male";
+        }
+    }
+
+    public static class SkippedName extends Name {
+        SkippedName(BaseProviders faker) {
+            super(faker);
+        }
+
+        @Override
+        @PlainLookup
+        public String femaleFirstName() {
+            return "Method";
+        }
+
+        @Override
+        @PlainLookup
+        public String maleFirstName() {
+            return "Method";
+        }
+    }
+
+    public static class ResolvingName extends Name {
+        ResolvingName(BaseProviders faker) {
+            super(faker);
+        }
+
+        @Override
+        protected String resolve(String key) {
+            boolean firstName = key.equals("name.female_first_name") || key.equals("name.male_first_name");
+            return firstName ? "Resolved" : super.resolve(key);
+        }
+    }
+
+    public static class NameFaker<N extends Name> extends Faker {
+        private final Class<N> type;
+        private final Function<BaseProviders, N> constructor;
+
+        NameFaker(Random random, Class<N> type, Function<BaseProviders, N> constructor) {
+            super(random);
+            this.type = type;
+            this.constructor = constructor;
+        }
+
+        @Override
+        public Name name() {
+            return getProvider(type, constructor);
+        }
+    }
+
+    public static class DelegatingNameFaker extends Faker {
+        private final Faker delegate;
+
+        DelegatingNameFaker(Faker delegate) {
+            super(Locale.ENGLISH);
+            this.delegate = delegate;
+        }
+
+        @Override
+        public Name name() {
+            return delegate.name();
+        }
+    }
+
+    public static class SwitchingNameFaker extends Faker {
+        private boolean constant;
+
+        SwitchingNameFaker() {
+            super(Locale.ENGLISH);
+        }
+
+        @Override
+        public Name name() {
+            return constant ? getProvider(ConstantName.class, ConstantName::new) : super.name();
         }
     }
 }

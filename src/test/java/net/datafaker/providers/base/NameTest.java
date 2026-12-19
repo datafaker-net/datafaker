@@ -1,6 +1,7 @@
 package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
+import net.datafaker.annotations.PlainLookup;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class NameTest {
     private final Faker faker = new Faker();
     private final Name name = faker.name();
+
+    @Test
+    void firstNameMethodsArePlainLookups() throws NoSuchMethodException {
+        assertThat(Name.class.getMethod("femaleFirstName").getAnnotations())
+            .hasAtLeastOneElementOfType(PlainLookup.class);
+        assertThat(Name.class.getMethod("maleFirstName").getAnnotations())
+            .hasAtLeastOneElementOfType(PlainLookup.class);
+    }
 
     @Test
     void testName() {

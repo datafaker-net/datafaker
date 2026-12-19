@@ -1,5 +1,7 @@
 package net.datafaker.providers.base;
 
+import net.datafaker.annotations.PlainLookup;
+
 /**
  * @since 0.8.0
  */
@@ -66,6 +68,7 @@ public class Name extends AbstractProvider<BaseProviders> {
      *
      * @return a female 'given' name
      */
+    @PlainLookup
     public String femaleFirstName() {
         return resolve("name.female_first_name");
     }
@@ -75,6 +78,7 @@ public class Name extends AbstractProvider<BaseProviders> {
      *
      * @return a male 'given' name
      */
+    @PlainLookup
     public String maleFirstName() {
         return resolve("name.male_first_name");
     }
