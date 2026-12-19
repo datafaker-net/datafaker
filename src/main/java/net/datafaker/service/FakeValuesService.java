@@ -39,7 +39,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -47,7 +46,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-import static java.util.Collections.synchronizedMap;
 import static java.util.Locale.ROOT;
 import static java.util.Objects.requireNonNull;
 import static java.util.logging.Level.FINE;
@@ -62,8 +60,8 @@ public class FakeValuesService {
     private static final char[] DIGITS = "0123456789".toCharArray();
     private static final String[] EMPTY_ARRAY = new String[0];
     private static final Logger LOG = Logger.getLogger(FakeValuesService.class.getName());
-    public static final Supplier<Map<String, Object>> MAP_STRING_OBJECT_SUPPLIER = () -> synchronizedMap(new WeakHashMap<>());
-    public static final Supplier<Map<String, String>> MAP_STRING_STRING_SUPPLIER = () -> synchronizedMap(new WeakHashMap<>());
+    public static final Supplier<Map<String, Object>> MAP_STRING_OBJECT_SUPPLIER = ConcurrentHashMap::new;
+    public static final Supplier<Map<String, String>> MAP_STRING_STRING_SUPPLIER = ConcurrentHashMap::new;
 
     private volatile LocaleData localeData = new LocaleData(Map.of(), List.of());
     public static final SingletonLocale DEFAULT_LOCALE = SingletonLocale.getRequired(Locale.ENGLISH);
