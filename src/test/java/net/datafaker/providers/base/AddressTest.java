@@ -461,6 +461,9 @@ class AddressTest {
         private static final Set<String> PROVINCES = Set.of(
             "Balochistan", "Khyber Pakhtunkhwa", "Punjab", "Sindh",
             "Islamabad Capital Territory", "Azad Jammu and Kashmir", "Gilgit-Baltistan");
+        // postcode, city and address templates are picked at random, so generate several values per test
+        // to make it very likely that every template is exercised
+        private static final int SAMPLES = 20;
 
         @ParameterizedTest
         @ValueSource(strings = {"PK", "PAK"})
@@ -480,19 +483,35 @@ class AddressTest {
             assertThat(pkFaker.address().cityName()).isIn(cities);
         }
 
-        @RepeatedTest(20)
-        void postcodeIsFiveDigitsWithoutLeadingZero() {
-            assertThat(new BaseFaker(new Locale("en", "PK")).address().postcode()).matches("[1-9][0-9]{4}");
+        @ParameterizedTest
+        @ValueSource(strings = {"PK", "PAK"})
+        void stateAbbrListsTheIsoCodes(String country) {
+            BaseFaker pkFaker = new BaseFaker(new Locale("en", country));
+            List<String> abbrs = pkFaker.fakeValuesService().fetchObject("address.state_abbr", pkFaker.getContext());
+            assertThat(abbrs).containsExactlyInAnyOrder("BA", "KP", "PB", "SD", "IS", "JK", "GB");
+            assertThat(pkFaker.address().stateAbbr()).isIn(abbrs);
         }
 
-        @RepeatedTest(20)
-        void fullAddressEndsWithCityAndPostcode() {
-            BaseFaker pkFaker = new BaseFaker(new Locale("en", "PK"));
+        @ParameterizedTest
+        @ValueSource(strings = {"PK", "PAK"})
+        void postcodeIsFiveDigitsWithoutLeadingZero(String country) {
+            BaseFaker pkFaker = new BaseFaker(new Locale("en", country));
+            for (int i = 0; i < SAMPLES; i++) {
+                assertThat(pkFaker.address().postcode()).matches("[1-9][0-9]{4}");
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"PK", "PAK"})
+        void fullAddressEndsWithCityAndPostcode(String country) {
+            BaseFaker pkFaker = new BaseFaker(new Locale("en", country));
             List<String> cities = pkFaker.fakeValuesService().fetchObject("address.city", pkFaker.getContext());
-            String fullAddress = pkFaker.address().fullAddress();
-            String tail = fullAddress.substring(fullAddress.lastIndexOf(", ") + 2);
-            assertThat(tail).matches(".+ [1-9][0-9]{4}");
-            assertThat(tail.substring(0, tail.lastIndexOf(' '))).isIn(cities);
+            for (int i = 0; i < SAMPLES; i++) {
+                String fullAddress = pkFaker.address().fullAddress();
+                String tail = fullAddress.substring(fullAddress.lastIndexOf(", ") + 2);
+                assertThat(tail).matches(".+ [1-9][0-9]{4}");
+                assertThat(tail.substring(0, tail.lastIndexOf(' '))).isIn(cities);
+            }
         }
     }
 
