@@ -3,11 +3,14 @@ package net.datafaker.providers.base;
 import net.datafaker.Faker;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,6 +20,28 @@ class VehicleTest {
     private static final String WORDS_MATCH = "^[a-zA-Z\\d_/ -]*$";
     private static final String INTERNATIONAL_WORDS_MATCH = "\\P{Cc}+";
     private final Faker faker = new Faker();
+
+    @Test
+    void vinModelYearIsAYearCode() {
+        assertThat(charactersAt(9, 2000)).containsOnly(
+            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'W', 'X', 'Y',
+            '1', '2', '3', '4', '5', '6', '7', '8', '9');
+    }
+
+    @Test
+    void vinPlantCodeCanBeAnyVinCharacter() {
+        assertThat(charactersAt(10, 2000)).containsOnly(
+            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+            '0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+    }
+
+    private Set<Character> charactersAt(int index, int vins) {
+        Set<Character> characters = new HashSet<>();
+        for (int i = 0; i < vins; i++) {
+            characters.add(faker.vehicle().vin().charAt(index));
+        }
+        return characters;
+    }
 
     @RepeatedTest(10)
     void testVin() {
