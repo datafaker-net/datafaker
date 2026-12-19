@@ -60,7 +60,7 @@
         <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
         <reflections.version>0.10.2</reflections.version>
         <slf4j.version>2.0.20</slf4j.version>
-        <javaparser.version>3.28.2</javaparser.version>
+        <javaparser.version>3.29.0</javaparser.version>
         <snakeyaml.version>2.7</snakeyaml.version>
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <!-- Empty means scan all, non empty value will be passed from CI -->
