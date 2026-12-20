@@ -43,6 +43,13 @@ class TimeAndDateTest {
         assertThat(future).isBetween(now, Instant.now().plusSeconds(1));
     }
 
+    @RepeatedTest(20)
+    void testFutureDateWithSubMillisecondBound() {
+        Instant now = Instant.now();
+        Instant future = timeAndDate.future(500, ChronoUnit.MICROS);
+        assertThat(future).isAfterOrEqualTo(now).isBefore(Instant.now().plus(500, ChronoUnit.MICROS));
+    }
+
     @RepeatedTest(100)
     void testFutureDateWithBoundsFromGivenMoment() {
         Instant moment = Instant.now().minus(10, ChronoUnit.DAYS);
@@ -156,9 +163,9 @@ class TimeAndDateTest {
         Instant then = Instant.now().plusMillis(1000);
 
         Instant date = timeAndDate.between(now, then);
-        assertThat(date.toEpochMilli())
-            .isLessThan(then.toEpochMilli())
-            .isGreaterThanOrEqualTo(now.toEpochMilli());
+        assertThat(date)
+            .isBefore(then)
+            .isAfterOrEqualTo(now);
     }
 
     @Test
@@ -167,6 +174,36 @@ class TimeAndDateTest {
 
         Instant date = timeAndDate.between(now, now);
         assertThat(date).isEqualTo(now);
+    }
+
+    @RepeatedTest(100)
+    void testBetween_withinSingleMillisecond() {
+        Instant from = Instant.EPOCH;
+        Instant to = from.plusNanos(900_000);
+
+        assertThat(timeAndDate.between(from, to)).isBetween(from, to).isNotEqualTo(to);
+    }
+
+    @Test
+    void testBetween_withinSingleMillisecondIsNotConstant() {
+        Instant from = Instant.EPOCH;
+        Instant to = from.plusNanos(900_000);
+
+        assertThat(Stream.generate(() -> timeAndDate.between(from, to)).limit(50).distinct().count())
+            .isGreaterThan(1);
+    }
+
+    @Test
+    void testBetween_oneNanosecondRange() {
+        assertThat(timeAndDate.between(Instant.EPOCH, Instant.EPOCH.plusNanos(1))).isEqualTo(Instant.EPOCH);
+    }
+
+    @RepeatedTest(20)
+    void testBetween_rangeWiderThanNanosecondLong() {
+        Instant from = Instant.parse("1000-01-01T00:00:00Z");
+        Instant to = Instant.parse("3000-01-01T00:00:00Z");
+
+        assertThat(timeAndDate.between(from, to)).isBetween(from, to).isNotEqualTo(to);
     }
 
     @Test
