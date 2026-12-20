@@ -35,6 +35,11 @@ class VehicleTest {
         assertThat(Vehicle.vinCheckDigit("1M8GDM9AXKP042788")).isEqualTo('X');
         assertThat(Vehicle.vinCheckDigit("11111111111111111")).isEqualTo('1');
         assertThat(Vehicle.vinCheckDigit("1HGCM82633A004352")).isEqualTo('3');
+        // Real VINs with the letters J, N, P, R and S. NHTSA's vPIC decoder says that their check digits are correct.
+        assertThat(Vehicle.vinCheckDigit("JN8AS5MT0BW894683")).isEqualTo('0');
+        assertThat(Vehicle.vinCheckDigit("1N4AL3AP5JC285261")).isEqualTo('5');
+        assertThat(Vehicle.vinCheckDigit("1HGCR2F34HA178985")).isEqualTo('4');
+        assertThat(Vehicle.vinCheckDigit("5NPE24AF0HH472496")).isEqualTo('0');
     }
 
     private static char expectedVinCheckDigit(String vin) {
