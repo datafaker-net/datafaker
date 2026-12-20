@@ -630,11 +630,11 @@ class SqlTest {
 
         String expected = lines("""
             INSERT INTO "MyTable" ("Number", "Password")
-            VALUES ('6', '09fd4007-40ba-39df-8cb1-65926bf7b8a9'),
-                   ('8', '96c19757-1f18-3051-9acb-f56f0b5555ae'),
-                   ('2', '8a4a0365-cd39-33c1-a52a-279b1076cf2d');
+            VALUES ('6', '4b59d1af-b1c5-3d88-a9ea-b03d9664169f'),
+                   ('1', 'fe58e552-cd4c-3996-937c-750a4449012c'),
+                   ('9', '88407f5c-d7f4-33cb-960f-2c9058463e41');
             INSERT INTO "MyTable" ("Number", "Password")
-            VALUES ('6', 'e807efdd-b6db-319d-8342-a044274d3417');""");
+            VALUES ('2', 'daac7f35-643a-32c2-9e47-22e8edac3a72');""");
 
         assertThat(sql).isEqualTo(expected);
     }
