@@ -27,6 +27,16 @@ class RandomNumbersTest {
     }
 
     @Test
+    void range_inclusive_at_max_value() {
+        assertThat(all(() -> randomService.nextLong(Range.inclusive(Long.MAX_VALUE - 1, Long.MAX_VALUE))))
+            .containsExactly(Long.MAX_VALUE - 1, Long.MAX_VALUE);
+        assertThat(randomService.nextLong(Range.inclusive(Long.MAX_VALUE, Long.MAX_VALUE)))
+            .isEqualTo(Long.MAX_VALUE);
+        assertThat(randomService.nextLong(Range.inclusive(Long.MIN_VALUE, Long.MIN_VALUE)))
+            .isEqualTo(Long.MIN_VALUE);
+    }
+
+    @Test
     void range_inclusive_exclusive() {
         assertThat(all(() -> randomService.nextInt(Range.inclusiveExclusive(2, 5)))).containsExactly(2, 3, 4);
         assertThat(all(() -> randomService.nextLong(Range.inclusiveExclusive(2L, 5L)))).containsExactly(2L, 3L, 4L);
@@ -39,7 +49,10 @@ class RandomNumbersTest {
 
         assertThat(all(() -> randomService.nextLong(Range.exclusiveInclusive(2L, 5L)))).containsExactly(3L, 4L, 5L);
         assertThat(randomService.nextLong(Range.exclusiveInclusive(Long.MIN_VALUE, Long.MIN_VALUE + 1))).isEqualTo(Long.MIN_VALUE + 1);
-        assertThat(randomService.nextLong(Range.exclusiveInclusive(Long.MAX_VALUE - 2, Long.MAX_VALUE))).isEqualTo(Long.MAX_VALUE - 1);
+        assertThat(all(() -> randomService.nextLong(Range.exclusiveInclusive(Long.MAX_VALUE - 2, Long.MAX_VALUE))))
+            .containsExactly(Long.MAX_VALUE - 1, Long.MAX_VALUE);
+        assertThat(randomService.nextLong(Range.exclusiveInclusive(Long.MAX_VALUE - 1, Long.MAX_VALUE)))
+            .isEqualTo(Long.MAX_VALUE);
     }
 
     @Test

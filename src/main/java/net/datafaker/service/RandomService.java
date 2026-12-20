@@ -74,20 +74,45 @@ public class RandomService {
     }
 
     public long nextLong(Range<Long> range) {
-        return switch (range.from().end()) {
-            case EXCLUSIVE -> switch (range.to().end()) {
-                case EXCLUSIVE -> random.nextLong(plusOne(range.from().value()), range.to().value());
-                case INCLUSIVE -> random.nextLong(plusOne(range.from().value()), plusOne(range.to().value()));
-            };
-            case INCLUSIVE -> switch (range.to().end()) {
-                case EXCLUSIVE -> random.nextLong(range.from().value(), range.to().value());
-                case INCLUSIVE -> random.nextLong(range.from().value(), plusOne(range.to().value()));
-            };
+        // Normalize to an inclusive [lower, upper] range first. The Range
+        // factories guarantee it is non-empty, but a directly constructed
+        // Range may not be.
+        long lower = switch (range.from().end()) {
+            case INCLUSIVE -> range.from().value();
+            case EXCLUSIVE -> {
+                if (range.from().value() == Long.MAX_VALUE) {
+                    throw new IllegalArgumentException("Empty range: " + range);
+                }
+                yield range.from().value() + 1;
+            }
         };
-    }
-
-    private static long plusOne(long value) {
-        return value == Long.MAX_VALUE ? value : value + 1;
+        long upper = switch (range.to().end()) {
+            case INCLUSIVE -> range.to().value();
+            case EXCLUSIVE -> {
+                if (range.to().value() == Long.MIN_VALUE) {
+                    throw new IllegalArgumentException("Empty range: " + range);
+                }
+                yield range.to().value() - 1;
+            }
+        };
+        if (lower > upper) {
+            throw new IllegalArgumentException("Empty range: " + range);
+        }
+        if (lower == upper) {
+            return lower;
+        }
+        if (upper < Long.MAX_VALUE) {
+            return random.nextLong(lower, upper + 1);
+        }
+        // upper == Long.MAX_VALUE, so upper + 1 would overflow. Shift the
+        // sampling window down by one and shift the result back up, which
+        // keeps every value in [lower, Long.MAX_VALUE] equally likely and
+        // actually reachable (previously MAX_VALUE itself never occurred,
+        // and a range consisting only of MAX_VALUE threw instead).
+        if (lower == Long.MIN_VALUE) {
+            return random.nextLong();
+        }
+        return random.nextLong(lower - 1, Long.MAX_VALUE) + 1;
     }
 
     /**
