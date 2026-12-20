@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit;
  * @since 2.3.0
  */
 public class TimeAndDate extends AbstractProvider<BaseProviders> {
+    // Duration.toNanos() overflows a long beyond this many seconds (~292 years)
+    private static final long MAX_NANOS_PRECISION_SECONDS = Long.MAX_VALUE / 1_000_000_000L;
 
     static final int DEFAULT_MIN_AGE = 18;
     static final int DEFAULT_MAX_AGE = 65;
@@ -402,13 +404,12 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
             return from;
         }
 
-        try {
-            return from.plusNanos(faker.random().nextLong(Duration.between(from, to).toNanos()));
-        } catch (ArithmeticException tooWideForNanos) {
-            // the range is wider than ~292 years: fall back to millisecond precision
-            long offsetMillis = faker.random().nextLong(to.toEpochMilli() - from.toEpochMilli());
-            return from.plusMillis(offsetMillis);
+        Duration duration = Duration.between(from, to);
+        if (duration.getSeconds() < MAX_NANOS_PRECISION_SECONDS) {
+            return from.plusNanos(faker.random().nextLong(duration.toNanos()));
         }
+        // the range is ~292 years or wider: fall back to millisecond precision
+        return from.plusMillis(faker.random().nextLong(duration.toMillis()));
     }
 
     /**
