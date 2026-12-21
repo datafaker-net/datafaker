@@ -49,11 +49,11 @@ class SqlTest {
         String sql = transformer.generate(fakeSequence, schema);
 
         String expected = lines("""
-            INSERT INTO "MyTable" ("Number", "Password") VALUES (3, 'nf3');
-            INSERT INTO "MyTable" ("Number", "Password") VALUES (6, '4b0v69');
-            INSERT INTO "MyTable" ("Number", "Password") VALUES (7, '00827v2');
-            INSERT INTO "MyTable" ("Number", "Password") VALUES (1, '5');
-            INSERT INTO "MyTable" ("Number", "Password") VALUES (3, 'p6x');""");
+            INSERT INTO "MyTable" ("Number", "Password") VALUES (3, 'cu6');
+            INSERT INTO "MyTable" ("Number", "Password") VALUES (6, '8p3woa');
+            INSERT INTO "MyTable" ("Number", "Password") VALUES (7, '5wucd0g');
+            INSERT INTO "MyTable" ("Number", "Password") VALUES (1, '6');
+            INSERT INTO "MyTable" ("Number", "Password") VALUES (3, 'i1k');""");
 
         assertThat(sql).isEqualTo(expected);
     }
@@ -78,11 +78,11 @@ class SqlTest {
 
         String expected = lines("""
             INSERT INTO "MyTable" ("Number", "Password")
-            VALUES (3, 'nf3'),
-                   (6, '4b0v69'),
-                   (7, '00827v2'),
-                   (1, '5'),
-                   (3, 'p6x');""");
+            VALUES (3, 'cu6'),
+                   (6, '8p3woa'),
+                   (7, '5wucd0g'),
+                   (1, '6'),
+                   (3, 'i1k');""");
 
         assertThat(sql).isEqualTo(expected);
     }

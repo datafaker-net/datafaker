@@ -94,11 +94,11 @@ class JsonTest {
 
         String expected = lines("""
             [
-            {"Number": 3, "Password": "nf3"}
-            {"Number": 6, "Password": "4b0v69"}
-            {"Number": 7, "Password": "00827v2"}
-            {"Number": 1, "Password": "5"}
-            {"Number": 3, "Password": "p6x"}
+            {"Number": 3, "Password": "cu6"}
+            {"Number": 6, "Password": "8p3woa"}
+            {"Number": 7, "Password": "5wucd0g"}
+            {"Number": 1, "Password": "6"}
+            {"Number": 3, "Password": "i1k"}
             ]""");
 
         assertThat(json).isEqualTo(expected);
@@ -122,11 +122,11 @@ class JsonTest {
 
         String expected = lines("""
             [
-            {"Number": 3, "Password": "nf3"},
-            {"Number": 6, "Password": "4b0v69"},
-            {"Number": 7, "Password": "00827v2"},
-            {"Number": 1, "Password": "5"},
-            {"Number": 3, "Password": "p6x"}
+            {"Number": 3, "Password": "cu6"},
+            {"Number": 6, "Password": "8p3woa"},
+            {"Number": 7, "Password": "5wucd0g"},
+            {"Number": 1, "Password": "6"},
+            {"Number": 3, "Password": "i1k"}
             ]""");
 
         assertThat(json).isEqualTo(expected);
@@ -150,8 +150,8 @@ class JsonTest {
 
         String expected = lines("""
             [
-            {"Number": 3, "Password": "0p4"}
-            {"Number": 8, "Password": "714487nf"}
+            {"Number": 3, "Password": "u2n"}
+            {"Number": 7, "Password": "gteddd9"}
             ]""");
 
         assertThat(json).isEqualTo(expected);

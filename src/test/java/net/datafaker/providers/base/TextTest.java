@@ -5,8 +5,12 @@ import org.assertj.core.api.Condition;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+import java.util.Random;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static net.datafaker.providers.base.Text.DEFAULT_SPECIAL;
 import static net.datafaker.providers.base.Text.DIGITS;
@@ -14,9 +18,10 @@ import static net.datafaker.providers.base.Text.EN_LOWERCASE;
 import static net.datafaker.providers.base.Text.EN_UPPERCASE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.withinPercentage;
 
 class TextTest {
-    private static final Pattern characterPattern = Pattern.compile("[A-Za-z]");
+    private static final Pattern characterPattern = Pattern.compile("[A-Z]");
     private final Faker faker = new Faker();
 
     @Test
@@ -226,5 +231,65 @@ class TextTest {
             .matches("^(?=.*[0-9]).+$")
             .matches("^(?=.*[" + DEFAULT_SPECIAL + "]).+$")
             .hasSizeBetween(4, 6);
+    }
+
+    @Test
+    void charactersAreUniform() {
+        String text = new Faker(new Random(42)).text().text(Text.TextSymbolsBuilder.builder()
+            .len(1_000_000)
+            .with(EN_LOWERCASE)
+            .with(DIGITS)
+            .build());
+
+        assertUniform(text.chars().mapToObj(c -> (char) c), EN_LOWERCASE.length() + DIGITS.length(), 3);
+    }
+
+    @Test
+    void requiredCharactersAreUniform() {
+        Faker seeded = new Faker(new Random(42));
+        // length 1 with 1 required digit: the only character is always picked as a required one
+        Text.TextRuleConfig config = Text.TextSymbolsBuilder.builder()
+            .len(1)
+            .with(DIGITS, 1)
+            .build();
+
+        Stream<Character> chars = IntStream.range(0, 1_000_000).mapToObj(i -> seeded.text().text(config).charAt(0));
+        assertUniform(chars, DIGITS.length(), 1);
+    }
+
+    @Test
+    void textFromMoreThan65536Symbols() {
+        String text = faker.text().text(Text.TextSymbolsBuilder.builder()
+            .len(10)
+            .with("ab".repeat(40_000))
+            .build());
+
+        assertThat(text).matches("[ab]{10}");
+    }
+
+    @Test
+    void textWithoutSymbols() {
+        Text.TextRuleConfig empty = Text.TextSymbolsBuilder.builder().len(5).build();
+
+        assertThatThrownBy(() -> faker.text().text(empty))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("No symbols to generate text of length (5)");
+        assertThat(faker.text().text(Text.TextSymbolsBuilder.builder().len(0).build())).isEmpty();
+    }
+
+    @Test
+    void emptyRequiredSymbols() {
+        assertThatThrownBy(() -> Text.TextSymbolsBuilder.builder().len(5).with(EN_LOWERCASE).with("", 2).build())
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("No symbols to pick required characters (2) from");
+    }
+
+    private static void assertUniform(Stream<Character> chars, int symbols, double percentage) {
+        Map<Character, Long> counts = chars.collect(Collectors.groupingBy(c -> c, Collectors.counting()));
+        double expected = (double) counts.values().stream().mapToLong(Long::longValue).sum() / symbols;
+
+        assertThat(counts).hasSize(symbols);
+        assertThat(counts.values()).allSatisfy(count ->
+            assertThat(count.doubleValue()).isCloseTo(expected, withinPercentage(percentage)));
     }
 }
