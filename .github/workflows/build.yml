@@ -100,5 +100,12 @@ jobs:
           java-version: ${{ matrix.java-version }}
           distribution: graalvm
           cache: maven
+      # setup-graalvm's "cache: maven" only covers ~/.m2/repository, not the Maven distribution
+      # downloaded by the wrapper, so cache that separately to avoid hitting Maven Central every run.
+      - name: Cache Maven wrapper distribution
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/wrapper/dists
+          key: maven-wrapper-${{ runner.os }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
       - name: Build and run the native smoke test
         run: ./scripts/test-native-image.sh
