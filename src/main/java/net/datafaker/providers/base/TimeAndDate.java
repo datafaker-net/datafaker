@@ -7,6 +7,7 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.Temporal;
 import java.time.temporal.TemporalAccessor;
 import java.time.temporal.TemporalUnit;
 import java.util.concurrent.TimeUnit;
@@ -57,7 +58,7 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
      */
     public Instant future(long atMost, TemporalUnit unit) {
         Instant now = Instant.now();
-        Instant upperBound = now.atZone(ZoneId.systemDefault()).plus(atMost, unit).toInstant();
+        Instant upperBound = Instant.from(inZoneIfDateBased(now, unit).plus(atMost, unit));
         Instant lowerBound = now.plusMillis(1);
         if (lowerBound.isAfter(upperBound)) {
             lowerBound = now;
@@ -116,7 +117,7 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
      * @since 3.0.0
      */
     public Instant future(long atMost, long minimum, TemporalUnit unit) {
-        Instant minimumDate = Instant.now().atZone(ZoneId.systemDefault()).plus(minimum, unit).toInstant();
+        Instant minimumDate = Instant.from(inZoneIfDateBased(Instant.now(), unit).plus(minimum, unit));
         return future(atMost - minimum, unit, minimumDate);
     }
 
@@ -175,7 +176,7 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
      * @since 3.0.0
      */
     public Instant future(long atMost, TemporalUnit unit, Instant referenceDate) {
-        Instant upperBound = referenceDate.atZone(ZoneId.systemDefault()).plus(atMost, unit).toInstant();
+        Instant upperBound = Instant.from(inZoneIfDateBased(referenceDate, unit).plus(atMost, unit));
         return between(referenceDate.plusMillis(1), upperBound);
     }
 
@@ -295,7 +296,7 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
      * @since 3.0.0
      */
     public Instant past(long atMost, long minimum, TemporalUnit unit) {
-        Instant minimumDate = Instant.now().atZone(ZoneId.systemDefault()).minus(minimum, unit).toInstant();
+        Instant minimumDate = Instant.from(inZoneIfDateBased(Instant.now(), unit).minus(minimum, unit));
         return past(atMost - minimum, unit, minimumDate);
     }
 
@@ -352,7 +353,7 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
      * @since 3.0.0
      */
     public Instant past(long atMost, TemporalUnit unit, Instant referenceDate) {
-        Instant earliest = referenceDate.atZone(ZoneId.systemDefault()).minus(atMost, unit).toInstant();
+        Instant earliest = Instant.from(inZoneIfDateBased(referenceDate, unit).minus(atMost, unit));
         long boundMillis = referenceDate.toEpochMilli() - earliest.toEpochMilli();
         long pastMillis = referenceDate.toEpochMilli() - 1 - faker.random().nextLong(boundMillis - 1);
         return Instant.ofEpochMilli(pastMillis);
@@ -519,6 +520,13 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
             faker.random().nextInt(min.getYears(), max.getYears()),
             faker.random().nextInt(min.getMonths(), max.getMonths()),
             faker.random().nextInt(min.getDays(), max.getDays()));
+    }
+
+    // time-based units are the same span in any zone; date-based ones, e.g. DAYS, depend on DST
+    private static Temporal inZoneIfDateBased(Instant instant, TemporalUnit unit) {
+        return unit instanceof ChronoUnit chronoUnit && chronoUnit.isTimeBased()
+            ? instant
+            : instant.atZone(ZoneId.systemDefault());
     }
 
     private static String formatInstant(TemporalAccessor instant, String pattern) {
