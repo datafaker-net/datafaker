@@ -48,7 +48,7 @@ public class Planet extends AbstractProvider<BaseProviders> {
     }
 
     public String lengthOfDay() {
-        return meanDistanceFromTheSun(faker.selection().oneOf(PlanetName.class));
+        return lengthOfDay(faker.selection().oneOf(PlanetName.class));
     }
 
     public String lengthOfDay(PlanetName planetName) {

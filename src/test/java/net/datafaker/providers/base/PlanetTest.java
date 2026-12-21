@@ -1,9 +1,11 @@
 package net.datafaker.providers.base;
 
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static net.datafaker.providers.base.Planet.PlanetName.EARTH;
 import static net.datafaker.providers.base.Planet.PlanetName.JUPITER;
@@ -32,6 +34,12 @@ class PlanetTest extends BaseFakerTest {
         assertThat(Planet.PlanetName.values()).hasSize(9);
         // planet.yml has 9 names
         assertThat(getBaseList(faker, "planet.name")).hasSize(9);
+    }
+
+    @RepeatedTest(10)
+    void lengthOfDayOfARandomPlanet() {
+        assertThat(planet.lengthOfDay())
+            .isIn(Stream.of(Planet.PlanetName.values()).map(planet::lengthOfDay).toList());
     }
 
     @Test
