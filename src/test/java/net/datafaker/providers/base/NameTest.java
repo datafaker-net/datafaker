@@ -95,6 +95,11 @@ class NameTest {
         assertThat(name.suffix()).matches("\\w+\\.?");
     }
 
+    @RepeatedTest(10)
+    void suffixInItalian() {
+        assertThat(new BaseFaker(Locale.ITALIAN).name().suffix()).isIn("Jr.", "Sr.", "II", "III", "PhD");
+    }
+
     @Test
     void testTitle() {
         assertThat(name.title()).matches("(\\w+\\.?( )?){3}");
