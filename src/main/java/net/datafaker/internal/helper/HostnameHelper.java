@@ -48,26 +48,38 @@ public class HostnameHelper {
             return "example";
         }
 
-        StringBuilder sanitized = new StringBuilder();
-        input.toLowerCase(locale).codePoints()
-            .filter(HostnameHelper::isAllowedInLabel)
-            .forEach(sanitized::appendCodePoint);
-
-        String label = sanitized.toString();
-        if (!label.startsWith("xn--")) {
-            label = label.replaceAll("-{2,}", "-");
+        String text = input.toLowerCase(locale);
+        boolean encoded = text.startsWith("xn--");
+        StringBuilder label = new StringBuilder(text.length());
+        for (int i = 0, c; i < text.length(); i += Character.charCount(c)) {
+            c = text.codePointAt(i);
+            boolean redundantHyphen = c == '-' && !encoded && (label.isEmpty() || endsWithHyphen(label));
+            if (isAllowedInLabel(c) && !redundantHyphen) {
+                label.appendCodePoint(c);
+            }
         }
-        label = label.replaceAll("^-+|-+$", "");
+        removeTrailingHyphens(label);
 
         while (!label.isEmpty()) {
             try {
-                return IDN.toASCII(label).toLowerCase(Locale.ROOT);
+                return IDN.toASCII(label.toString()).toLowerCase(Locale.ROOT);
             } catch (IllegalArgumentException ignore) {
                 // Too long, or not a valid IDN label (e.g. it mixes text directions): retry without the last character
-                label = label.substring(0, label.offsetByCodePoints(label.length(), -1)).replaceAll("-+$", "");
+                label.setLength(label.offsetByCodePoints(label.length(), -1));
+                removeTrailingHyphens(label);
             }
         }
         return "example";
+    }
+
+    private static boolean endsWithHyphen(StringBuilder label) {
+        return !label.isEmpty() && label.charAt(label.length() - 1) == '-';
+    }
+
+    private static void removeTrailingHyphens(StringBuilder label) {
+        while (endsWithHyphen(label)) {
+            label.setLength(label.length() - 1);
+        }
     }
 
     private static boolean isAllowedInLabel(int codePoint) {
