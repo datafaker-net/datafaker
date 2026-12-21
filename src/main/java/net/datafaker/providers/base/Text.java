@@ -178,6 +178,7 @@ public class Text extends AbstractProvider<BaseProviders> {
             int total = map.keySet().stream().mapToInt(String::length).sum();
             this.alphabet = new char[total];
             this.owner = new int[total];
+            // 16 random bits are enough to index up to 65536 symbols, larger alphabets need 32
             this.shift = total > 65536 ? 32 : 16;
             this.mask = (1L << shift) - 1;
             this.alphabetThreshold = threshold(total);
