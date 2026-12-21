@@ -97,8 +97,7 @@ class NameTest {
 
     @RepeatedTest(10)
     void suffixInItalian() {
-        // it.yml has no suffixes, so the English ones are used, as in the other locales without suffixes.
-        assertThat(new BaseFaker(Locale.ITALIAN).name().suffix()).matches("\\w+\\.?");
+        assertThat(new BaseFaker(Locale.ITALIAN).name().suffix()).isIn("Jr.", "Sr.", "II", "III", "PhD");
     }
 
     @Test
