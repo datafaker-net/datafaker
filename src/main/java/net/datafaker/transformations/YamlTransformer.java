@@ -68,13 +68,13 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
         for (Field<IN, ?> field : fields) {
             String key = field.getName().trim();
             if (!keys.add(key)) continue;
-            Object value = field.transform(input);
+            Object value = field instanceof CompositeField<?, ?> ? field : field.transform(input);
             sb.append(offset).append(key).append(":");
             if (value instanceof Schema) {
                 sb.append(System.lineSeparator());
-                value2String(value, sb, offset + INDENTATION);
+                value2String(input, value, sb, offset + INDENTATION);
             } else {
-                value2String(value, sb, offset);
+                value2String(input, value, sb, offset);
             }
 
 
@@ -86,9 +86,9 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
         return sb.toString();
     }
 
-    private void addCollection(StringBuilder sb, Collection<Object> collection, String offset) {
+    private void addCollection(@Nullable IN input, StringBuilder sb, Collection<Object> collection, String offset) {
         for (Object value : collection) {
-            value2String(value, sb, offset + "-");
+            value2String(input, value, sb, offset + "-");
             sb.append(System.lineSeparator());
         }
     }
@@ -106,27 +106,27 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
         return list;
     }
 
-    private void addSequence(StringBuilder sb, Collection<Object> collection, String offset) {
+    private void addSequence(@Nullable IN input, StringBuilder sb, Collection<Object> collection, String offset) {
         if (offset.endsWith("-")) {
             // a sequence nested in a sequence: the dash stays on its own line, its items are indented below it
             sb.append(offset).append(System.lineSeparator());
-            addCollection(sb, collection, offset.substring(0, offset.length() - 1) + INDENTATION);
+            addCollection(input, sb, collection, offset.substring(0, offset.length() - 1) + INDENTATION);
             // the enclosing addCollection terminates this element with a line separator
             sb.setLength(sb.length() - System.lineSeparator().length());
         } else {
             sb.append(System.lineSeparator());
-            addCollection(sb, collection, offset + INDENTATION);
+            addCollection(input, sb, collection, offset + INDENTATION);
         }
     }
 
-    private void value2String(@Nullable Object value, StringBuilder sb, String offset) {
+    private void value2String(@Nullable IN input, @Nullable Object value, StringBuilder sb, String offset) {
         if (value instanceof Schema schemaValue) {
             Field<IN, ?>[] fields = schemaValue.getFields();
-            apply(sb, null, fields, offset);
+            apply(sb, input, fields, offset);
         } else if (value instanceof Collection<?> collection) {
-            addSequence(sb, (Collection<Object>) collection, offset);
+            addSequence(input, sb, (Collection<Object>) collection, offset);
         } else if (value != null && value.getClass().isArray()) {
-            addSequence(sb, arrayToList(value), offset);
+            addSequence(input, sb, arrayToList(value), offset);
         } else {
             if (sb.charAt(sb.length() - 1) != ':') {
                 sb.append(offset);
