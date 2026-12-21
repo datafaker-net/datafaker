@@ -1,5 +1,7 @@
 package net.datafaker.providers.base;
 
+import static net.datafaker.idnumbers.Utils.multiply;
+
 import net.datafaker.annotations.Deterministic;
 import net.datafaker.internal.helper.LuhnCheckDigit;
 
@@ -15,6 +17,9 @@ import java.util.Set;
 public class Finance extends AbstractProvider<BaseProviders> {
 
     public static final BigInteger A_CODE = BigInteger.valueOf(97L);
+    // weights 2^i mod 11 of the Spanish CCC (Código Cuenta Cliente) check digits
+    private static final int[] SPANISH_CCC_WEIGHTS = {1, 2, 4, 8, 5, 10, 9, 7, 3, 6};
+    private static final int[] NORWEGIAN_ACCOUNT_WEIGHTS = {6, 7, 8, 9, 4, 5, 6, 7, 8, 9};
 
     public enum CreditCardType {
         VISA,
@@ -143,13 +148,10 @@ public class Finance extends AbstractProvider<BaseProviders> {
                 + spanishCheckDigit(bban.substring(10))
                 + bban.substring(10);
             // bank (3) + account (13) + check digits (2): ISO 7064 MOD 97-10
-            case "ME" -> {
-                int mod97 = new BigInteger(bban.substring(0, 16) + "00").mod(A_CODE).intValue();
-                yield bban.substring(0, 16) + padLeftZeros(String.valueOf(98 - mod97), 2);
-            }
+            case "ME" -> bban.substring(0, 16) + mod97CheckDigits(bban.substring(0, 16));
             // bank (4) + account (6) + check digit (1): MOD 11; an account with check digit 10 does not exist
             case "NO" -> {
-                int check = weightedSumMod11(bban.substring(0, 10), 6, 7, 8, 9, 4, 5, 6, 7, 8, 9);
+                int check = multiply(bban.substring(0, 10), NORWEGIAN_ACCOUNT_WEIGHTS) % 11;
                 yield check == 10 ? basicBankAccountNumber(countryCode) : bban.substring(0, 10) + check;
             }
             default -> bban;
@@ -157,16 +159,8 @@ public class Finance extends AbstractProvider<BaseProviders> {
     }
 
     private static int spanishCheckDigit(String digits) {
-        int check = 11 - weightedSumMod11(digits, 1, 2, 4, 8, 5, 10, 9, 7, 3, 6);
+        int check = 11 - multiply(digits, SPANISH_CCC_WEIGHTS) % 11;
         return check == 11 ? 0 : check == 10 ? 1 : check;
-    }
-
-    private static int weightedSumMod11(String digits, int... weights) {
-        int sum = 0;
-        for (int i = 0; i < weights.length; i++) {
-            sum += weights[i] * (digits.charAt(i) - '0');
-        }
-        return sum % 11;
     }
 
     /**
@@ -199,7 +193,7 @@ public class Finance extends AbstractProvider<BaseProviders> {
     }
 
     private static String calculateIbanChecksum(String countryCode, String basicBankAccountNumber) {
-        String basis = (basicBankAccountNumber + countryCode).toLowerCase(Locale.ROOT) + "00";
+        String basis = (basicBankAccountNumber + countryCode).toLowerCase(Locale.ROOT);
 
         final StringBuilder sb = new StringBuilder(basis.length());
         for (int i = 0; i < basis.length(); i++) {
@@ -211,7 +205,14 @@ public class Finance extends AbstractProvider<BaseProviders> {
             }
         }
 
-        int mod97 = new BigInteger(sb.toString()).mod(A_CODE).intValue();
+        return mod97CheckDigits(sb.toString());
+    }
+
+    /**
+     * ISO 7064 MOD 97-10 check digits, as used by the IBAN itself and by some national BBAN formats.
+     */
+    private static String mod97CheckDigits(String digits) {
+        int mod97 = new BigInteger(digits + "00").mod(A_CODE).intValue();
         return padLeftZeros(String.valueOf(98 - mod97), 2);
     }
 

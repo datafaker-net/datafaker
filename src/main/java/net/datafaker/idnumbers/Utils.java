@@ -42,7 +42,10 @@ public class Utils {
         return c - '0';
     }
 
-    static int multiply(String text, int[] weights) {
+    /**
+     * @return the sum of each digit of {@code text} multiplied by the weight at the same index
+     */
+    public static int multiply(String text, int[] weights) {
         int checksum = 0;
         for (int i = 0; i < text.length(); i++) {
             checksum += digitAt(text, i) * weights[i];
