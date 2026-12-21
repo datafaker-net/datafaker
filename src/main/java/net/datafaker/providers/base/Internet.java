@@ -337,16 +337,13 @@ public class Internet extends AbstractProvider<BaseProviders> {
      * @since 2.0.0
      */
     public String webdomain() {
-        String firstName = faker.name().firstName().toLowerCase(
-            faker.getContext().getLocale()).replace("'", "");
-        String firstNameLabel = HostnameHelper.toAsciiHostnameLabel(firstName, faker.getContext().getLocale());
-        String combinedLabel = firstNameLabel + "-" + domainWord();
-        // Sanitize the combined label to handle cases where concatenation might create issues
-        String sanitized = HostnameHelper.toAsciiHostnameLabel(combinedLabel, faker.getContext().getLocale());
+        // Join the names before the conversion to ASCII: two Punycode labels joined by a hyphen are not a valid label
+        String name = faker.name().firstName() + "-" + faker.name().lastName();
+        String label = HostnameHelper.toAsciiHostnameLabel(name, faker.getContext().getLocale());
 
         return String.join("",
             "www", ".",
-            sanitized,
+            label,
             ".",
             domainSuffix()
         );
