@@ -42,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -94,6 +95,16 @@ public class FakeValuesService {
                 }
             }
             return Optional.empty();
+        }
+    };
+    // methods a class declares itself with @PlainLookup
+    private static final ClassValue<Set<String>> CLASS_2_PLAIN_LOOKUPS = new ClassValue<>() {
+        @Override
+        protected Set<String> computeValue(Class<?> clazz) {
+            return Arrays.stream(clazz.getDeclaredMethods())
+                .filter(m -> m.isAnnotationPresent(PlainLookup.class))
+                .map(Method::getName)
+                .collect(Collectors.toUnmodifiableSet());
         }
     };
     // Unlike the caches above, this one holds datafaker objects. Stored on a class from a parent loader (such as String),
@@ -1413,14 +1424,14 @@ public class FakeValuesService {
         private final List<?> values;
         private final String[][] targets;
         private final String prefix;
-        private final String[] methods;
+        private final List<String> methods;
         private @Nullable AliasCheck check;
 
         private AliasValues(List<?> values, String[][] targets, String prefix, String[] methods) {
             this.values = values;
             this.targets = targets;
             this.prefix = prefix;
-            this.methods = methods;
+            this.methods = List.of(methods);
         }
 
         // Only pick directly for methods that just resolve their own key; others transform the value or are overridden.
@@ -1428,26 +1439,14 @@ public class FakeValuesService {
         private boolean canPick(@Nullable Object current, ProviderRegistration root) {
             AliasCheck last = check;
             if (last == null || last.current() != current || last.root() != root) {
-                last = new AliasCheck(current, root, plainLookups(root, root.getProvider(prefix)));
+                @Nullable AbstractProvider<?> ap = root.getProvider(prefix);
+                // e.g. root.name() returns another faker's Name: its methods read that faker's YAML, not root's
+                boolean allowed = ap != null && ap.getFaker() == root
+                    && CLASS_2_PLAIN_LOOKUPS.get(ap.getClass()).containsAll(methods);
+                last = new AliasCheck(current, root, allowed);
                 check = last;
             }
             return last.allowed();
-        }
-
-        private boolean plainLookups(ProviderRegistration root, @Nullable AbstractProvider<?> ap) {
-            // e.g. root.name() returns another faker's Name: its methods read that faker's YAML, not root's
-            if (ap == null || ap.getFaker() != root) {
-                return false;
-            }
-            for (String name : methods) {
-                Method method = ObjectMethods.getMethodByName(ap, name);
-                if (method == null
-                    || method.getDeclaringClass() != ap.getClass()
-                    || !method.isAnnotationPresent(PlainLookup.class)) {
-                    return false;
-                }
-            }
-            return true;
         }
 
         // Same random calls as resolving the reference: pick an item, then a value of its list.
