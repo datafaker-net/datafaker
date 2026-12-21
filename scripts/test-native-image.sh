@@ -9,6 +9,18 @@ if [[ -z "${JAVA_HOME:-}" || ! -x "$JAVA_HOME/bin/native-image" ]]; then
     exit 1
 fi
 
+# The wrapper downloads Maven from Maven Central without retrying, and that download
+# occasionally fails on CI runners. Warm it up with a few attempts first.
+for attempt in 1 2 3 4 5; do
+    ./mvnw --version && break
+    if [[ $attempt -eq 5 ]]; then
+        echo "Could not download Maven after $attempt attempts." >&2
+        exit 1
+    fi
+    echo "Maven wrapper download failed (attempt $attempt), retrying in $((attempt * 10))s..." >&2
+    sleep $((attempt * 10))
+done
+
 ./mvnw --batch-mode -PnoGpg -Dmaven.test.skip=true -Dmaven.javadoc.skip=true clean package \
     org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath \
     -DincludeScope=runtime -Dmdep.outputFile=target/native-image-smoke-classpath.txt
