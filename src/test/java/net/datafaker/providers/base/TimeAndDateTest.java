@@ -4,6 +4,9 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import net.datafaker.Faker;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceAccessMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -16,6 +19,7 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -155,6 +159,20 @@ class TimeAndDateTest {
         Instant past = timeAndDate.past(1, ChronoUnit.YEARS, now);
         Instant oneYearEarlier = now.atZone(ZoneId.systemDefault()).minusYears(1).toInstant();
         assertThat(past).isBetween(oneYearEarlier, now);
+    }
+
+    @Test
+    // changes the default time zone, which other tests running in parallel depend on
+    @ResourceLock(value = Resources.GLOBAL, mode = ResourceAccessMode.READ_WRITE)
+    void pastDayAcrossDstIsCalendarDay() {
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"));
+        // 2024-03-31 02:00 -> 03:00 in Berlin, so one calendar day before noon is 23 hours
+        Instant reference = Instant.parse("2024-03-31T10:00:00Z");
+        for (int i = 0; i < 1000; i++) {
+            assertThat(timeAndDate.past(1, ChronoUnit.DAYS, reference))
+                .isAfterOrEqualTo(reference.minus(23, ChronoUnit.HOURS))
+                .isBefore(reference);
+        }
     }
 
     @RepeatedTest(100)
