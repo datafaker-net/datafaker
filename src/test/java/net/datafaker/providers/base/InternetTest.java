@@ -21,6 +21,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static java.lang.Integer.parseInt;
 import static net.datafaker.providers.base.Internet.PortRange.RegisteredPorts;
@@ -367,6 +368,14 @@ class InternetTest {
     @Test
     void testDomainSuffix() {
         assertThat(faker.internet().domainSuffix()).matches("\\w{2,4}");
+    }
+
+    @Test
+    void turkishDomainSuffixIstanbul() {
+        final BaseFaker f = new BaseFaker(Locale.forLanguageTag("tr-TR"));
+        assertThat(Stream.generate(() -> f.internet().domainSuffix()).limit(500))
+            .contains("istanbul")
+            .doesNotContain("example.istanbul");
     }
 
     @Test
