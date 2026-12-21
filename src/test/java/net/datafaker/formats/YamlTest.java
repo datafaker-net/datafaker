@@ -2,9 +2,11 @@ package net.datafaker.formats;
 
 import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.Name;
+import net.datafaker.transformations.Field;
 import net.datafaker.transformations.Schema;
 import net.datafaker.transformations.YamlTransformer;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -14,12 +16,14 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static net.datafaker.TestStrings.lines;
+import static net.datafaker.transformations.Field.compositeField;
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.of;
@@ -131,8 +135,35 @@ class YamlTest {
                       nestedkey: nestedvalue
                       nested2:
                         nestedkey2: nestedvalue2
+                    """)),
+            of(Schema.of(field("key", () -> "value"),
+                    compositeField("nested", new Field[]{
+                        field("nestedkey", () -> "nestedvalue"),
+                        compositeField("nested2", new Field[]{field("nestedkey2", () -> "nestedvalue2")})})),
+                lines("""
+                    key: value
+                    nested:
+                      nestedkey: nestedvalue
+                      nested2:
+                        nestedkey2: nestedvalue2
                     """))
         );
+    }
+
+    @Test
+    void nestedFieldsAreTransformedFromTheInput() {
+        Schema<String, Object> schema = Schema.of(
+            field("name", (String input) -> input),
+            compositeField("composite", new Field[]{field("upper", (String input) -> input.toUpperCase(Locale.ROOT))}),
+            field("schema", () -> Schema.of(field("length", String::length))));
+
+        assertThat(new YamlTransformer<String>().generate(List.of("abc"), schema)).isEqualTo(lines("""
+            name: abc
+            composite:
+              upper: ABC
+            schema:
+              length: 3
+            """));
     }
 
     @ParameterizedTest
