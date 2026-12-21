@@ -1,9 +1,10 @@
 package net.datafaker.providers.base;
 
+import net.datafaker.service.RandomService;
+
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Generates random text in a flexible way.
@@ -12,10 +13,18 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class Text extends AbstractProvider<BaseProviders> {
 
-    private static final Map<TextOptions, TextRuleConfig> STANDARD_CONFIGS = new ConcurrentHashMap<>();
+    // indexed by flags: 1 uppercase, 2 special, 4 digit, 8 lowercase
+    private static final TextRuleConfig[] STANDARD_CONFIGS = new TextRuleConfig[16];
+
+    static {
+        for (int i = 0; i < STANDARD_CONFIGS.length; i++) {
+            STANDARD_CONFIGS[i] = standardConfig((i & 1) != 0, (i & 2) != 0, (i & 4) != 0, (i & 8) != 0);
+        }
+    }
 
     public Character character() {
-        return text(1, 1, true).charAt(0);
+        // text(1, 1, true) always returned an uppercase letter
+        return EN_UPPERCASE.charAt(faker.random().nextInt(EN_UPPERCASE.length()));
     }
 
     public Character uppercaseCharacter() {
@@ -23,7 +32,7 @@ public class Text extends AbstractProvider<BaseProviders> {
     }
 
     public Character lowercaseCharacter() {
-        return text(1, 1, false).charAt(0);
+        return EN_LOWERCASE.charAt(faker.random().nextInt(EN_LOWERCASE.length()));
     }
 
     /**
@@ -105,27 +114,26 @@ public class Text extends AbstractProvider<BaseProviders> {
                 minimumLength, maximumLength));
         }
 
-        TextOptions options = new TextOptions(includeUppercase, includeSpecial, includeDigit, includeLowercase);
-        TextRuleConfig rules = STANDARD_CONFIGS.computeIfAbsent(options, Text::standardConfig);
+        TextRuleConfig rules = STANDARD_CONFIGS[(includeUppercase ? 1 : 0) | (includeSpecial ? 2 : 0) | (includeDigit ? 4 : 0) | (includeLowercase ? 8 : 0)];
         int minLength = Math.max(minimumLength, rules.getNumberOfRequiredSymbols());
         if (minLength > maximumLength) {
             throw new IllegalArgumentException("Minimum number of required characters (%s) should not be greater than max length (%s)".formatted(
                 minLength, maximumLength));
         }
 
-        int length = faker.number().numberBetween(minLength, maximumLength + 1);
-        return text(new TextRuleConfig(length, rules));
+        int length = minLength == maximumLength ? minLength : faker.random().nextInt(minLength, maximumLength);
+        return text(length, rules);
     }
 
-    private static TextRuleConfig standardConfig(TextOptions options) {
-        int requiredLowercase = min(options.includeLowercase());
-        int requiredUppercase = min(options.includeUppercase());
-        int requiredSpecial = min(options.includeSpecial());
-        int requiredDigit = min(options.includeDigit());
+    private static TextRuleConfig standardConfig(boolean includeUppercase, boolean includeSpecial, boolean includeDigit, boolean includeLowercase) {
+        int requiredLowercase = min(includeLowercase);
+        int requiredUppercase = min(includeUppercase);
+        int requiredSpecial = min(includeSpecial);
+        int requiredDigit = min(includeDigit);
         TextSymbolsBuilder builder = TextSymbolsBuilder.builder().with(EN_LOWERCASE, requiredLowercase);
-        if (options.includeUppercase()) builder.with(EN_UPPERCASE, requiredUppercase);
-        if (options.includeSpecial()) builder.with(DEFAULT_SPECIAL, requiredSpecial);
-        if (options.includeDigit()) builder.with(DIGITS, requiredDigit);
+        if (includeUppercase) builder.with(EN_UPPERCASE, requiredUppercase);
+        if (includeSpecial) builder.with(DEFAULT_SPECIAL, requiredSpecial);
+        if (includeDigit) builder.with(DIGITS, requiredDigit);
         return builder.len(requiredLowercase + requiredUppercase + requiredSpecial + requiredDigit).build();
     }
 
@@ -145,6 +153,16 @@ public class Text extends AbstractProvider<BaseProviders> {
     public static class TextRuleConfig {
         private final char[][] textKeys;
         private final int[] required;
+        // all textKeys joined, and the textKeys index each char came from
+        private final char[] alphabet;
+        private final int[] owner;
+        // an index is taken from 16 random bits, or 32 for alphabets longer than 65536;
+        // with 16 bits a value is rarely skipped (16 of 65536 for 70 symbols), so the skip branch is well predicted
+        private final int shift;
+        private final long mask;
+        // 2^shift % size of the alphabet and of each of textKeys: values whose low bits are below it are skipped
+        private final long alphabetThreshold;
+        private final long[] thresholds;
         private final int fixedNumberOfCharacters;
 
         private final int numberOfRequiredSymbols;
@@ -157,19 +175,33 @@ public class Text extends AbstractProvider<BaseProviders> {
             this.numberOfRequiredSymbols = numberOfRequiredSymbols;
             this.textKeys = new char[map.size()][];
             this.required = new int[map.size()];
+            int total = map.keySet().stream().mapToInt(String::length).sum();
+            this.alphabet = new char[total];
+            this.owner = new int[total];
+            this.shift = total > 65536 ? 32 : 16;
+            this.mask = (1L << shift) - 1;
+            this.alphabetThreshold = threshold(total);
+            this.thresholds = new long[map.size()];
             int i = 0;
+            int pos = 0;
             for (Map.Entry<String, Integer> entry: map.entrySet()) {
-                textKeys[i] = entry.getKey().toCharArray();
+                String key = entry.getKey();
+                if (key.isEmpty() && entry.getValue() > 0) {
+                    throw new IllegalArgumentException(
+                        "No symbols to pick required characters (%s) from".formatted(entry.getValue()));
+                }
+                textKeys[i] = key.toCharArray();
+                thresholds[i] = threshold(key.length());
                 required[i] = entry.getValue();
+                key.getChars(0, key.length(), alphabet, pos);
+                Arrays.fill(owner, pos, pos + key.length(), i);
+                pos += key.length();
                 i++;
             }
         }
 
-        private TextRuleConfig(int fixedNumberOfCharacters, TextRuleConfig rules) {
-            this.fixedNumberOfCharacters = fixedNumberOfCharacters;
-            this.numberOfRequiredSymbols = rules.numberOfRequiredSymbols;
-            this.textKeys = rules.textKeys;
-            this.required = rules.required;
+        private long threshold(int size) {
+            return size == 0 ? 0 : (1L << shift) % size;
         }
 
         public int getFixedNumberOfCharacters() {
@@ -258,77 +290,68 @@ public class Text extends AbstractProvider<BaseProviders> {
      * {@code final String customSpecialSymbols = "!@#$%^*;'][{}";}.
      */
     public String text(TextRuleConfig textRuleConfig) {
-        int fixedNumberOfCharacters = textRuleConfig.getFixedNumberOfCharacters();
-        final int numberOfRequiredSymbols = textRuleConfig.getNumberOfRequiredSymbols();
-        if (fixedNumberOfCharacters < numberOfRequiredSymbols) {
-            fixedNumberOfCharacters = numberOfRequiredSymbols;
-        }
-        char[] buffer = new char[fixedNumberOfCharacters];
-        int idx = 0;
-        int maxDiffSymbols = 0;
-        for (int i = 0; i < textRuleConfig.textKeys.length; i++) {
-            maxDiffSymbols += textRuleConfig.textKeys[i].length;
-        }
-        // 256 is a length of byte value range
-        if (maxDiffSymbols <= 256) {
-            return textWithNotMoreThan256DiffSymbols(
-                textRuleConfig, faker.random().nextRandomBytes(2 * fixedNumberOfCharacters),
-                fixedNumberOfCharacters, numberOfRequiredSymbols);
-        }
-        int numberOfRequired = 0;
-        int[] required = Arrays.copyOf(textRuleConfig.required, textRuleConfig.required.length);
-        while (idx < buffer.length) {
-            if (numberOfRequiredSymbols > numberOfRequired
-                && numberOfRequiredSymbols - numberOfRequired == buffer.length - idx) {
-                for (int j = 0; j < textRuleConfig.textKeys.length; j++) {
-                    while (required[j] > 0) {
-                        buffer[idx++] = textRuleConfig.textKeys[j][faker.random().nextInt(textRuleConfig.textKeys[j].length)];
-                        numberOfRequired++;
-                        required[j]--;
-                    }
-                    if (idx == buffer.length) break;
-                }
-            } else {
-                int index = faker.random().nextInt(required.length);
-                if (required[index] > 0) {
-                    numberOfRequired++;
-                    required[index]--;
-                }
-                buffer[idx++] = textRuleConfig.textKeys[index][faker.random().nextInt(textRuleConfig.textKeys[index].length)];
-            }
-        }
-        return String.valueOf(buffer);
+        return text(Math.max(textRuleConfig.getFixedNumberOfCharacters(), textRuleConfig.getNumberOfRequiredSymbols()), textRuleConfig);
     }
 
-    private String textWithNotMoreThan256DiffSymbols(
-        TextRuleConfig textRuleConfig, byte[] bytes, int fixedNumberOfCharacters, int numberOfRequiredSymbols) {
-        char[] buffer = new char[fixedNumberOfCharacters];
-        int idx = 0;
-        int bytesCounter = 0;
-        int numberOfRequired = 0;
-        int[] required = Arrays.copyOf(textRuleConfig.required, textRuleConfig.required.length);
-        while (idx < buffer.length) {
-            if (numberOfRequiredSymbols > numberOfRequired
-                && numberOfRequiredSymbols - numberOfRequired == buffer.length - idx) {
-                for (int j = 0; j < textRuleConfig.textKeys.length; j++) {
-                    while (required[j] > 0) {
-                        buffer[idx++] = textRuleConfig.textKeys[j][((char) (bytes[bytesCounter++])) % textRuleConfig.textKeys[j].length];
-                        numberOfRequired++;
-                        required[j]--;
-                    }
-                    if (idx == buffer.length) break;
-                }
-            } else {
-                int index = ((char) (bytes[bytesCounter++])) % textRuleConfig.textKeys.length;
-                if (required[index] > 0) {
-                    numberOfRequired++;
-                    required[index]--;
-                }
-                buffer[idx++] = textRuleConfig.textKeys[index][((char) bytes[bytesCounter++]) % textRuleConfig.textKeys[index].length];
+    private String text(int length, TextRuleConfig textRuleConfig) {
+        char[] alphabet = textRuleConfig.alphabet;
+        if (alphabet.length == 0) {
+            if (length > 0) {
+                throw new IllegalArgumentException("No symbols to generate text of length (%s)".formatted(length));
             }
+            return "";
         }
-        return String.valueOf(buffer);
+        char[][] symbolSets = textRuleConfig.textKeys;
+        int[] setOfSymbol = textRuleConfig.owner;
+        int missingRequired = textRuleConfig.getNumberOfRequiredSymbols();
+        // with nothing required the shared array is only read, never decremented
+        int[] requiredPerSet = missingRequired == 0
+            ? textRuleConfig.required
+            : Arrays.copyOf(textRuleConfig.required, textRuleConfig.required.length);
+        RandomService random = faker.random();
+        int bitsPerValue = textRuleConfig.shift;
+        long valueMask = textRuleConfig.mask;
+        long randomBits = 0;
+        int randomBitsLeft = 0;
+        char[] result = new char[length];
+        int position = 0;
+        // picks from the whole alphabet; once the rest is needed for missing required symbols, from those sets
+        char[] symbols = alphabet;
+        long skipThreshold = textRuleConfig.alphabetThreshold;
+        int requiredSet = -1;
+        while (position < length) {
+            if (symbols == alphabet ? position == length - missingRequired : requiredPerSet[requiredSet] == 0) {
+                do {
+                    requiredSet++;
+                } while (requiredPerSet[requiredSet] == 0);
+                symbols = symbolSets[requiredSet];
+                skipThreshold = textRuleConfig.thresholds[requiredSet];
+                continue;
+            }
+            if (randomBitsLeft < bitsPerValue) {
+                randomBits = random.nextLong();
+                randomBitsLeft = 64;
+            }
+            long randomValue = randomBits & valueMask;
+            randomBits >>>= bitsPerValue;
+            randomBitsLeft -= bitsPerValue;
+            int symbolIndex = index(randomValue, symbols.length, skipThreshold, bitsPerValue, valueMask);
+            if (symbolIndex < 0) continue;
+            if (symbols != alphabet) {
+                requiredPerSet[requiredSet]--;
+            } else if (requiredPerSet[setOfSymbol[symbolIndex]] > 0) {
+                requiredPerSet[setOfSymbol[symbolIndex]]--;
+                missingRequired--;
+            }
+            result[position++] = symbols[symbolIndex];
+        }
+        return String.valueOf(result);
     }
 
-    private record TextOptions(boolean includeUppercase, boolean includeSpecial, boolean includeDigit, boolean includeLowercase) { }
+    // uniform index in [0, n) from a random value of shift bits, or -1 if the value is skipped;
+    // threshold is 2^shift % n, mask is 2^shift - 1
+    private static int index(long v, int n, long threshold, int shift, long mask) {
+        long m = v * n;
+        return (m & mask) < threshold ? -1 : (int) (m >>> shift);
+    }
 }

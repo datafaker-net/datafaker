@@ -133,11 +133,11 @@ class CsvTest {
 
         String expected =
             "\"Number\",\"Password\"" + LINE_SEPARATOR
-                + "3,\"nf3\"" + LINE_SEPARATOR
-                + "6,\"4b0v69\"" + LINE_SEPARATOR
-                + "7,\"00827v2\"" + LINE_SEPARATOR
-                + "1,\"5\"" + LINE_SEPARATOR
-                + "3,\"p6x\"";
+                + "3,\"cu6\"" + LINE_SEPARATOR
+                + "6,\"8p3woa\"" + LINE_SEPARATOR
+                + "7,\"5wucd0g\"" + LINE_SEPARATOR
+                + "1,\"6\"" + LINE_SEPARATOR
+                + "3,\"i1k\"";
 
         assertThat(csv).isEqualTo(expected);
     }
@@ -161,9 +161,9 @@ class CsvTest {
 
         String expected =
             "\"Number\",\"Password\"" + LINE_SEPARATOR
-                + "3,\"0p4\"" + LINE_SEPARATOR
-                + "8,\"714487nf\"" + LINE_SEPARATOR
-                + "5,\"0v691\"";
+                + "3,\"u2n\"" + LINE_SEPARATOR
+                + "7,\"gteddd9\"" + LINE_SEPARATOR
+                + "1,\"2\"";
 
         assertThat(csv).isEqualTo(expected);
     }
