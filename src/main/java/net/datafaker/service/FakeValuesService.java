@@ -1,9 +1,11 @@
 package net.datafaker.service;
 
 import com.github.curiousoddman.rgxgen.RgxGen;
+import net.datafaker.annotations.PlainLookup;
 import net.datafaker.internal.helper.BoundedCache;
 import net.datafaker.internal.helper.NestedJsonExpression;
 import net.datafaker.internal.helper.SingletonLocale;
+import net.datafaker.internal.helper.WordUtils;
 import net.datafaker.providers.base.AbstractProvider;
 import net.datafaker.providers.base.Address;
 import net.datafaker.providers.base.BaseFaker;
@@ -28,6 +30,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -39,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -91,6 +95,16 @@ public class FakeValuesService {
                 }
             }
             return Optional.empty();
+        }
+    };
+    // methods a class declares itself with @PlainLookup
+    private static final ClassValue<Set<String>> CLASS_2_PLAIN_LOOKUPS = new ClassValue<>() {
+        @Override
+        protected Set<String> computeValue(Class<?> clazz) {
+            return Arrays.stream(clazz.getDeclaredMethods())
+                .filter(m -> m.isAnnotationPresent(PlainLookup.class))
+                .map(Method::getName)
+                .collect(Collectors.toUnmodifiableSet());
         }
     };
     // Unlike the caches above, this one holds datafaker objects. Stored on a class from a parent loader (such as String),
@@ -218,13 +232,14 @@ public class FakeValuesService {
         return value == null ? null : value.toString();
     }
 
-    private record SafeFetchResolver(FakeValuesService service, String simpleDirective, FakerContext context)
+    private record SafeFetchResolver(FakeValuesService service, String simpleDirective, FakerContext context,
+                                     @Nullable Object current, @Nullable ProviderRegistration root)
         implements ValueResolver {
 
         @Nullable
         @Override
         public Object resolve() {
-            return service.safeFetch(simpleDirective, context, null);
+            return service.pickAliasOrFetch(simpleDirective, context, current, root);
         }
     }
 
@@ -292,6 +307,16 @@ public class FakeValuesService {
         if (cached != null) {
             return cached;
         }
+        Object found = findValue(key, data, chain);
+        if (found == null) {
+            return null;
+        }
+        Object value = found instanceof List<?> list ? aliasesOrSelf(key, list, data, chain) : found;
+        return lookup.values.computeIfAbsent(key, ignored -> value);
+    }
+
+    @Nullable
+    private Object findValue(String key, LocaleData data, List<SingletonLocale> chain) {
         String[] path = split(key);
         for (SingletonLocale locale : chain) {
             Object currentValue = data.sources.get(locale);
@@ -304,11 +329,76 @@ public class FakeValuesService {
                 }
             }
             if (currentValue != null) {
-                Object value = currentValue;
-                return lookup.values.computeIfAbsent(key, ignored -> value);
+                return currentValue;
             }
         }
         return null;
+    }
+
+    // name.first_name: [#{Name.femaleFirstName}, #{Name.maleFirstName}] keeps both target lists to pick from directly
+    private Object aliasesOrSelf(String key, List<?> list, LocaleData data, List<SingletonLocale> chain) {
+        int dot = key.indexOf('.');
+        if (dot < 0 || dot != key.lastIndexOf('.') || list.isEmpty()) {
+            return list;
+        }
+        // the YAML loader qualifies references as #{Provider.x}; other forms keep the normal resolution
+        String prefix = WordUtils.capitalizeWord(key.substring(0, dot));
+        String keyPrefix = key.substring(0, dot + 1);
+        String[][] targets = new String[list.size()][];
+        String[] methods = new String[targets.length];
+        for (int i = 0; i < targets.length; i++) {
+            String name = list.get(i) instanceof String item ? aliasName(item, prefix) : null;
+            if (name == null) {
+                return list;
+            }
+            String targetKey = keyPrefix + javaNameToYamlName(name);
+            if (!(findValue(targetKey, data, chain) instanceof List<?> target)) {
+                return list;
+            }
+            String[] values = plainStrings(target);
+            if (values == null) {
+                return list;
+            }
+            targets[i] = values;
+            methods[i] = name;
+        }
+        return new AliasValues(list, targets, prefix, methods);
+    }
+
+    // x for an item that is exactly #{Prefix.x}; templates like "#{Name.a} #{Name.b}" are rejected
+    private static @Nullable String aliasName(String item, String prefix) {
+        String head = "#{" + prefix + ".";
+        return item.startsWith(head) && item.indexOf('}') == item.length() - 1
+            ? item.substring(head.length(), item.length() - 1) : null;
+    }
+
+    private static String @Nullable [] plainStrings(List<?> list) {
+        if (list.isEmpty()) {
+            return null;
+        }
+        String[] values = new String[list.size()];
+        for (int i = 0; i < values.length; i++) {
+            if (!(list.get(i) instanceof String value) || value.contains("}")) {
+                return null;
+            }
+            values[i] = value;
+        }
+        return values;
+    }
+
+    @Nullable
+    private String pickAliasOrFetch(String key, FakerContext context, @Nullable Object current,
+                                    @Nullable ProviderRegistration root) {
+        // shortcut only if root's methods would run on this exact service (not a subclass) and context
+        if (root == null || getClass() != FakeValuesService.class
+            || root.fakeValuesService() != this || root.getContext() != context) {
+            return safeFetch(key, context, null);
+        }
+        Object value = fetchObject(key, context);
+        if (value instanceof AliasValues aliases && aliases.canPick(current, root)) {
+            return aliases.pick(context);
+        }
+        return asString(value, context, null);
     }
 
     private String[] split(String string) {
@@ -505,7 +595,7 @@ public class FakeValuesService {
     }
 
     private String resolveWithDefaultMessage(String key, Object current, @Nullable ProviderRegistration root, FakerContext context) {
-        String expression = fetchExpression(key, root, context);
+        String expression = fetchExpression(key, current, root, context);
         if (expression == null) {
             throw new IllegalArgumentException(key + " resulted in null expression");
         }
@@ -520,16 +610,17 @@ public class FakeValuesService {
      * #{Person.hello_someone} will result in a method call to person.helloSomeone();
      */
     public String resolve(String key, Object current, @Nullable ProviderRegistration root, Supplier<String> exceptionMessage, FakerContext context) {
-        String expression = fetchExpression(key, root, context);
+        String expression = fetchExpression(key, current, root, context);
         if (expression == null) {
             throw new IllegalArgumentException(exceptionMessage.get());
         }
         return resolveExpression(expression, current, root, context);
     }
 
-    private @Nullable String fetchExpression(String key, @Nullable ProviderRegistration root, FakerContext context) {
+    private @Nullable String fetchExpression(String key, @Nullable Object current, @Nullable ProviderRegistration root,
+                                             FakerContext context) {
         if (root != null) {
-            return safeFetch(key, context, null);
+            return pickAliasOrFetch(key, context, current, root);
         }
         LocaleData data = localeData;
         List<SingletonLocale> chain = context.getLocaleChain();
@@ -869,7 +960,7 @@ public class FakeValuesService {
         // car.wheel will be looked up in the YAML file.
         // It's only "simple" if there aren't args
         if (args.length == 0) {
-            res.add(new SafeFetchResolver(this, simpleDirective, context));
+            res.add(new SafeFetchResolver(this, simpleDirective, context, current, root));
         }
 
         // resolve method references on faker object like #{regexify '[a-z]'}
@@ -889,7 +980,7 @@ public class FakeValuesService {
         // class.method_name (lowercase)
         if (dotIndex >= 0) {
             final String key = javaNameToYamlName(simpleDirective);
-            res.add(new SafeFetchResolver(this, key, context));
+            res.add(new SafeFetchResolver(this, key, context, current, root));
         }
 
         return res;
@@ -1326,6 +1417,60 @@ public class FakeValuesService {
             LocaleLookup result = lookups.get(chain);
             return result == null ? lookups.computeIfAbsent(List.copyOf(chain), ignored -> new LocaleLookup()) : result;
         }
+    }
+
+    // A list whose items only refer to plain lists; get/size expose the original items.
+    private static final class AliasValues extends AbstractList<Object> {
+        private final List<?> values;
+        private final String[][] targets;
+        private final String prefix;
+        private final List<String> methods;
+        private @Nullable AliasCheck check;
+
+        private AliasValues(List<?> values, String[][] targets, String prefix, String[] methods) {
+            this.values = values;
+            this.targets = targets;
+            this.prefix = prefix;
+            this.methods = List.of(methods);
+        }
+
+        // Only pick directly for methods that just resolve their own key; others transform the value or are overridden.
+        // Checked again for another current, e.g. root.name() switched to a Name subclass; same key as resolver cache.
+        private boolean canPick(@Nullable Object current, ProviderRegistration root) {
+            AliasCheck last = check;
+            if (last == null || last.current() != current || last.root() != root) {
+                @Nullable AbstractProvider<?> ap = root.getProvider(prefix);
+                // e.g. root.name() returns another faker's Name: its methods read that faker's YAML, not root's
+                boolean allowed = ap != null && ap.getFaker() == root
+                    && CLASS_2_PLAIN_LOOKUPS.get(ap.getClass()).containsAll(methods);
+                last = new AliasCheck(current, root, allowed);
+                check = last;
+            }
+            return last.allowed();
+        }
+
+        // Same random calls as resolving the reference: pick an item, then a value of its list.
+        private String pick(FakerContext context) {
+            String[] target = pick(targets, context);
+            return pick(target, context);
+        }
+
+        private static <T> T pick(T[] array, FakerContext context) {
+            return array.length == 1 ? array[0] : array[context.getRandomService().nextInt(array.length)];
+        }
+
+        @Override
+        public Object get(int index) {
+            return values.get(index);
+        }
+
+        @Override
+        public int size() {
+            return values.size();
+        }
+    }
+
+    private record AliasCheck(@Nullable Object current, ProviderRegistration root, boolean allowed) {
     }
 
     private static final class LocaleLookup {
