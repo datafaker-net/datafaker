@@ -74,8 +74,8 @@ public class RandomService {
     }
 
     public long nextLong(Range<Long> range) {
-        final long lower = inclusiveBound(range.from(), 1, range);
-        final long upper = inclusiveBound(range.to(), -1, range);
+        final long lower = inclusiveBound(range.from(), true, range);
+        final long upper = inclusiveBound(range.to(), false, range);
 
         if (lower > upper) {
             throw new IllegalArgumentException("Empty range: " + range);
@@ -97,14 +97,14 @@ public class RandomService {
 
     // Converts a bound to the nearest included value; an exclusive bound at the
     // overflow edge (MAX_VALUE below, MIN_VALUE above) makes the range empty.
-    private static long inclusiveBound(Range.Bound<Long> bound, int exclusiveStep, Range<Long> range) {
+    private static long inclusiveBound(Range.Bound<Long> bound, boolean start, Range<Long> range) {
         if (bound.end() == Range.End.INCLUSIVE) {
             return bound.value();
         }
-        if (bound.value() == (exclusiveStep > 0 ? Long.MAX_VALUE : Long.MIN_VALUE)) {
+        if (bound.value() == (start ? Long.MAX_VALUE : Long.MIN_VALUE)) {
             throw new IllegalArgumentException("Empty range: " + range);
         }
-        return bound.value() + exclusiveStep;
+        return bound.value() + (start ? 1 : -1);
     }
 
     /**
