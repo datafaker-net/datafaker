@@ -74,20 +74,37 @@ public class RandomService {
     }
 
     public long nextLong(Range<Long> range) {
-        return switch (range.from().end()) {
-            case EXCLUSIVE -> switch (range.to().end()) {
-                case EXCLUSIVE -> random.nextLong(plusOne(range.from().value()), range.to().value());
-                case INCLUSIVE -> random.nextLong(plusOne(range.from().value()), plusOne(range.to().value()));
-            };
-            case INCLUSIVE -> switch (range.to().end()) {
-                case EXCLUSIVE -> random.nextLong(range.from().value(), range.to().value());
-                case INCLUSIVE -> random.nextLong(range.from().value(), plusOne(range.to().value()));
-            };
-        };
+        final long lower = inclusiveBound(range.from(), true, range);
+        final long upper = inclusiveBound(range.to(), false, range);
+
+        if (lower > upper) {
+            throw new IllegalArgumentException("Empty range: " + range);
+        }
+
+        if (lower == upper) {
+            return lower;
+        }
+
+        if (upper < Long.MAX_VALUE) {
+            return random.nextLong(lower, upper + 1);
+        }
+
+        // upper + 1 would overflow: sample [lower - 1, Long.MAX_VALUE) and shift up by one.
+        return lower == Long.MIN_VALUE
+            ? random.nextLong()
+            : random.nextLong(lower - 1, Long.MAX_VALUE) + 1;
     }
 
-    private static long plusOne(long value) {
-        return value == Long.MAX_VALUE ? value : value + 1;
+    // Converts a bound to the nearest included value; an exclusive bound at the
+    // overflow edge (MAX_VALUE below, MIN_VALUE above) makes the range empty.
+    private static long inclusiveBound(Range.Bound<Long> bound, boolean startInclusive, Range<Long> range) {
+        if (bound.end() == Range.End.INCLUSIVE) {
+            return bound.value();
+        }
+        if (bound.value() == (startInclusive ? Long.MAX_VALUE : Long.MIN_VALUE)) {
+            throw new IllegalArgumentException("Empty range: " + range);
+        }
+        return bound.value() + (startInclusive ? 1 : -1);
     }
 
     /**
