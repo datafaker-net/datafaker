@@ -80,6 +80,7 @@ public class RandomService {
         if (lower > upper) {
             throw new IllegalArgumentException("Empty range: " + range);
         }
+
         if (lower == upper) {
             return lower;
         }
@@ -96,7 +97,7 @@ public class RandomService {
 
     // Converts a bound to the nearest included value; an exclusive bound at the
     // overflow edge (MAX_VALUE below, MIN_VALUE above) makes the range empty.
-    private static long inclusiveBound(Range.Bound<Long> bound, long exclusiveStep, Range<Long> range) {
+    private static long inclusiveBound(Range.Bound<Long> bound, int exclusiveStep, Range<Long> range) {
         if (bound.end() == Range.End.INCLUSIVE) {
             return bound.value();
         }
