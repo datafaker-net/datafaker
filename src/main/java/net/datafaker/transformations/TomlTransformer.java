@@ -105,7 +105,8 @@ public class TomlTransformer<IN> implements Transformer<IN, String> {
                 if (seen.contains(key)) {
                     continue;
                 }
-                Object value = field instanceof CompositeField<?, ?> ? field : field.transform(input);
+                Schema<IN, ?> nested = field.asSchema();
+                Object value = nested != null ? nested : field.transform(input);
                 if (value != null) {
                     seen.add(key);
                     String outputKey = formatKey(key);

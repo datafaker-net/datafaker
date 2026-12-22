@@ -27,6 +27,11 @@ public class CompositeField<MyObject extends AbstractProvider<?>, MyType> extend
     }
 
     @Override
+    public Schema<MyObject, MyType> asSchema() {
+        return this;
+    }
+
+    @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof CompositeField<?, ?> that)) return false;

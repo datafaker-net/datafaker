@@ -13,6 +13,17 @@ public interface Field<IN, OUT> {
     @Nullable
     OUT transform(@Nullable IN input);
 
+    /**
+     * Returns this field as a schema if its value is made of nested fields, as for a {@link CompositeField},
+     * or {@code null} if its value comes from {@link #transform}.
+     * <p>
+     * It takes no input, so a transformer can call it on any field without casting the input to the field's input type.
+     */
+    @Nullable
+    default Schema<IN, ?> asSchema() {
+        return null;
+    }
+
     static <MyObject, MyType> SimpleField<MyObject, MyType> field(
         String name, Function<MyObject, MyType> transform) {
         return new SimpleField<>(name, transform);
