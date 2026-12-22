@@ -341,6 +341,35 @@ class TimeAndDateTest {
         assertPeriodBetween(Period.ofDays(30), Period.ofMonths(2));
     }
 
+    @RepeatedTest(100)
+    void periodWholeYearRangeStaysWholeYears() {
+        // No component crosses, so the per-component sampling is kept and a
+        // whole-year range must not start returning months.
+        Period period = timeAndDate.period(Period.ofYears(1), Period.ofYears(3));
+        assertThat(period.getMonths()).isZero();
+        assertThat(period.getDays()).isZero();
+        assertThat(period.getYears()).isBetween(1, 3);
+    }
+
+    @RepeatedTest(100)
+    void periodWithDaysCrossingBetweenMonths() {
+        // min days (20) exceed max days (5) with months strictly in between:
+        // the middle month's days stay clamped to 5..20 and every result
+        // lies inside the range.
+        Period min = Period.ofMonths(1).plusDays(20);
+        Period max = Period.ofMonths(3).plusDays(5);
+        Period period = timeAndDate.period(min, max);
+        assertPeriodBetween(min, max, period);
+        if (period.toTotalMonths() == 2) {
+            assertThat(period.getDays()).isBetween(5, 20);
+        }
+    }
+
+    @RepeatedTest(100)
+    void periodWithNegativeMin() {
+        assertPeriodBetween(Period.ofMonths(-2), Period.ofMonths(1));
+    }
+
     @Test
     void periodRejectsMaxBelowMinAcrossComponents() {
         assertThatThrownBy(() -> timeAndDate.period(Period.ofYears(1), Period.ofMonths(11)))
@@ -350,7 +379,10 @@ class TimeAndDateTest {
     }
 
     private void assertPeriodBetween(Period min, Period max) {
-        Period period = timeAndDate.period(min, max);
+        assertPeriodBetween(min, max, timeAndDate.period(min, max));
+    }
+
+    private void assertPeriodBetween(Period min, Period max, Period period) {
         assertThat(period.toTotalMonths()).isBetween(min.toTotalMonths(), max.toTotalMonths());
         if (period.toTotalMonths() == min.toTotalMonths()) {
             assertThat(period.getDays()).isGreaterThanOrEqualTo(min.getDays());
