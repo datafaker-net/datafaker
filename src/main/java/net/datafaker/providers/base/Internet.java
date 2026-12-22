@@ -9,7 +9,6 @@ import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.nio.ByteBuffer;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
@@ -623,28 +622,13 @@ public class Internet extends AbstractProvider<BaseProviders> {
     }
 
     public String uuidv7() {
-        // Get the current timestamp in milliseconds since Unix epoch
-        long timestamp = faker.random().nextLong();
-
-        // Generate random bits
-        long randomBits1 = faker.random().nextLong();
-        long randomBits2 = faker.random().nextLong();
-
-        // Combine timestamp and random bits
-        ByteBuffer bb = ByteBuffer.wrap(new byte[16]);
-        bb.putLong(timestamp);
-        bb.putLong(randomBits1 ^ randomBits2);
-
-        long mostSigBits = bb.getLong(0);
-        long leastSigBits = bb.getLong(8);
-
-        // Set the version to 7 (bits 4-7 of the time_hi_and_version field)
-        mostSigBits &= ~(0xF000L);  // clear version
-        mostSigBits |= 0x7000L;     // set to version 7
-
-        // Set the variant to IETF variant (bits 6-7 of the clock_seq_hi_and_reserved field)
-        leastSigBits &= ~(0xC000000000000000L); // clear variant
-        leastSigBits |= 0x8000000000000000L;    // set to IETF variant
+        // UUIDv7 (RFC 9562): 48-bit unix_ts_ms, version 7, 12 random bits,
+        // variant 10 and 62 random bits. The timestamp makes the generated
+        // UUIDs sortable by creation time, so it must be the current time,
+        // not a random value. Use uuidv3() if a seeded, repeatable UUID is needed.
+        long timestamp = System.currentTimeMillis();
+        long mostSigBits = (timestamp << 16) | 0x7000L | (faker.random().nextLong() & 0x0FFFL);
+        long leastSigBits = (faker.random().nextLong() & 0x3FFF_FFFF_FFFF_FFFFL) | 0x8000_0000_0000_0000L;
 
         return new UUID(mostSigBits, leastSigBits).toString();
     }

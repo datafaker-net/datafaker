@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -632,7 +633,18 @@ class InternetTest {
 
     @RepeatedTest(10)
     void testUuidv7() {
-        assertThat(faker.internet().uuidv7()).matches("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$");
+        assertThat(faker.internet().uuidv7()).matches("^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$");
+    }
+
+    @RepeatedTest(10)
+    void testUuidv7EmbedsCurrentTimestamp() {
+        long before = System.currentTimeMillis();
+        String uuid = faker.internet().uuidv7();
+        long after = System.currentTimeMillis();
+
+        // The first 48 bits of a UUIDv7 are the unix_ts_ms creation timestamp.
+        long timestamp = UUID.fromString(uuid).getMostSignificantBits() >>> 16;
+        assertThat(timestamp).isBetween(before, after);
     }
 
     @RepeatedTest(10)
