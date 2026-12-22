@@ -628,13 +628,7 @@ public class Internet extends AbstractProvider<BaseProviders> {
 
     public String uuidv7() {
         // a random timestamp rather than the current time, so that the same seed gives the same UUID
-        long timestamp = faker.random().nextLong();
-
-        // Generate random bits
-        long randomBits1 = faker.random().nextLong();
-        long randomBits2 = faker.random().nextLong();
-
-        return toUuid(timestamp, randomBits1 ^ randomBits2, 7);
+        return toUuid(faker.random().nextLong(), faker.random().nextLong() ^ faker.random().nextLong(), 7);
     }
 
     /**
