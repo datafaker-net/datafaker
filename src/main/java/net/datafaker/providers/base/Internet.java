@@ -153,8 +153,6 @@ public class Internet extends AbstractProvider<BaseProviders> {
 
     private static final Pattern LOCALPART = Pattern.compile("[^a-z0-9\\.]");
     private static final Pattern REPEATED_DOTS = Pattern.compile("\\.{2,}");
-    // cloned per call, so that a UUID does not need MessageDigest.getInstance
-    private static final MessageDigest MD5 = newMd5();
 
     /**
      * Converts a name to a local part (the part before the '@') of an email
@@ -645,18 +643,17 @@ public class Internet extends AbstractProvider<BaseProviders> {
 
     // UUID.nameUUIDFromBytes(faker.random().nextRandomBytes(16)) with the given version
     private String nameUuid(long version) {
-        ByteBuffer md5 = ByteBuffer.wrap(md5().digest(faker.random().nextRandomBytes(16)));
+        ByteBuffer md5 = ByteBuffer.wrap(cloneMd5().digest(faker.random().nextRandomBytes(16)));
         return toUuid(md5.getLong(0), md5.getLong(8), version);
     }
 
-    // the UUID string of msb and lsb with the given version and the IETF variant
     private static String toUuid(long msb, long lsb, long version) {
         return new UUID((msb & ~0xF000L) | (version << 12), (lsb & 0x3FFFFFFFFFFFFFFFL) | 0x8000000000000000L).toString();
     }
 
-    private static MessageDigest md5() {
+    private static MessageDigest cloneMd5() {
         try {
-            return (MessageDigest) MD5.clone();
+            return (MessageDigest) Md5Holder.MD5.clone();
         } catch (CloneNotSupportedException e) {
             return newMd5();
         }
@@ -668,6 +665,11 @@ public class Internet extends AbstractProvider<BaseProviders> {
         } catch (NoSuchAlgorithmException e) {
             throw new InternalError("MD5 not supported", e);
         }
+    }
+
+    // lazy, so that a JVM without MD5 fails only in the UUID methods
+    private static final class Md5Holder {
+        private static final MessageDigest MD5 = newMd5();
     }
 
     private <T> T random(T[] src) {
