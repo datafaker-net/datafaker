@@ -162,7 +162,7 @@ en:
         neptune:
         - "6.254×10^13 km^3"
         pluto:
-        - "7.057x10^9 km^3"
+        - "7.057×10^9 km^3"
       mass:
         mercury:
         - "3.302×10^23 kg"
@@ -181,7 +181,7 @@ en:
         neptune:
         - "1.0244×10^26 kg"
         pluto:
-        - "1.303x10^22 kg"
+        - "1.303×10^22 kg"
       gravitational_parameters:
         mercury:
         - "2.203×10^13 m^3/s^2"
@@ -257,7 +257,7 @@ en:
         neptune:
         - "23.71 km/s"
         pluto:
-        - "1.21  km/s"
+        - "1.21 km/s"
       rotation_period:
         mercury:
         - "58.646225 days"
@@ -312,7 +312,7 @@ en:
         uranus:
         - "6.8352 km/s"
         neptune:
-        - "5.4778  km/s"
+        - "5.4778 km/s"
         pluto:
         - "4.75 km/s"
       eccentricity:
@@ -390,7 +390,7 @@ en:
         neptune:
         - "73 K"
         pluto:
-        - "40 k"
+        - "40 K"
       mean_air_temperature:
         mercury:
         - "437 K"
@@ -399,7 +399,7 @@ en:
         earth:
         - "288 K"
         mars:
-        - "200 k"
+        - "200 K"
         jupiter:
         - "165 K"
         saturn:

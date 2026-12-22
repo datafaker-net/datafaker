@@ -1,12 +1,15 @@
 package net.datafaker.providers.base;
 
+import net.datafaker.providers.base.Planet.PlanetName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
+import static net.datafaker.internal.helper.WordUtils.capitalizeWord;
 import static net.datafaker.providers.base.Planet.PlanetName.EARTH;
 import static net.datafaker.providers.base.Planet.PlanetName.JUPITER;
 import static net.datafaker.providers.base.Planet.PlanetName.MARS;
@@ -29,17 +32,253 @@ class PlanetTest extends BaseFakerTest {
     }
 
     @Test
+    void name() {
+        assertThat(planet.name())
+            .matches("[A-Z][a-z]{3,6}")
+            .isIn(collect(planetName -> capitalizeWord(planetName.getName())));
+    }
+
+    @Test
+    void symbol() {
+        assertThat(planet.symbol(MERCURY)).isEqualTo("☿");
+        assertThat(planet.symbol(VENUS)).isEqualTo("♀");
+
+        assertThat(planet.symbol())
+            .hasSizeBetween(1, 2)
+            .isIn(collect(planet::symbol));
+    }
+
+    @Test
+    void classification() {
+        assertThat(planet.classification(MERCURY)).isEqualTo("rocky");
+        assertThat(planet.classification(JUPITER)).isEqualTo("gas giant");
+        assertThat(planet.classification(URANUS)).isEqualTo("ice giant");
+
+        assertThat(planet.classification())
+            .matches("[\\w,\\s]{5,60}")
+            .isIn(collect(planet::classification));
+    }
+
+    @Test
+    void discoveryYear() {
+        assertThat(planet.discoveryYear(MERCURY)).isEqualTo("Prehistoric");
+        assertThat(planet.discoveryYear(URANUS)).isEqualTo("1781");
+        assertThat(planet.discoveryYear(PLUTO)).isEqualTo("1930");
+
+        assertThat(planet.discoveryYear())
+            .matches("Prehistoric|\\d{4}")
+            .isIn(collect(planet::discoveryYear));
+    }
+
+    @Test
+    void meanDistanceFromTheSun() {
+        assertThat(planet.meanDistanceFromTheSun(EARTH)).isEqualTo("149,597,890 km");
+
+        assertThat(planet.meanDistanceFromTheSun())
+            .matches("[\\d,]+ km")
+            .isIn(collect(planet::meanDistanceFromTheSun));
+    }
+
+    @Test
     void shouldHaveNinePlanets() {
         // PlanetName enum has 9 entries
-        assertThat(Planet.PlanetName.values()).hasSize(9);
+        assertThat(PlanetName.values()).hasSize(9);
         // planet.yml has 9 names
         assertThat(getBaseList(faker, "planet.name")).hasSize(9);
     }
 
     @RepeatedTest(10)
     void lengthOfDayOfARandomPlanet() {
+        assertThat(planet.lengthOfDay(EARTH)).isEqualTo("24h");
+        assertThat(planet.lengthOfDay(VENUS)).isEqualTo("243d 0h 0m");
+
         assertThat(planet.lengthOfDay())
-            .isIn(Stream.of(Planet.PlanetName.values()).map(planet::lengthOfDay).toList());
+            .isIn(collect(planet::lengthOfDay));
+    }
+
+    @Test
+    void equatorialRadius() {
+        assertThat(planet.equatorialRadius(EARTH)).isEqualTo("6,378.1366 km");
+
+        assertThat(planet.equatorialRadius())
+            .matches("[\\d,.]+ km")
+            .isIn(collect(planet::equatorialRadius));
+    }
+
+    @Test
+    void surfaceArea() {
+        assertThat(planet.surfaceArea(EARTH)).isEqualTo("510,000,000 km^2");
+
+        assertThat(planet.surfaceArea())
+            .matches("[\\d,.]+ km\\^2")
+            .isIn(collect(planet::surfaceArea));
+    }
+
+    @Test
+    void volume() {
+        assertThat(planet.volume(EARTH)).isEqualTo("1.083×10^12 km^3");
+        assertThat(planet.volume(PLUTO)).isEqualTo("7.057×10^9 km^3");
+
+        assertThat(planet.volume())
+            .matches("[\\d.×^]+ km\\^3")
+            .isIn(collect(planet::volume));
+    }
+
+    @Test
+    void mass() {
+        assertThat(planet.mass(EARTH)).isEqualTo("5.972×10^24 kg");
+        assertThat(planet.mass(PLUTO)).isEqualTo("1.303×10^22 kg");
+
+        assertThat(planet.mass())
+            .matches("[\\d.×^]+ kg")
+            .isIn(collect(planet::mass));
+    }
+
+    @Test
+    void gravitationParameters() {
+        assertThat(planet.gravitationParameters(EARTH)).isEqualTo("3.986×10^14 m^3/s^2");
+
+        assertThat(planet.gravitationParameters())
+            .matches("[\\d.×^]+ m\\^3/s\\^2")
+            .isIn(collect(planet::gravitationParameters));
+    }
+
+    @Test
+    void density() {
+        assertThat(planet.density(EARTH)).isEqualTo("5.52 g/cm^3");
+        assertThat(planet.density())
+            .matches("[\\d.]+ g/cm\\^3")
+            .isIn(collect(planet::density));
+    }
+
+    @Test
+    void equatorialGravity() {
+        assertThat(planet.equatorialGravity(EARTH)).isEqualTo("9.8 m/s^2");
+
+        assertThat(planet.equatorialGravity())
+            .matches("[\\d.]+ m/s\\^2")
+            .isIn(collect(planet::equatorialGravity));
+    }
+
+    @Test
+    void escapeVelocity() {
+        assertThat(planet.escapeVelocity(EARTH)).isEqualTo("11.18 km/s");
+
+        assertThat(planet.escapeVelocity())
+            .matches("[\\d.]+ km/s")
+            .isIn(collect(planet::escapeVelocity));
+    }
+
+    @Test
+    void rotationPeriod() {
+        assertThat(planet.rotationPeriod(EARTH)).isEqualTo("0.99726968 days");
+
+        assertThat(planet.rotationPeriod())
+            .matches("[\\d.]+ days")
+            .isIn(collect(planet::rotationPeriod));
+    }
+
+    @Test
+    void orbitalPeriod() {
+        assertThat(planet.orbitalPeriod(EARTH)).isEqualTo("365.256363 days");
+        assertThat(planet.orbitalPeriod(JUPITER)).isEqualTo("4,332.59 days");
+
+        assertThat(planet.orbitalPeriod())
+            .matches("[\\d,.]+ days")
+            .isIn(collect(planet::orbitalPeriod));
+    }
+
+    @Test
+    void meanOrbitalSpeed() {
+        assertThat(planet.meanOrbitalSpeed(EARTH)).isEqualTo("29.7859 km/s");
+
+        assertThat(planet.meanOrbitalSpeed())
+            .matches("[\\d.]+ km/s")
+            .isIn(collect(planet::meanOrbitalSpeed));
+    }
+
+    @Test
+    void eccentricity() {
+        assertThat(planet.eccentricity(EARTH)).isEqualTo("0.01671022");
+
+        assertThat(planet.eccentricity())
+            .matches("\\d\\.\\d{3,}")
+            .isIn(collect(planet::eccentricity));
+    }
+
+    @Test
+    void inclination() {
+        assertThat(planet.inclination(EARTH)).isEqualTo("0 deg");
+        assertThat(planet.inclination(VENUS)).isEqualTo("3.39 deg");
+
+        assertThat(planet.inclination())
+            .matches("[\\d.]+ deg")
+            .isIn(collect(planet::inclination));
+    }
+
+    @Test
+    void axialTilt() {
+        assertThat(planet.axialTilt(EARTH)).isEqualTo("23.44 deg");
+
+        assertThat(planet.axialTilt())
+            .matches("[\\d.]+ deg")
+            .isIn(collect(planet::axialTilt));
+    }
+
+    @Test
+    void meanSurfaceTemperature() {
+        assertThat(planet.meanSurfaceTemperature(EARTH)).isEqualTo("287 K");
+        assertThat(planet.meanSurfaceTemperature(MERCURY)).isEqualTo("440–100 K");
+        assertThat(planet.meanSurfaceTemperature(PLUTO)).isEqualTo("40 K");
+
+        assertThat(planet.meanSurfaceTemperature())
+            .matches("[\\d–]+ K")
+            .isIn(collect(planet::meanSurfaceTemperature));
+    }
+
+    @Test
+    void meanAirTemperature() {
+        assertThat(planet.meanAirTemperature(EARTH)).isEqualTo("288 K");
+        assertThat(planet.meanAirTemperature(PLUTO)).isEqualTo("Unknown");
+
+        assertThat(planet.meanAirTemperature())
+            .matches("Unknown|[\\d-]+ K")
+            .isIn(collect(planet::meanAirTemperature));
+    }
+
+    @Test
+    void atmosphericComposition() {
+        assertThat(planet.atmosphericComposition(EARTH)).isEqualTo("N2, O2, Ar, CO2");
+
+        assertThat(planet.atmosphericComposition())
+            .matches("[\\w, +]+")
+            .isIn(collect(planet::atmosphericComposition));
+    }
+
+    @Test
+    void numberOfKnownMoons() {
+        assertThat(planet.numberOfKnownMoons(EARTH)).isEqualTo("1");
+
+        assertThat(planet.numberOfKnownMoons())
+            .matches("\\d{1,3}")
+            .isIn(collect(planet::numberOfKnownMoons));
+    }
+
+    @Test
+    void rings() {
+        assertThat(planet.rings(EARTH)).isEqualTo("No");
+        assertThat(planet.rings(SATURN)).isEqualTo("Yes");
+
+        assertThat(planet.rings()).matches("No|Yes");
+    }
+
+    @Test
+    void planetaryDiscriminant() {
+        assertThat(planet.planetaryDiscriminant(EARTH)).isEqualTo("1.7×10^6");
+
+        assertThat(planet.planetaryDiscriminant())
+            .matches("[\\d.×^]+")
+            .isIn(collect(planet::planetaryDiscriminant));
     }
 
     @Test
@@ -198,9 +437,13 @@ class PlanetTest extends BaseFakerTest {
         assertThat(equatorialGravity).isEqualTo("0.620 m/s^2");
 
         String mass = planet.mass(PLUTO);
-        assertThat(mass).isEqualTo("1.303x10^22 kg");
+        assertThat(mass).isEqualTo("1.303×10^22 kg");
 
         String equatorialRadius = planet.equatorialRadius(PLUTO);
         assertThat(equatorialRadius).isEqualTo("1,188.3 km");
+    }
+
+    private static List<String> collect(Function<PlanetName, String> planetField) {
+        return Stream.of(PlanetName.values()).map(planetField).toList();
     }
 }
