@@ -89,7 +89,7 @@ public class SouthAfricanIdNumber implements IdNumberGenerator {
         }
 
         try {
-            if (parseDate(ssn)) {
+            if (isInvalidDate(ssn)) {
                 return false;
             }
         } catch (DateTimeParseException | NumberFormatException ignore) {
@@ -100,11 +100,11 @@ public class SouthAfricanIdNumber implements IdNumberGenerator {
     }
 
     /**
-     * Judge whether a numeric string of ssn can represent a legal date
+     * Judge whether the first six digits of a ssn do not represent a legal date
      *
      * @param ssn social security number
      */
-    private static boolean parseDate(String ssn) {
+    private static boolean isInvalidDate(String ssn) {
         if (ChronoField.YEAR.range().isValidIntValue(Integer.parseInt(ssn, 0, 2, 10))) {
             if (ChronoField.MONTH_OF_YEAR.range().isValidIntValue(Integer.parseInt(ssn, 2, 4, 10))) {
                 if (ChronoField.DAY_OF_MONTH.range().isValidIntValue(Integer.parseInt(ssn, 4, 6, 10))) {
@@ -116,7 +116,7 @@ public class SouthAfricanIdNumber implements IdNumberGenerator {
                 }
             }
         }
-        return false;
+        return true;
     }
 
     /**

@@ -4,6 +4,8 @@ import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.IdNumber;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Locale;
 
@@ -27,6 +29,15 @@ class SouthAfricanIdNumberTest {
 
         assertThat(isValidEnZASsn("9202204720083")).isTrue();
         assertThat(isValidEnZASsn("8801235111088")).isTrue();
+    }
+
+    /**
+     * The check digit of every number is correct, only its month or day is out of range.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"9232454720087", "9213204720080", "9200204720087", "9202004720085"})
+    void ssnWithMonthOrDayOutOfRangeIsInvalid(String ssn) {
+        assertThat(isValidEnZASsn(ssn)).isFalse();
     }
 
     @RepeatedTest(100)
