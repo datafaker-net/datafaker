@@ -20,6 +20,7 @@ import net.datafaker.transformations.SimpleField;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -232,13 +233,11 @@ public class FakeValuesService {
         return value == null ? null : value.toString();
     }
 
-    private record SafeFetchResolver(FakeValuesService service, String simpleDirective, FakerContext context,
-                                     @Nullable Object current, @Nullable ProviderRegistration root)
-        implements ValueResolver {
+    private record SafeFetchResolver(FakeValuesService service, String simpleDirective) implements ValueResolver {
 
         @Nullable
         @Override
-        public Object resolve() {
+        public Object resolve(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
             return service.fetchResolved(simpleDirective, context, current, root);
         }
 
@@ -779,10 +778,10 @@ public class FakeValuesService {
         SingletonLocale locale = context.getSingletonLocale();
         Map<String, RegExpContext> resolvers = localeData.resolvers;
         RegExpContext cached = resolvers.get(expression);
+        ValueResolver resolver = cached != null && cached.matches(current, root, context, locale) ? cached.resolver() : null;
+        Object value = resolver == null ? STALE : resolver.resolve(current, root, context);
         String resolved;
-        if (cached != null && cached.current() == current && cached.root() == root && cached.context() == context && cached.locale() == locale) {
-            ValueResolver resolver = cached.resolver();
-            Object value = resolver.resolve();
+        if (value != STALE) {
             resolved = value == null ? null : finish(resolver, value, current, root, context);
         } else {
             int j = 0;
@@ -911,7 +910,7 @@ public class FakeValuesService {
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
         if (res instanceof CharSequence charSequence) {
             if (charSequence.isEmpty()) {
-                resolvers.put(expr, new RegExpContext(current, root, context, locale, EMPTY_STRING));
+                resolvers.put(expr, RegExpContext.of(current, root, context, locale, EMPTY_STRING));
             }
             return finish(null, res, current, root, context);
         }
@@ -921,11 +920,11 @@ public class FakeValuesService {
                 Object valueResolver = it.next();
                 Object value;
                 if (valueResolver instanceof ValueResolver resolver) {
-                    value = resolver.resolve();
+                    value = resolver.resolve(current, root, context);
                     if (value == null) {
                         it.remove();
                     } else {
-                        resolvers.put(expr, new RegExpContext(current, root, context, locale, resolver));
+                        resolvers.put(expr, RegExpContext.of(current, root, context, locale, resolver.cached()));
                         return finish(resolver, value, current, root, context);
                     }
                 }
@@ -983,7 +982,7 @@ public class FakeValuesService {
         // car.wheel will be looked up in the YAML file.
         // It's only "simple" if there aren't args
         if (args.length == 0) {
-            res.add(new SafeFetchResolver(this, simpleDirective, context, current, root));
+            res.add(new SafeFetchResolver(this, simpleDirective));
         }
 
         // resolve method references on faker object like #{regexify '[a-z]'}
@@ -1003,7 +1002,7 @@ public class FakeValuesService {
         // class.method_name (lowercase)
         if (dotIndex >= 0) {
             final String key = javaNameToYamlName(simpleDirective);
-            res.add(new SafeFetchResolver(this, key, context, current, root));
+            res.add(new SafeFetchResolver(this, key));
         }
 
         return res;
@@ -1461,12 +1460,12 @@ public class FakeValuesService {
         // Checked again for another current, e.g. root.name() switched to a Name subclass; same key as resolver cache.
         private boolean canPick(@Nullable Object current, ProviderRegistration root) {
             AliasCheck last = check;
-            if (last == null || last.current() != current || last.root() != root) {
+            if (last == null || !holds(last.current(), current) || !holds(last.root(), root)) {
                 @Nullable AbstractProvider<?> ap = root.getProvider(prefix);
                 // e.g. root.name() returns another faker's Name: its methods read that faker's YAML, not root's
                 boolean allowed = ap != null && ap.getFaker() == root
                     && CLASS_2_PLAIN_LOOKUPS.get(ap.getClass()).containsAll(methods);
-                last = new AliasCheck(current, root, allowed);
+                last = new AliasCheck(weak(current), new WeakReference<>(root), allowed);
                 check = last;
             }
             return last.allowed();
@@ -1493,7 +1492,8 @@ public class FakeValuesService {
         }
     }
 
-    private record AliasCheck(@Nullable Object current, ProviderRegistration root, boolean allowed) {
+    private record AliasCheck(@Nullable WeakReference<Object> current, WeakReference<ProviderRegistration> root,
+                              boolean allowed) {
     }
 
     private static final class LocaleLookup {
@@ -1501,8 +1501,28 @@ public class FakeValuesService {
         private final Map<String, String> expressions = MAP_STRING_STRING_SUPPLIER.get();
     }
 
-    private record RegExpContext(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
-                                 SingletonLocale locale, ValueResolver resolver) {
+    // Caches outlive the caller, so they hold its objects weakly: a shared service must not keep a Faker reachable.
+    private record RegExpContext(@Nullable WeakReference<Object> current, @Nullable WeakReference<ProviderRegistration> root,
+                                 WeakReference<FakerContext> context, SingletonLocale locale, ValueResolver resolver) {
+
+        private static RegExpContext of(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
+                                        SingletonLocale locale, ValueResolver resolver) {
+            return new RegExpContext(weak(current), weak(root), new WeakReference<>(context), locale, resolver);
+        }
+
+        private boolean matches(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
+                                SingletonLocale locale) {
+            return holds(this.current, current) && holds(this.root, root) && holds(this.context, context) && this.locale == locale;
+        }
+    }
+
+    private static <T> @Nullable WeakReference<T> weak(@Nullable T object) {
+        return object == null ? null : new WeakReference<>(object);
+    }
+
+    // a cleared reference matches no object, not even null
+    private static <T> boolean holds(@Nullable WeakReference<T> reference, @Nullable T object) {
+        return reference == null ? object == null : object != null && reference.refersTo(object);
     }
 
     /**
@@ -1535,19 +1555,38 @@ public class FakeValuesService {
     }
 
     private interface ValueResolver {
+        // STALE if the object a cached resolver calls was collected
         @Nullable
-        Object resolve();
+        Object resolve(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context);
 
         // whether resolve() returns a String with no #{...} left to resolve
         default boolean resolved() {
             return false;
         }
+
+        // the copy kept in the resolver cache
+        default ValueResolver cached() {
+            return this;
+        }
+    }
+
+    private static final Object STALE = new Object();
+
+    // the object a cached resolver calls, held weakly
+    private static final class WeakTarget extends WeakReference<Object> {
+        private WeakTarget(Object target) {
+            super(target);
+        }
+    }
+
+    private static @Nullable Object targetOf(Object target) {
+        return target instanceof WeakTarget weak ? weak.get() : target;
     }
 
     private record ConstantResolver(@Nullable String value) implements ValueResolver {
         @Nullable
         @Override
-        public Object resolve() {
+        public Object resolve(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
             return value;
         }
     }
@@ -1555,28 +1594,48 @@ public class FakeValuesService {
     private static final ConstantResolver EMPTY_STRING = new ConstantResolver("");
     private static final ConstantResolver NULL_VALUE = new ConstantResolver(null);
 
-    private record MethodResolver(Method method, Object current, Object[] args) implements ValueResolver {
+    private record MethodResolver(Method method, Object target, Object[] args) implements ValueResolver {
         @Override
-        public Object resolve() {
+        public Object resolve(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
+            Object on = targetOf(target);
+            if (on == null) {
+                return STALE;
+            }
             try {
-                return method.invoke(current);
+                return method.invoke(on);
             } catch (InvocationTargetException | IllegalAccessException e) {
                 throw new RuntimeException("Failed to call method %s.%s() on %s (args: %s)".formatted(
-                    method.getDeclaringClass().getName(), method.getName(), current, Arrays.toString(args)), unwrap(e));
+                    method.getDeclaringClass().getName(), method.getName(), on, Arrays.toString(args)), unwrap(e));
             }
         }
 
         @Override
+        public ValueResolver cached() {
+            return new MethodResolver(method, new WeakTarget(target), args);
+        }
+
+        @Override
         public String toString() {
-            return "%s[method=%s.%s(), current=%s, args=%s]".formatted(getClass().getSimpleName(),
-                method.getDeclaringClass().getSimpleName(), method.getName(), current, Arrays.toString(args));
+            return "%s[method=%s.%s(), target=%s, args=%s]".formatted(getClass().getSimpleName(),
+                method.getDeclaringClass().getSimpleName(), method.getName(), targetOf(target), Arrays.toString(args));
         }
     }
 
     private record MethodAndCoercedArgsResolver(MethodAndCoercedArgs accessor, Object obj) implements ValueResolver {
         @Override
-        public Object resolve() {
-            return invokeAndToString(accessor, obj);
+        public Object resolve(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
+            Object on = targetOf(obj);
+            return on == null ? STALE : invokeAndToString(accessor, on);
+        }
+
+        @Override
+        public ValueResolver cached() {
+            return new MethodAndCoercedArgsResolver(accessor, new WeakTarget(obj));
+        }
+
+        @Override
+        public String toString() {
+            return "%s[accessor=%s, obj=%s]".formatted(getClass().getSimpleName(), accessor, targetOf(obj));
         }
 
         private static Object invokeAndToString(MethodAndCoercedArgs accessor, Object objectWithMethodToInvoke) {

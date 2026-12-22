@@ -20,6 +20,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.file.Files;
@@ -852,6 +854,43 @@ class FakeValuesServiceTest {
             assertThat(direct.name().firstName()).isEqualTo(resolving.name().firstName());
             assertThat(direct.expression("#{name.first_name}")).isEqualTo(resolving.expression("#{name.first_name}"));
         }
+    }
+
+    @Test
+    void sharedServiceDoesNotKeepLastFaker() throws InterruptedException {
+        FakeValuesService service = new FakeValuesService();
+        WeakReference<Faker> faker = useFaker(service);
+
+        for (int i = 0; i < 100 && !faker.refersTo(null); i++) {
+            System.gc();
+            Thread.sleep(10);
+        }
+        assertThat(faker.refersTo(null)).as("faker that used the shared service is collected").isTrue();
+        Reference.reachabilityFence(service);
+    }
+
+    private static WeakReference<Faker> useFaker(FakeValuesService service) {
+        Faker faker = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        // the provider call fills the alias check, the expressions fill the resolver cache with
+        // a SafeFetchResolver, a MethodResolver on root's Name and a MethodAndCoercedArgsResolver on root
+        assertThat(faker.name().firstName()).isNotEmpty();
+        assertThat(faker.expression("#{name.first_name}")).isNotEmpty();
+        assertThat(faker.expression("#{Name.firstName}")).isNotEmpty();
+        assertThat(faker.expression("#{regexify '[a-z]'}")).matches("[a-z]");
+        return new WeakReference<>(faker);
+    }
+
+    @Test
+    void rebuildsCachedResolverWhoseTargetWasCollected() throws InterruptedException {
+        Faker faker = new Faker();
+        String expected = String.valueOf(faker.toString().length());
+        // the cached resolver calls length() on the String from toString(), which only the cache refers to
+        assertThat(faker.expression("#{toString.length}")).isEqualTo(expected);
+        for (int i = 0; i < 10; i++) {
+            System.gc();
+            Thread.sleep(10);
+        }
+        assertThat(faker.expression("#{toString.length}")).isEqualTo(expected);
     }
 
     @Test
