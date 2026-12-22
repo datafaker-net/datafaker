@@ -332,6 +332,34 @@ class TimeAndDateTest {
                 (maxPeriod.getYears() * 12 + maxPeriod.getMonths()) * 30 + maxPeriod.getDays());
     }
 
+    @RepeatedTest(100)
+    void periodWithCrossingComponents() {
+        // The components cross (11 months > 0 months, 30 days > 0 days),
+        // but both ranges are valid when ordered by total months, then days.
+        assertPeriodBetween(Period.ofMonths(11), Period.ofYears(1));
+        assertPeriodBetween(Period.of(1, 0, 30), Period.of(1, 1, 0));
+        assertPeriodBetween(Period.ofDays(30), Period.ofMonths(2));
+    }
+
+    @Test
+    void periodRejectsMaxBelowMinAcrossComponents() {
+        assertThatThrownBy(() -> timeAndDate.period(Period.ofYears(1), Period.ofMonths(11)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> timeAndDate.period(Period.of(1, 1, 0), Period.of(1, 0, 30)))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private void assertPeriodBetween(Period min, Period max) {
+        Period period = timeAndDate.period(min, max);
+        assertThat(period.toTotalMonths()).isBetween(min.toTotalMonths(), max.toTotalMonths());
+        if (period.toTotalMonths() == min.toTotalMonths()) {
+            assertThat(period.getDays()).isGreaterThanOrEqualTo(min.getDays());
+        }
+        if (period.toTotalMonths() == max.toTotalMonths()) {
+            assertThat(period.getDays()).isLessThanOrEqualTo(max.getDays());
+        }
+    }
+
     @ParameterizedTest
     @MethodSource("generateDurationsWithMinMax")
     void durationTest(long minValue, long maxValue, ChronoUnit unit) {
