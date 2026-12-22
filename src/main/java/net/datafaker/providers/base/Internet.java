@@ -655,6 +655,7 @@ public class Internet extends AbstractProvider<BaseProviders> {
         try {
             return (MessageDigest) Md5Holder.MD5.clone();
         } catch (CloneNotSupportedException e) {
+            // the JDK MD5 is cloneable, only another provider's might not be
             return newMd5();
         }
     }
