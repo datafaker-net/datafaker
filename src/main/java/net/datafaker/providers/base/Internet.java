@@ -153,8 +153,8 @@ public class Internet extends AbstractProvider<BaseProviders> {
 
     private static final Pattern LOCALPART = Pattern.compile("[^a-z0-9\\.]");
     private static final Pattern REPEATED_DOTS = Pattern.compile("\\.{2,}");
-    // per thread, so that a UUID does not need MessageDigest.getInstance
-    private static final ThreadLocal<MessageDigest> MD5 = ThreadLocal.withInitial(Internet::md5);
+    // cloned per call, so that a UUID does not need MessageDigest.getInstance
+    private static final MessageDigest MD5 = newMd5();
 
     /**
      * Converts a name to a local part (the part before the '@') of an email
@@ -651,7 +651,7 @@ public class Internet extends AbstractProvider<BaseProviders> {
 
     // UUID.nameUUIDFromBytes(faker.random().nextRandomBytes(16)) with the given version
     private String nameUuid(long version) {
-        ByteBuffer md5 = ByteBuffer.wrap(MD5.get().digest(faker.random().nextRandomBytes(16)));
+        ByteBuffer md5 = ByteBuffer.wrap(md5().digest(faker.random().nextRandomBytes(16)));
         return toUuid(md5.getLong(0), md5.getLong(8), version);
     }
 
@@ -661,6 +661,14 @@ public class Internet extends AbstractProvider<BaseProviders> {
     }
 
     private static MessageDigest md5() {
+        try {
+            return (MessageDigest) MD5.clone();
+        } catch (CloneNotSupportedException e) {
+            return newMd5();
+        }
+    }
+
+    private static MessageDigest newMd5() {
         try {
             return MessageDigest.getInstance("MD5");
         } catch (NoSuchAlgorithmException e) {

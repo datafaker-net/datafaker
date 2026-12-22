@@ -625,7 +625,7 @@ class InternetTest {
         assertUuidsMatchJdk(42, 100);
     }
 
-    // each thread has its own MD5 digest, so concurrent calls must not mix their inputs
+    // concurrent calls must not mix their inputs in a shared MD5 digest
     @Test
     void uuidMatchesJdkConcurrently() throws Exception {
         int threads = 8;
