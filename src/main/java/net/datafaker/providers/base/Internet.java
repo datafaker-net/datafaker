@@ -10,6 +10,8 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
@@ -615,7 +617,7 @@ public class Internet extends AbstractProvider<BaseProviders> {
      * @return a uuid as string.
      */
     public String uuidv3() {
-        return UUID.nameUUIDFromBytes(faker.random().nextRandomBytes(16)).toString();
+        return nameUuid(3);
     }
 
     public String uuidv4() {
@@ -623,30 +625,8 @@ public class Internet extends AbstractProvider<BaseProviders> {
     }
 
     public String uuidv7() {
-        // Get the current timestamp in milliseconds since Unix epoch
-        long timestamp = faker.random().nextLong();
-
-        // Generate random bits
-        long randomBits1 = faker.random().nextLong();
-        long randomBits2 = faker.random().nextLong();
-
-        // Combine timestamp and random bits
-        ByteBuffer bb = ByteBuffer.wrap(new byte[16]);
-        bb.putLong(timestamp);
-        bb.putLong(randomBits1 ^ randomBits2);
-
-        long mostSigBits = bb.getLong(0);
-        long leastSigBits = bb.getLong(8);
-
-        // Set the version to 7 (bits 4-7 of the time_hi_and_version field)
-        mostSigBits &= ~(0xF000L);  // clear version
-        mostSigBits |= 0x7000L;     // set to version 7
-
-        // Set the variant to IETF variant (bits 6-7 of the clock_seq_hi_and_reserved field)
-        leastSigBits &= ~(0xC000000000000000L); // clear variant
-        leastSigBits |= 0x8000000000000000L;    // set to IETF variant
-
-        return new UUID(mostSigBits, leastSigBits).toString();
+        // a random timestamp rather than the current time, so that the same seed gives the same UUID
+        return toUuid(faker.random().nextLong(), faker.random().nextLong() ^ faker.random().nextLong(), 7);
     }
 
     /**
@@ -658,8 +638,39 @@ public class Internet extends AbstractProvider<BaseProviders> {
      * @return a v4 uuid as string.
      */
     public String uuid() {
-        String uuidv3 = uuidv3();
-        return uuidv3.substring(0, 14) + '4' + uuidv3.substring(15);
+        return nameUuid(4);
+    }
+
+    // UUID.nameUUIDFromBytes(faker.random().nextRandomBytes(16)) with the given version
+    private String nameUuid(long version) {
+        ByteBuffer md5 = ByteBuffer.wrap(cloneMd5().digest(faker.random().nextRandomBytes(16)));
+        return toUuid(md5.getLong(0), md5.getLong(8), version);
+    }
+
+    private static String toUuid(long msb, long lsb, long version) {
+        return new UUID((msb & ~0xF000L) | (version << 12), (lsb & 0x3FFFFFFFFFFFFFFFL) | 0x8000000000000000L).toString();
+    }
+
+    private static MessageDigest cloneMd5() {
+        try {
+            return (MessageDigest) Md5Holder.MD5.clone();
+        } catch (CloneNotSupportedException e) {
+            // the JDK MD5 is cloneable, only another provider's might not be
+            return newMd5();
+        }
+    }
+
+    private static MessageDigest newMd5() {
+        try {
+            return MessageDigest.getInstance("MD5");
+        } catch (NoSuchAlgorithmException e) {
+            throw new InternalError("MD5 not supported", e);
+        }
+    }
+
+    // lazy, so that a JVM without MD5 fails only in the UUID methods
+    private static final class Md5Holder {
+        private static final MessageDigest MD5 = newMd5();
     }
 
     private <T> T random(T[] src) {

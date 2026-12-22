@@ -19,6 +19,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -615,6 +620,51 @@ class InternetTest {
         assertThat(faker1Uuidv3Third).isEqualTo(faker2Uuidv3Third);
     }
 
+    @Test
+    void uuidMatchesJdk() {
+        assertUuidsMatchJdk(42, 100);
+    }
+
+    // concurrent calls must not mix their inputs in a shared MD5 digest
+    @Test
+    void uuidMatchesJdkConcurrently() throws Exception {
+        int threads = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<?>> results = new ArrayList<>();
+            for (int seed = 0; seed < threads; seed++) {
+                long threadSeed = seed;
+                results.add(executor.submit(() -> {
+                    start.await();
+                    assertUuidsMatchJdk(threadSeed, 10_000);
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> result : results) {
+                result.get();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private static void assertUuidsMatchJdk(long seed, int count) {
+        BaseFaker faker = new BaseFaker(new Random(seed));
+        Random random = new Random(seed);
+        byte[] name = new byte[16];
+        for (int i = 0; i < count; i++) {
+            random.nextBytes(name);
+            String v3 = UUID.nameUUIDFromBytes(name).toString();
+            assertThat(faker.internet().uuidv3()).isEqualTo(v3);
+
+            random.nextBytes(name);
+            v3 = UUID.nameUUIDFromBytes(name).toString();
+            assertThat(faker.internet().uuid()).isEqualTo(v3.substring(0, 14) + '4' + v3.substring(15));
+        }
+    }
+
     @RepeatedTest(10)
     void testUuidv3() {
         assertThat(faker.internet().uuidv3()).matches("^[0-9a-f]{8}-[0-9a-f]{4}-3[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$");
@@ -628,6 +678,14 @@ class InternetTest {
     @RepeatedTest(10)
     void testUuidv4() {
         assertThat(faker.internet().uuidv4()).matches("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$");
+    }
+
+    @Test
+    void uuidv7ForFixedSeed() {
+        BaseFaker faker = new BaseFaker(new Random(42));
+        assertThat(faker.internet().uuidv7()).isEqualTo("ba419d35-0dfe-7af7-a1ef-8702fd6e7b63");
+        assertThat(faker.internet().uuidv7()).isEqualTo("46ee9d82-b52c-756d-8d22-0d0364e49b46");
+        assertThat(faker.internet().uuidv7()).isEqualTo("5e688e99-61b3-7c88-b025-6ce773a7e974");
     }
 
     @RepeatedTest(10)
