@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 
 import static java.util.Objects.requireNonNullElse;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FinanceTest {
 
@@ -53,6 +54,27 @@ class FinanceTest {
         String ibanDe = finance.iban("DE");
         assertIbanIsValid(ibanDe, "DE");
         assertThat(ibanDe).matches("DE\\d{20}");
+    }
+
+    @Test
+    void ibanWithLowerCaseCountryCode() {
+        String ibanDe = finance.iban("de");
+        assertIbanIsValid(ibanDe, "DE");
+        assertThat(ibanDe).matches("DE\\d{20}");
+    }
+
+    @Test
+    void ibanWithUnsupportedCountryCode() {
+        assertThatThrownBy(() -> finance.iban("XX"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("\"XX\"");
+    }
+
+    @Test
+    void ibanWithNullCountryCode() {
+        assertThatThrownBy(() -> finance.iban(null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("must not be null");
     }
 
     @Test

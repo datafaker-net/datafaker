@@ -116,13 +116,24 @@ public class Finance extends AbstractProvider<BaseProviders> {
     /**
      * Generates an IBAN for the given country code.
      * The generated IBAN will pass the checksum test.
-     * @param countryCode the 2-letter country code for the IBAN.
+     * @param countryCode the 2-letter country code for the IBAN (case-insensitive),
+     *                    one of {@link #ibanSupportedCountries()}
      * @return a valid IBAN
+     * @throws IllegalArgumentException if the country code is null or not supported
      */
     public String iban(String countryCode) {
-        String basicBankAccountNumber = faker.regexify(countryCodeToBasicBankAccountNumberPattern.get(countryCode));
-        String checkSum = calculateIbanChecksum(countryCode, basicBankAccountNumber);
-        return countryCode + checkSum + basicBankAccountNumber;
+        if (countryCode == null) {
+            throw new IllegalArgumentException("IBAN country code must not be null");
+        }
+        String normalizedCountryCode = countryCode.toUpperCase(Locale.ROOT);
+        String pattern = countryCodeToBasicBankAccountNumberPattern.get(normalizedCountryCode);
+        if (pattern == null) {
+            throw new IllegalArgumentException("Unsupported IBAN country code: \"" + countryCode
+                + "\". See Finance.ibanSupportedCountries() for the supported country codes");
+        }
+        String basicBankAccountNumber = faker.regexify(pattern);
+        String checkSum = calculateIbanChecksum(normalizedCountryCode, basicBankAccountNumber);
+        return normalizedCountryCode + checkSum + basicBankAccountNumber;
     }
 
     /**
