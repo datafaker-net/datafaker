@@ -223,6 +223,12 @@ class AddressTest {
         assertThat(f.address().eircode()).isNotEmpty();
     }
 
+    @RepeatedTest(100)
+    void postcode_india() {
+        BaseFaker f = new BaseFaker(new Locale("en", "IN"));
+        assertThat(f.address().postcode()).matches("[1-9]\\d{5}");
+    }
+
     @Test
     void testZipCodeByState() {
         final BaseFaker localFaker = new BaseFaker(new Locale("en", "US"));
