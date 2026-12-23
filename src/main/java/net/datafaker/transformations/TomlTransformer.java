@@ -182,7 +182,7 @@ public class TomlTransformer<IN> implements Transformer<IN, String> {
             if (index >= limit) {
                 throw new IllegalArgumentException("TOML stream exceeds " + limit + " elements at " + path);
             }
-            Object element = iterator.next();
+            Object element = Schema.unwrapElement(iterator.next());
             String elementPath = path + "[" + index++ + "]";
             if (element == null) {
                 continue;

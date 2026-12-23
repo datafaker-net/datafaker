@@ -14,10 +14,12 @@ public interface Field<IN, OUT> {
     OUT transform(@Nullable IN input);
 
     /**
-     * Returns this field as a schema if its value is made of nested fields, as for a {@link CompositeField},
-     * or {@code null} if its value comes from {@link #transform}.
+     * Returns the schema to nest as the value of this field, as for a {@link CompositeField},
+     * or {@code null} if the value comes from {@link #transform}.
      * <p>
-     * It takes no input, so a transformer can call it on any field without casting the input to the field's input type.
+     * If the result is not {@code null}, {@link #transform} is not used for the value.
+     * The JSON, SQL, TOML, XML and YAML transformers follow this. CSV rows and Java objects have no nested
+     * schemas, so {@link CsvTransformer} and {@link JavaObjectTransformer} do not call this method.
      */
     @Nullable
     default Schema<IN, ?> asSchema() {
