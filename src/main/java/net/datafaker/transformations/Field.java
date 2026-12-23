@@ -18,8 +18,7 @@ public interface Field<IN, OUT> {
      * or {@code null} if the value comes from {@link #transform}.
      * <p>
      * If the result is not {@code null}, {@link #transform} is not used for the value.
-     * The JSON, SQL, TOML, XML and YAML transformers follow this. CSV rows and Java objects have no nested
-     * schemas, so {@link CsvTransformer} and {@link JavaObjectTransformer} do not call this method.
+     * Transformers for formats without nested schemas, such as {@link CsvTransformer}, do not call this method.
      */
     @Nullable
     default Schema<IN, ?> asSchema() {

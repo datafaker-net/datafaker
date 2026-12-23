@@ -12,6 +12,7 @@ import static net.datafaker.TestStrings.lines;
 import static net.datafaker.transformations.Field.compositeField;
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FieldTest {
     @Test
@@ -65,6 +66,7 @@ class FieldTest {
 
         assertThat(transformer.apply("Jane", SCHEMA)).isEqualTo("{\"person\": {\"name\": \"Jane\"}}");
         assertThat(transformer.apply("Jane", LIST_SCHEMA)).isEqualTo("{\"people\": [{\"name\": \"Jane\"}]}");
+        assertThat(transformer.apply("Jane", PLAIN_LIST_SCHEMA)).isEqualTo("{\"people\": [{\"name\": \"Jane\"}]}");
     }
 
     @Test
@@ -72,6 +74,13 @@ class FieldTest {
         XmlTransformer<String> transformer = XmlTransformer.<String>builder().build();
 
         assertThat(transformer.apply("Jane", SCHEMA)).hasToString("<person name=\"Jane\"/>");
+    }
+
+    @Test
+    void xmlNestsSchemaOfCustomFieldInList() {
+        XmlTransformer<String> transformer = XmlTransformer.<String>builder().build();
+
+        assertThat(transformer.apply("Jane", LIST_SCHEMA)).hasToString("<people><person name=\"Jane\"/></people>");
     }
 
     @Test
@@ -87,6 +96,15 @@ class FieldTest {
         SqlTransformer<String> transformer = SqlTransformer.<String>builder().dialect(SqlDialect.POSTGRES).build();
 
         assertThat(transformer.apply("Jane", SCHEMA)).asString().endsWith("VALUES (ROW('Jane'))");
+    }
+
+    @Test
+    void sqlRequiresDialectForSchemaOfCustomField() {
+        SqlTransformer<String> transformer = SqlTransformer.<String>builder().build();
+
+        assertThatThrownBy(() -> transformer.apply("Jane", SCHEMA))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessage("SQL dialect is unknown, cannot use composite prefix in SQL");
     }
 
     private static final Schema<String, Object> PERSON = Schema.of(field("name", (String input) -> input));
