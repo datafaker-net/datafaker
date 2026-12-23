@@ -241,6 +241,11 @@ public class FakeValuesService {
         public Object resolve() {
             return service.fetchResolved(simpleDirective, context, current, root);
         }
+
+        @Override
+        public boolean resolved() {
+            return true;
+        }
     }
 
     /**
@@ -794,10 +799,10 @@ public class FakeValuesService {
         return resolved;
     }
 
-    // SafeFetchResolver resolves its value itself; other values may still hold #{...}
+    // values of a resolved() resolver are final; other values may still hold #{...}
     private String finish(@Nullable ValueResolver resolver, Object value, @Nullable Object current,
                           @Nullable ProviderRegistration root, FakerContext context) {
-        return resolver instanceof SafeFetchResolver
+        return resolver != null && resolver.resolved()
             ? (String) value
             : resolveExpression(Objects.toString(value), current, root, context);
     }
@@ -1532,6 +1537,11 @@ public class FakeValuesService {
     private interface ValueResolver {
         @Nullable
         Object resolve();
+
+        // whether resolve() returns a String with no #{...} left to resolve
+        default boolean resolved() {
+            return false;
+        }
     }
 
     private record ConstantResolver(@Nullable String value) implements ValueResolver {

@@ -284,6 +284,16 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void failsOnAMissingKeyWithoutARootFaker() {
+        Faker english = new Faker(Locale.ENGLISH);
+        FakeValuesService service = english.fakeValuesService();
+
+        assertThatThrownBy(() -> service.resolve("name.nothing", null, null, () -> "name.nothing is missing", english.getContext()))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("name.nothing is missing");
+    }
+
+    @Test
     void onlyCachesMethodCallsWithSmallArguments() {
         assertThat(FakeValuesService.isCacheable("numerify", new String[] {"###"})).isTrue();
         assertThat(FakeValuesService.isCacheable("numerify", new String[] {"#".repeat(1016)})).isTrue();
