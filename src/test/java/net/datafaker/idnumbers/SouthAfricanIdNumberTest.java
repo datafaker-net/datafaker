@@ -32,11 +32,15 @@ class SouthAfricanIdNumberTest {
     }
 
     /**
-     * The check digit of every number is correct, only its month or day is out of range.
+     * The check digit of every number is correct, only its date does not exist:
+     * the month or day is out of range, or the month has fewer days.
      */
     @ParameterizedTest
-    @ValueSource(strings = {"9232454720087", "9213204720080", "9200204720087", "9202004720085"})
-    void ssnWithMonthOrDayOutOfRangeIsInvalid(String ssn) {
+    @ValueSource(strings = {
+        "9232454720087", "9213204720080", "9200204720087", "9202004720085",
+        "9202304720082", "9204314720086", "9211314720081", "9302294720082"
+    })
+    void ssnWithDateThatDoesNotExistIsInvalid(String ssn) {
         assertThat(isValidEnZASsn(ssn)).isFalse();
     }
 
