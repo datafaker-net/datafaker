@@ -239,7 +239,12 @@ public class FakeValuesService {
         @Nullable
         @Override
         public Object resolve() {
-            return service.pickAliasOrFetch(simpleDirective, context, current, root);
+            return service.fetchResolved(simpleDirective, context, current, root);
+        }
+
+        @Override
+        public boolean resolved() {
+            return true;
         }
     }
 
@@ -386,19 +391,22 @@ public class FakeValuesService {
         return values;
     }
 
-    @Nullable
-    private String pickAliasOrFetch(String key, FakerContext context, @Nullable Object current,
-                                    @Nullable ProviderRegistration root) {
+    // fully resolved value of key: an alias pick as it is, anything else through resolveExpression
+    private @Nullable String fetchResolved(String key, FakerContext context, @Nullable Object current,
+                                           @Nullable ProviderRegistration root) {
+        String expression;
         // shortcut only if root's methods would run on this exact service (not a subclass) and context
         if (root == null || getClass() != FakeValuesService.class
             || root.fakeValuesService() != this || root.getContext() != context) {
-            return safeFetch(key, context, null);
+            expression = safeFetch(key, context, null);
+        } else {
+            Object value = fetchObject(key, context);
+            if (value instanceof AliasValues aliases && aliases.canPick(current, root)) {
+                return aliases.pick(context);
+            }
+            expression = asString(value, context, null);
         }
-        Object value = fetchObject(key, context);
-        if (value instanceof AliasValues aliases && aliases.canPick(current, root)) {
-            return aliases.pick(context);
-        }
-        return asString(value, context, null);
+        return expression == null ? null : resolveExpression(expression, current, root, context);
     }
 
     private String[] split(String string) {
@@ -595,11 +603,11 @@ public class FakeValuesService {
     }
 
     private String resolveWithDefaultMessage(String key, Object current, @Nullable ProviderRegistration root, FakerContext context) {
-        String expression = fetchExpression(key, current, root, context);
-        if (expression == null) {
+        String resolved = resolveKey(key, current, root, context);
+        if (resolved == null) {
             throw new IllegalArgumentException(key + " resulted in null expression");
         }
-        return resolveExpression(expression, current, root, context);
+        return resolved;
     }
 
     /**
@@ -610,18 +618,23 @@ public class FakeValuesService {
      * #{Person.hello_someone} will result in a method call to person.helloSomeone();
      */
     public String resolve(String key, Object current, @Nullable ProviderRegistration root, Supplier<String> exceptionMessage, FakerContext context) {
-        String expression = fetchExpression(key, current, root, context);
-        if (expression == null) {
+        String resolved = resolveKey(key, current, root, context);
+        if (resolved == null) {
             throw new IllegalArgumentException(exceptionMessage.get());
         }
-        return resolveExpression(expression, current, root, context);
+        return resolved;
     }
 
-    private @Nullable String fetchExpression(String key, @Nullable Object current, @Nullable ProviderRegistration root,
-                                             FakerContext context) {
+    // fully resolved value of key, or null if the key has none
+    private @Nullable String resolveKey(String key, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
         if (root != null) {
-            return pickAliasOrFetch(key, context, current, root);
+            return fetchResolved(key, context, current, root);
         }
+        String expression = fetchExpression(key, context);
+        return expression == null ? null : resolveExpression(expression, current, root, context);
+    }
+
+    private @Nullable String fetchExpression(String key, FakerContext context) {
         LocaleData data = localeData;
         List<SingletonLocale> chain = context.getLocaleChain();
         LocaleLookup lookup = data.lookup(chain);
@@ -766,9 +779,11 @@ public class FakeValuesService {
         SingletonLocale locale = context.getSingletonLocale();
         Map<String, RegExpContext> resolvers = localeData.resolvers;
         RegExpContext cached = resolvers.get(expression);
-        Object resolved;
+        String resolved;
         if (cached != null && cached.current() == current && cached.root() == root && cached.context() == context && cached.locale() == locale) {
-            resolved = cached.resolver().resolve();
+            ValueResolver resolver = cached.resolver();
+            Object value = resolver.resolve();
+            resolved = value == null ? null : finish(resolver, value, current, root, context);
         } else {
             int j = 0;
             int length = expression.length();
@@ -781,7 +796,15 @@ public class FakeValuesService {
         if (resolved == null) {
             throw new RuntimeException("Unable to resolve #{" + expression + "} directive for FakerContext " + context + ".");
         }
-        return resolveExpression(Objects.toString(resolved), current, root, context);
+        return resolved;
+    }
+
+    // values of a resolved() resolver are final; other values may still hold #{...}
+    private String finish(@Nullable ValueResolver resolver, Object value, @Nullable Object current,
+                          @Nullable ProviderRegistration root, FakerContext context) {
+        return resolver != null && resolver.resolved()
+            ? (String) value
+            : resolveExpression(Objects.toString(value), current, root, context);
     }
 
     private String[] splitArguments(String arguments) {
@@ -882,7 +905,7 @@ public class FakeValuesService {
         return list.toArray(EMPTY_ARRAY);
     }
 
-    private Object resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
+    private @Nullable String resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
                           SingletonLocale locale, String expr, Map<String, RegExpContext> resolvers) {
         Object res = resolveExpression(directive, args, current, root, context);
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
@@ -890,7 +913,7 @@ public class FakeValuesService {
             if (charSequence.isEmpty()) {
                 resolvers.put(expr, new RegExpContext(current, root, context, locale, EMPTY_STRING));
             }
-            return res;
+            return finish(null, res, current, root, context);
         }
         if (res instanceof List<?> list) {
             var it = ((List<ValueResolver>) list).iterator();
@@ -903,13 +926,13 @@ public class FakeValuesService {
                         it.remove();
                     } else {
                         resolvers.put(expr, new RegExpContext(current, root, context, locale, resolver));
-                        return value;
+                        return finish(resolver, value, current, root, context);
                     }
                 }
             }
             return null;
         }
-        return res;
+        return finish(null, res, current, root, context);
     }
 
     /**
@@ -1514,6 +1537,11 @@ public class FakeValuesService {
     private interface ValueResolver {
         @Nullable
         Object resolve();
+
+        // whether resolve() returns a String with no #{...} left to resolve
+        default boolean resolved() {
+            return false;
+        }
     }
 
     private record ConstantResolver(@Nullable String value) implements ValueResolver {
