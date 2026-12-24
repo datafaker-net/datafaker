@@ -67,14 +67,14 @@ class FinanceTest {
     void ibanWithUnsupportedCountryCode() {
         assertThatThrownBy(() -> finance.iban("XX"))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("\"XX\"");
+            .hasMessage("Unsupported IBAN country code: \"XX\". See Finance.ibanSupportedCountries() for the supported country codes");
     }
 
     @Test
     void ibanWithNullCountryCode() {
         assertThatThrownBy(() -> finance.iban(null))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("must not be null");
+            .hasMessage("IBAN country code must not be null");
     }
 
     @Test
