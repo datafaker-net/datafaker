@@ -857,13 +857,16 @@ class FakeValuesServiceTest {
     }
 
     @Test
-    void sharedServiceDoesNotKeepLastFaker() throws InterruptedException {
+    void sharedServiceDoesNotKeepLastFaker() {
         FakeValuesService service = new FakeValuesService();
         WeakReference<Faker> faker = useFaker(service);
 
         for (int i = 0; i < 100 && !faker.refersTo(null); i++) {
             System.gc();
-            Thread.sleep(10);
+            // 64 MB of garbage, to cause a GC even if System.gc() is disabled
+            for (int j = 0; j < 1024; j++) {
+                Reference.reachabilityFence(new byte[64 * 1024]);
+            }
         }
         assertThat(faker.refersTo(null)).as("faker that used the shared service is collected").isTrue();
         Reference.reachabilityFence(service);
@@ -881,16 +884,27 @@ class FakeValuesServiceTest {
     }
 
     @Test
-    void rebuildsCachedResolverWhoseTargetWasCollected() throws InterruptedException {
-        Faker faker = new Faker();
-        String expected = String.valueOf(faker.toString().length());
-        // the cached resolver calls length() on the String from toString(), which only the cache refers to
-        assertThat(faker.expression("#{toString.length}")).isEqualTo(expected);
-        for (int i = 0; i < 10; i++) {
-            System.gc();
-            Thread.sleep(10);
+    void rebuildsCachedResolverWhoseTargetWasCollected() {
+        TempFaker faker = new TempFaker();
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("3");
+        int calls = faker.calls;
+        // the cached resolver calls length() on the String it got from temp()
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("3");
+        assertThat(faker.calls).isEqualTo(calls);
+
+        faker.fakeValuesService().clearCachedTargets();
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("3");
+        assertThat(faker.calls).as("temp() calls after its result was cleared").isGreaterThan(calls);
+    }
+
+    public static class TempFaker extends BaseFaker {
+        private int calls;
+
+        public String temp() {
+            calls++;
+            // a literal, so GC cannot collect it during the test
+            return "abc";
         }
-        assertThat(faker.expression("#{toString.length}")).isEqualTo(expected);
     }
 
     @Test

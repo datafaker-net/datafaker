@@ -921,7 +921,7 @@ public class FakeValuesService {
                 Object value;
                 if (valueResolver instanceof ValueResolver resolver) {
                     value = resolver.resolve(current, root, context);
-                    if (value == null) {
+                    if (value == null || value == STALE) {
                         it.remove();
                     } else {
                         resolvers.put(expr, RegExpContext.of(current, root, context, locale, resolver.cached()));
@@ -1572,7 +1572,8 @@ public class FakeValuesService {
 
     private static final Object STALE = new Object();
 
-    // the object a cached resolver calls, held weakly
+    // The object a cached resolver calls, held weakly. An object the faker does not keep, e.g. the String in
+    // #{toString.length}, is created again after GC, so its value may change.
     private static final class WeakTarget extends WeakReference<Object> {
         private WeakTarget(Object target) {
             super(target);
@@ -1581,6 +1582,17 @@ public class FakeValuesService {
 
     private static @Nullable Object targetOf(Object target) {
         return target instanceof WeakTarget weak ? weak.get() : target;
+    }
+
+    // for tests: clears the targets of cached resolvers, as GC may do
+    void clearCachedTargets() {
+        for (RegExpContext cached : localeData.resolvers.values()) {
+            Object target = cached.resolver() instanceof MethodResolver method ? method.target()
+                : cached.resolver() instanceof MethodAndCoercedArgsResolver accessor ? accessor.obj() : null;
+            if (target instanceof WeakTarget weak) {
+                weak.clear();
+            }
+        }
     }
 
     private record ConstantResolver(@Nullable String value) implements ValueResolver {
@@ -1617,7 +1629,7 @@ public class FakeValuesService {
         @Override
         public String toString() {
             return "%s[method=%s.%s(), target=%s, args=%s]".formatted(getClass().getSimpleName(),
-                method.getDeclaringClass().getSimpleName(), method.getName(), targetOf(target), Arrays.toString(args));
+                method.getDeclaringClass().getSimpleName(), method.getName(), target, Arrays.toString(args));
         }
     }
 
@@ -1631,11 +1643,6 @@ public class FakeValuesService {
         @Override
         public ValueResolver cached() {
             return new MethodAndCoercedArgsResolver(accessor, new WeakTarget(obj));
-        }
-
-        @Override
-        public String toString() {
-            return "%s[accessor=%s, obj=%s]".formatted(getClass().getSimpleName(), accessor, targetOf(obj));
         }
 
         private static Object invokeAndToString(MethodAndCoercedArgs accessor, Object objectWithMethodToInvoke) {
