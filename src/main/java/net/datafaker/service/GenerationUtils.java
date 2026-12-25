@@ -48,8 +48,10 @@ public class GenerationUtils {
     }
 
     private static void insertNumber(int number, int amountOfDigits, char[] target, int offset) {
+        // divide by the constant 10, not TENS[k]: the JIT turns it into a multiplication and a shift
         for (int k = 0; k < amountOfDigits; k++) {
-            target[offset + k] = DIGITS[(number / TENS[k] % 10)];
+            target[offset + k] = DIGITS[number % 10];
+            number /= 10;
         }
     }
 }
