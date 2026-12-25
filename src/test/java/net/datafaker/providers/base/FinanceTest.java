@@ -76,9 +76,9 @@ class FinanceTest {
         assertThatThrownBy(() -> finance.iban("ﬁ"))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Unsupported IBAN country code: \"ﬁ\". See Finance.ibanSupportedCountries() for the supported country codes");
-        assertThatThrownBy(() -> finance.iban("DÉ"))
+        assertThatThrownBy(() -> finance.iban("ıt"))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("Unsupported IBAN country code: \"DÉ\". See Finance.ibanSupportedCountries() for the supported country codes");
+            .hasMessage("Unsupported IBAN country code: \"ıt\". See Finance.ibanSupportedCountries() for the supported country codes");
     }
 
     @Test
