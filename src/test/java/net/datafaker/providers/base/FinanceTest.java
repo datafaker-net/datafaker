@@ -71,6 +71,30 @@ class FinanceTest {
     }
 
     @Test
+    void ibanWithNonAsciiCountryCode() {
+        // "ﬁ" (U+FB01) uppercases to "FI" and must not be accepted as Finland
+        assertThatThrownBy(() -> finance.iban("ﬁ"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Unsupported IBAN country code: \"ﬁ\". See Finance.ibanSupportedCountries() for the supported country codes");
+        assertThatThrownBy(() -> finance.iban("DÉ"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Unsupported IBAN country code: \"DÉ\". See Finance.ibanSupportedCountries() for the supported country codes");
+    }
+
+    @Test
+    void ibanWithWrongLengthCountryCode() {
+        assertThatThrownBy(() -> finance.iban("D"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Unsupported IBAN country code: \"D\". See Finance.ibanSupportedCountries() for the supported country codes");
+        assertThatThrownBy(() -> finance.iban("DEU"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Unsupported IBAN country code: \"DEU\". See Finance.ibanSupportedCountries() for the supported country codes");
+        assertThatThrownBy(() -> finance.iban(""))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Unsupported IBAN country code: \"\". See Finance.ibanSupportedCountries() for the supported country codes");
+    }
+
+    @Test
     void ibanWithNullCountryCode() {
         assertThatThrownBy(() -> finance.iban(null))
             .isInstanceOf(IllegalArgumentException.class)

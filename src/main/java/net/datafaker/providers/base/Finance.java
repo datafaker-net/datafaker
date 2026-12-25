@@ -125,8 +125,14 @@ public class Finance extends AbstractProvider<BaseProviders> {
         if (countryCode == null) {
             throw new IllegalArgumentException("IBAN country code must not be null");
         }
-        String normalizedCountryCode = countryCode.toUpperCase(Locale.ROOT);
-        String pattern = countryCodeToBasicBankAccountNumberPattern.get(normalizedCountryCode);
+        // Validate the raw input before uppercasing: some non-ASCII characters
+        // expand when uppercased (e.g. "ﬁ" U+FB01 -> "FI") and would otherwise
+        // be silently accepted as a different country code.
+        boolean isAsciiCountryCode = countryCode.length() == 2
+            && isAsciiLetter(countryCode.charAt(0)) && isAsciiLetter(countryCode.charAt(1));
+        String normalizedCountryCode = isAsciiCountryCode ? countryCode.toUpperCase(Locale.ROOT) : null;
+        String pattern = normalizedCountryCode == null ? null
+            : countryCodeToBasicBankAccountNumberPattern.get(normalizedCountryCode);
         if (pattern == null) {
             throw new IllegalArgumentException("Unsupported IBAN country code: \"" + countryCode
                 + "\". See Finance.ibanSupportedCountries() for the supported country codes");
@@ -134,6 +140,10 @@ public class Finance extends AbstractProvider<BaseProviders> {
         String basicBankAccountNumber = faker.regexify(pattern);
         String checkSum = calculateIbanChecksum(normalizedCountryCode, basicBankAccountNumber);
         return normalizedCountryCode + checkSum + basicBankAccountNumber;
+    }
+
+    private static boolean isAsciiLetter(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
     }
 
     /**
