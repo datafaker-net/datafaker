@@ -7,6 +7,7 @@ import net.datafaker.providers.base.AbstractProvider;
 import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.BaseProviders;
 import net.datafaker.providers.base.Name;
+import net.datafaker.providers.base.ProviderRegistration;
 import org.apache.commons.validator.routines.checkdigit.LuhnCheckDigit;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -176,6 +178,33 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void resolvesAFetchedValueOnce(@TempDir Path tempDir) throws IOException {
+        Path values = Files.writeString(tempDir.resolve("nested.yml"), """
+            en:
+              faker:
+                custom_values:
+                  outer: ["#{custom_values.inner}"]
+                  inner: [done]
+            """);
+        List<String> resolved = new ArrayList<>();
+        FakeValuesService service = new FakeValuesService() {
+            @Override
+            protected String resolveExpression(String expression, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
+                resolved.add(expression);
+                return super.resolveExpression(expression, current, root, context);
+            }
+        };
+        Faker faker = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        faker.addPath(Locale.ENGLISH, values);
+        // the first call fills the resolver cache, the second uses it
+        for (int i = 0; i < 2; i++) {
+            resolved.clear();
+            assertThat(faker.expression("#{custom_values.outer}")).isEqualTo("done");
+            assertThat(resolved).containsOnlyOnce("done");
+        }
+    }
+
+    @Test
     void customYamlReplacesWarmedLocaleFallbacks(@TempDir Path tempDir) throws IOException {
         Faker german = new Faker(Locale.GERMANY);
         FakeValuesService service = german.fakeValuesService();
@@ -252,6 +281,16 @@ class FakeValuesServiceTest {
         String name = service.resolve("name.name", null, null, () -> "name.name is missing", english.getContext());
 
         assertThat(name).isNotBlank().doesNotContain("#{");
+    }
+
+    @Test
+    void failsOnAMissingKeyWithoutARootFaker() {
+        Faker english = new Faker(Locale.ENGLISH);
+        FakeValuesService service = english.fakeValuesService();
+
+        assertThatThrownBy(() -> service.resolve("name.nothing", null, null, () -> "name.nothing is missing", english.getContext()))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("name.nothing is missing");
     }
 
     @Test
@@ -811,6 +850,7 @@ class FakeValuesServiceTest {
         Faker resolving = new NameFaker<>(new Random(42), PassThroughName.class, PassThroughName::new);
         for (int i = 0; i < 1000; i++) {
             assertThat(direct.name().firstName()).isEqualTo(resolving.name().firstName());
+            assertThat(direct.expression("#{name.first_name}")).isEqualTo(resolving.expression("#{name.first_name}"));
         }
     }
 

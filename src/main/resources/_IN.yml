@@ -4,7 +4,7 @@ _IN:
   faker:
     address:
       postcode: ['Ø#####']
-      state_abbr: [AP, AR, AS, BR, CG, DL, GA, GJ, HR, HP, JK, JS, KA, KL, MP, MH, MN, ML, MZ, NL, OR, PB, RJ, SK, TN, TS, TR, UK, UP, WB, AN, CH, DN, DD, LD, PY]
+      state_abbr: [AP, AR, AS, BR, CG, DL, GA, GJ, HR, HP, JK, JH, KA, KL, MP, MH, MN, ML, MZ, NL, OD, PB, RJ, SK, TN, TS, TR, UK, UP, WB, AN, CH, DH, LD, PY, LA]
       default_time_zone: ["Asia/Kolkata"]
       default_country_code: ["IN"]
     internet:

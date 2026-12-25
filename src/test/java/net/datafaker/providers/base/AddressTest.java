@@ -173,6 +173,27 @@ class AddressTest {
         assertThat(stateAbbrs).contains("전남광주").doesNotContain("전남", "광주").hasSize(16);
     }
 
+    @Test
+    void indianStatesAndUnionTerritoriesAreCurrent() {
+        BaseFaker inFaker = new BaseFaker(new Locale("en", "IN"));
+        List<String> states = inFaker.fakeValuesService().fetchObject("address.state", inFaker.getContext());
+        List<String> abbrs = inFaker.fakeValuesService().fetchObject("address.state_abbr", inFaker.getContext());
+
+        assertThat(states)
+            .hasSize(36)
+            .doesNotHaveDuplicates()
+            .contains("Madhya Pradesh", "Odisha", "Uttarakhand", "Puducherry", "Ladakh",
+                "Dadra and Nagar Haveli and Daman and Diu")
+            .doesNotContain("Madya Pradesh", "Orissa", "Uttaranchal", "Pondicherry",
+                "Dadar and Nagar Haveli", "Dadra and Nagar Haveli", "Daman and Diu");
+        assertThat(abbrs).containsExactlyInAnyOrder(
+            "AN", "AP", "AR", "AS", "BR", "CG", "CH", "DH", "DL", "GA", "GJ", "HP",
+            "HR", "JH", "JK", "KA", "KL", "LA", "LD", "MH", "ML", "MN", "MP", "MZ",
+            "NL", "OD", "PB", "PY", "RJ", "SK", "TN", "TR", "TS", "UK", "UP", "WB");
+        assertThat(inFaker.address().state()).isIn(states);
+        assertThat(inFaker.address().stateAbbr()).isIn(abbrs);
+    }
+
     @RepeatedTest(100)
     void koreanPostcodeStartsWithAnAssignedPrefix() {
         BaseFaker krFaker = new BaseFaker(new Locale("ko", "KR"));
