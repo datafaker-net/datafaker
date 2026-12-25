@@ -33,17 +33,16 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void appendObject(StringBuilder sb, @Nullable IN input, Schema<IN, ?> schema) {
-        Field<?, ?>[] fields = schema.getFields();
+        Field<IN, ?>[] fields = schema.getFields();
         sb.append('{');
         for (int i = 0; i < fields.length; i++) {
             value2String(fields[i].getName(), sb);
             sb.append(": ");
-            if (fields[i] instanceof CompositeField compositeField) {
-                appendObject(sb, input, compositeField);
-            } else if (fields[i] instanceof SimpleField simpleField) {
-                applyValue(input, sb, simpleField.transform(input));
+            Schema<IN, ?> nested = fields[i].asSchema();
+            if (nested != null) {
+                appendObject(sb, input, nested);
             } else {
-                applyValue(input, sb, ((SimpleField) fields[i]).transform(input));
+                applyValue(input, sb, fields[i].transform(input));
             }
             if (i < fields.length - 1) {
                 sb.append(", ");
@@ -140,8 +139,8 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
                 sb.append(", ");
             }
             i++;
-            if (value instanceof CompositeField compositeField) {
-                appendObject(sb, input, compositeField);
+            if (Schema.unwrapElement(value) instanceof Schema<?, ?> nested) {
+                appendObject(sb, input, (Schema<IN, ?>) nested);
             } else {
                 applyValue(input, sb, value);
             }

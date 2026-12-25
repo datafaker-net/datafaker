@@ -2,10 +2,8 @@ package net.datafaker.transformations.sql;
 
 import net.datafaker.sequence.FakeSequence;
 import net.datafaker.sequence.FakeStream;
-import net.datafaker.transformations.CompositeField;
 import net.datafaker.transformations.Field;
 import net.datafaker.transformations.Schema;
-import net.datafaker.transformations.SimpleField;
 import net.datafaker.transformations.Transformer;
 import org.jspecify.annotations.Nullable;
 
@@ -87,7 +85,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
     @Override
     public CharSequence apply(@Nullable IN input, Schema<IN, ?> schema, long rowId) {
         //noinspection unchecked
-        Field<?, ? extends CharSequence>[] fields = (Field<?, ? extends CharSequence>[]) schema.getFields();
+        Field<IN, ? extends CharSequence>[] fields = (Field<IN, ? extends CharSequence>[]) schema.getFields();
         if (fields.length == 0) {
             return EMPTY_RESULT;
         }
@@ -108,7 +106,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
     }
 
-    private String addValues(@Nullable IN input, Field<?, ?>[] fields, Boolean isRoot) {
+    private String addValues(@Nullable IN input, Field<IN, ?>[] fields, Boolean isRoot) {
         StringJoiner result = new StringJoiner(", ");
         for (int i = 0; i < fields.length; i++) {
 
@@ -121,9 +119,12 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
                 }
             }
 
-            if (fields[i] instanceof SimpleField<?, ?> simpleField) {
-                //noinspection unchecked
-                Object value = ((SimpleField<Object, ?>) simpleField).transform(input);
+            Schema<IN, ?> nested = fields[i].asSchema();
+            if (nested != null) {
+                SqlDialect sqlDialect = requireNonNull(dialect, "SQL dialect is unknown, cannot use composite prefix in SQL");
+                result.add(sqlDialect.getCompositePrefix(keywordCase) + addValues(input, nested.getFields(), false));
+            } else {
+                Object value = fields[i].transform(input);
                 Class<?> clazz = value == null ? null : value.getClass();
                 if (value == null
                     || value instanceof Number
@@ -145,11 +146,6 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
                 } else {
                     result.add(handleObject(value));
                 }
-            } else if (fields[i] instanceof CompositeField<?, ?> compositeField) {
-                SqlDialect sqlDialect = requireNonNull(dialect, "SQL dialect is unknown, cannot use composite prefix in SQL");
-                result.add(sqlDialect.getCompositePrefix(keywordCase) + addValues(input, compositeField.getFields(), false));
-            } else {
-                throw new IllegalArgumentException(fields[i] + " not supported");
             }
         }
         String res = result.toString();

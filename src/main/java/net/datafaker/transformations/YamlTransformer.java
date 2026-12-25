@@ -68,7 +68,8 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
         for (Field<IN, ?> field : fields) {
             String key = field.getName().trim();
             if (!keys.add(key)) continue;
-            Object value = field instanceof CompositeField<?, ?> ? field : field.transform(input);
+            Schema<IN, ?> nested = field.asSchema();
+            Object value = nested != null ? nested : field.transform(input);
             sb.append(offset).append(key).append(":");
             if (value instanceof Schema) {
                 sb.append(System.lineSeparator());
@@ -88,7 +89,7 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private void addCollection(@Nullable IN input, StringBuilder sb, Collection<Object> collection, String offset) {
         for (Object value : collection) {
-            value2String(input, value, sb, offset + "-");
+            value2String(input, Schema.unwrapElement(value), sb, offset + "-");
             sb.append(System.lineSeparator());
         }
     }

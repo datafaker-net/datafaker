@@ -13,6 +13,18 @@ public interface Field<IN, OUT> {
     @Nullable
     OUT transform(@Nullable IN input);
 
+    /**
+     * Returns the schema to nest as the value of this field, as for a {@link CompositeField},
+     * or {@code null} if the value comes from {@link #transform}.
+     * <p>
+     * If the result is not {@code null}, {@link #transform} is not used for the value.
+     * Transformers for formats without nested schemas, such as {@link CsvTransformer}, do not call this method.
+     */
+    @Nullable
+    default Schema<IN, ?> asSchema() {
+        return null;
+    }
+
     static <MyObject, MyType> SimpleField<MyObject, MyType> field(
         String name, Function<MyObject, MyType> transform) {
         return new SimpleField<>(name, transform);

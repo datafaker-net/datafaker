@@ -88,8 +88,9 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
 
         final String tag = xmlNode.getName().trim();
         sb.append("<").append(tag);
-        if (xmlNode instanceof CompositeField compositeField) {
-            Field<IN, ?>[] attrs = compositeField.getFields();
+        Schema<IN, ?> nested = xmlNode.asSchema();
+        if (nested != null) {
+            Field<IN, ?>[] attrs = nested.getFields();
             applyAttributes(input, sb, attrs);
 
             xmlNode = Arrays.stream(attrs)
@@ -106,7 +107,7 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
             return;
         }
 
-        Object xmlNodeValue = field.transform(input);
+        Object xmlNodeValue = valueOrNull(input, field);
         if (xmlNodeValue instanceof Collection<?> children) {
             if (children.isEmpty()) {
                 applyValue(sb, tag, null);
@@ -130,6 +131,14 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
     }
 
+    /**
+     * An attribute or a text value can't hold a nested schema, so a field that has one gives no value here.
+     */
+    @Nullable
+    private Object valueOrNull(@Nullable IN input, Field<IN, ?> field) {
+        return field.asSchema() == null ? field.transform(input) : null;
+    }
+
     private boolean isAttribute(@Nullable String name) {
         return name != null;
     }
@@ -138,7 +147,7 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         for (Field<IN, ?> attr : attrs) {
             String name = attr.getName();
             if (isAttribute(name)) {
-                Object value = attr.transform(input);
+                Object value = valueOrNull(input, attr);
                 if (value != null) {
                     sb.append(" ").append(name).append("=\"").append(escape(value.toString())).append("\"");
                 }
