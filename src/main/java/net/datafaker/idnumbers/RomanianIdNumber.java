@@ -7,6 +7,7 @@ import net.datafaker.providers.base.PersonIdNumber.Gender;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.gender;
@@ -84,7 +85,7 @@ public class RomanianIdNumber implements IdNumberGenerator {
         int countyCode = faker.bool().bool() ?
             faker.number().numberBetween(1, 47) :
             faker.number().numberBetween(51, 53);
-        return "%02d".formatted(countyCode);
+        return String.format(Locale.ROOT, "%02d", countyCode);
     }
 
     /**
@@ -92,7 +93,7 @@ public class RomanianIdNumber implements IdNumberGenerator {
      * Each number is allocated only once per person per day.
      */
     String sequenceNumber(BaseProviders faker) {
-        return "%03d".formatted(faker.number().numberBetween(1, 1_000));
+        return String.format(Locale.ROOT, "%03d", faker.number().numberBetween(1, 1_000));
     }
 
     /**

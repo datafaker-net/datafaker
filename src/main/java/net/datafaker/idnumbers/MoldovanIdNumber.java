@@ -5,6 +5,7 @@ import net.datafaker.providers.base.IdNumber.IdNumberRequest;
 import net.datafaker.providers.base.PersonIdNumber;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.gender;
@@ -57,7 +58,7 @@ public class MoldovanIdNumber implements IdNumberGenerator {
      * ГГГ- the last three digits of the IDNP award year
      */
     private String ГГГ(LocalDate birthday) {
-        return "%03d".formatted(birthday.getYear() % 1000);
+        return String.format(Locale.ROOT, "%03d", birthday.getYear() % 1000);
     }
 
     /**

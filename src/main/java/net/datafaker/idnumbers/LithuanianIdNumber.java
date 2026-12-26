@@ -7,6 +7,7 @@ import net.datafaker.providers.base.PersonIdNumber.Gender;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.gender;
@@ -61,7 +62,7 @@ public class LithuanianIdNumber implements IdNumberGenerator {
      * Serial number of people born on the same day, starting from 001
      */
     static String serialNumber(BaseProviders faker) {
-        return "%03d".formatted(faker.number().numberBetween(1, 1000));
+        return String.format(Locale.ROOT, "%03d", faker.number().numberBetween(1, 1000));
     }
 
     static int firstDigit(int birthYear, Gender gender) {

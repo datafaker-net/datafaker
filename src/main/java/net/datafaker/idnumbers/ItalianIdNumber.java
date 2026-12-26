@@ -9,6 +9,7 @@ import static net.datafaker.idnumbers.Utils.gender;
 import static net.datafaker.idnumbers.Utils.join;
 
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.IntStream;
 
@@ -113,12 +114,12 @@ public class ItalianIdNumber implements IdNumberGenerator {
             case FEMALE -> 40 + birthday.getDayOfMonth();
             case MALE -> birthday.getDayOfMonth();
         };
-        return "%02d".formatted(day);
+        return String.format(Locale.ROOT, "%02d", day);
     }
 
     private String encodeRegion(BaseProviders faker) {
         String regionLetter = faker.text().text(TextSymbolsBuilder.builder().len(1).with(REGION_CODE_FIRST_LETTERS).build());
-        return "%s%03d".formatted(regionLetter, faker.number().numberBetween(1, 1000));
+        return String.format(Locale.ROOT, "%s%03d", regionLetter, faker.number().numberBetween(1, 1000));
     }
 
     @Override

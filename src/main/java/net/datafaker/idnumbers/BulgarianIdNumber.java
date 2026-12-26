@@ -6,6 +6,7 @@ import net.datafaker.providers.base.PersonIdNumber;
 import net.datafaker.providers.base.PersonIdNumber.Gender;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 import static net.datafaker.idnumbers.Utils.gender;
 import static net.datafaker.idnumbers.Utils.birthday;
@@ -45,17 +46,17 @@ public class BulgarianIdNumber implements IdNumberGenerator {
     }
 
     private String yy(LocalDate birthDate) {
-        return "%02d".formatted(birthDate.getYear() % 100);
+        return String.format(Locale.ROOT, "%02d", birthDate.getYear() % 100);
     }
 
     private String mm(LocalDate birthDate) {
         int monthAddition = birthDate.getYear() < 1900 ? 20  :
             birthDate.getYear() >= 2000 ? 40 : 0;
-        return "%02d".formatted(birthDate.getMonthValue() + monthAddition);
+        return String.format(Locale.ROOT, "%02d", birthDate.getMonthValue() + monthAddition);
     }
 
     private String dd(LocalDate birthDate) {
-        return "%02d".formatted(birthDate.getDayOfMonth());
+        return String.format(Locale.ROOT, "%02d", birthDate.getDayOfMonth());
     }
 
     private String order(BaseProviders faker, Gender gender) {

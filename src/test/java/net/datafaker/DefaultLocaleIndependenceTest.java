@@ -4,7 +4,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.function.Function;
@@ -35,6 +38,24 @@ class DefaultLocaleIndependenceTest {
         Faker faker = new Faker(Locale.forLanguageTag("sq-AL"));
 
         assertThat(faker.idNumber().valid()).matches("[A-Z0-9][0-9]{8}[A-Z]");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "bg-BG", "en-ZA", "es-MX", "fr-FR", "it-IT", "lt-LT",
+        "mk-MK", "nb-NO", "ro-MD", "ro-RO", "sv-SE"
+    })
+    void idNumbersDoNotDependOnDefaultNumberingSystem(String localeTag) {
+        Locale.setDefault(Locale.ROOT);
+        List<String> expected = generateIdNumbers(localeTag);
+
+        Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"));
+        assertThat(generateIdNumbers(localeTag)).isEqualTo(expected);
+    }
+
+    private static List<String> generateIdNumbers(String localeTag) {
+        Faker faker = new Faker(Locale.forLanguageTag(localeTag), new Random(42));
+        return List.of(faker.idNumber().valid(), faker.idNumber().invalid());
     }
 
     @Test

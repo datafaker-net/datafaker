@@ -6,6 +6,7 @@ import static net.datafaker.idnumbers.Utils.gender;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import net.datafaker.providers.base.BaseProviders;
 import net.datafaker.providers.base.IdNumber;
@@ -64,7 +65,7 @@ public class FrenchIdNumber implements IdNumberGenerator {
     String controlKey(String basePart) {
         long basePartLong = parseLong(basePart.replace("2A","19").replace("2B","18"));
         long controlKey = 97 - (basePartLong % 97);
-        return "%02d".formatted(controlKey);
+        return String.format(Locale.ROOT, "%02d", controlKey);
     }
 
     @Override
