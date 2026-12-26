@@ -506,6 +506,16 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
 
     /**
      * Generates a random Period between min and max.
+     * <p>
+     * Periods are ordered by their total number of months first and by their
+     * number of days second, so ranges whose components cross, such as
+     * {@code P11M} to {@code P1Y} or {@code P1Y30D} to {@code P1Y1M}, are valid.
+     * Days are never converted to months, so {@code P31D} to {@code P1M} is
+     * accepted, but {@code P1M} to {@code P31D} throws
+     * {@link IllegalArgumentException}. When no component of {@code max} is
+     * below the corresponding component of {@code min}, each component is
+     * sampled independently, as before: a whole-year range such as
+     * {@code P1Y} to {@code P3Y} still returns whole years only.
      *
      * @param min the minimal value
      * @param max the maximum value
@@ -513,13 +523,33 @@ public class TimeAndDate extends AbstractProvider<BaseProviders> {
      * @throws IllegalArgumentException if the {@code min} is greater than {@code max}.
      */
     public Period period(Period min, Period max) {
-        if (max.minus(min).isNegative()) {
+        long minTotalMonths = min.toTotalMonths();
+        long maxTotalMonths = max.toTotalMonths();
+        if (maxTotalMonths < minTotalMonths
+            || (maxTotalMonths == minTotalMonths && max.getDays() < min.getDays())) {
             throw new IllegalArgumentException("Max period(" + max + ") should be not less than min (" + min + ")");
         }
+        if (min.getYears() <= max.getYears()
+            && min.getMonths() <= max.getMonths()
+            && min.getDays() <= max.getDays()) {
+            // The components don't cross, so keep the original per-component
+            // sampling (and its random-call sequence): whole-year ranges stay
+            // whole years, and seeded output is unchanged.
+            return Period.of(
+                faker.random().nextInt(min.getYears(), max.getYears()),
+                faker.random().nextInt(min.getMonths(), max.getMonths()),
+                faker.random().nextInt(min.getDays(), max.getDays()));
+        }
+        long totalMonths = faker.random().nextLong(minTotalMonths, maxTotalMonths + 1);
+        // At the lower bound the days must not drop below min's, at the upper
+        // bound they must not exceed max's; in between, either bound's day
+        // count keeps the result inside the range.
+        int daysFrom = totalMonths == minTotalMonths ? min.getDays() : Math.min(min.getDays(), max.getDays());
+        int daysTo = totalMonths == maxTotalMonths ? max.getDays() : Math.max(min.getDays(), max.getDays());
         return Period.of(
-            faker.random().nextInt(min.getYears(), max.getYears()),
-            faker.random().nextInt(min.getMonths(), max.getMonths()),
-            faker.random().nextInt(min.getDays(), max.getDays()));
+            (int) (totalMonths / 12),
+            (int) (totalMonths % 12),
+            faker.random().nextInt(daysFrom, daysTo));
     }
 
     // time-based units are the same span in any zone; date-based ones, e.g. DAYS, depend on DST
