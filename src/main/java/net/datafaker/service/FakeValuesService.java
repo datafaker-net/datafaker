@@ -924,7 +924,10 @@ public class FakeValuesService {
                     if (value == null || value == STALE) {
                         it.remove();
                     } else {
-                        resolvers.put(expr, RegExpContext.of(current, root, context, locale, resolver.cached()));
+                        ValueResolver cached = resolver.cached();
+                        if (cached != null) {
+                            resolvers.put(expr, RegExpContext.of(current, root, context, locale, cached));
+                        }
                         return finish(resolver, value, current, root, context);
                     }
                 }
@@ -1564,35 +1567,28 @@ public class FakeValuesService {
             return false;
         }
 
-        // the copy kept in the resolver cache
-        default ValueResolver cached() {
+        // the copy kept in the resolver cache, null if it must not be cached
+        default @Nullable ValueResolver cached() {
             return this;
         }
     }
 
     private static final Object STALE = new Object();
 
-    // The object a cached resolver calls, held weakly. An object the faker does not keep, e.g. the String in
-    // #{toString.length}, is created again after GC, so its value may change.
+    // The faker or provider a cached resolver calls, held weakly.
     private static final class WeakTarget extends WeakReference<Object> {
         private WeakTarget(Object target) {
             super(target);
+        }
+
+        @Override
+        public String toString() {
+            return String.valueOf(get());
         }
     }
 
     private static @Nullable Object targetOf(Object target) {
         return target instanceof WeakTarget weak ? weak.get() : target;
-    }
-
-    // for tests: clears the targets of cached resolvers, as GC may do
-    void clearCachedTargets() {
-        for (RegExpContext cached : localeData.resolvers.values()) {
-            Object target = cached.resolver() instanceof MethodResolver method ? method.target()
-                : cached.resolver() instanceof MethodAndCoercedArgsResolver accessor ? accessor.obj() : null;
-            if (target instanceof WeakTarget weak) {
-                weak.clear();
-            }
-        }
     }
 
     private record ConstantResolver(@Nullable String value) implements ValueResolver {
@@ -1640,9 +1636,11 @@ public class FakeValuesService {
             return on == null ? STALE : invokeAndToString(accessor, on);
         }
 
+        // other objects may be temporary, e.g. the String in #{toString.length}: the value would depend on GC
         @Override
-        public ValueResolver cached() {
-            return new MethodAndCoercedArgsResolver(accessor, new WeakTarget(obj));
+        public @Nullable ValueResolver cached() {
+            return obj instanceof AbstractProvider<?> || obj instanceof ProviderRegistration
+                ? new MethodAndCoercedArgsResolver(accessor, new WeakTarget(obj)) : null;
         }
 
         private static Object invokeAndToString(MethodAndCoercedArgs accessor, Object objectWithMethodToInvoke) {

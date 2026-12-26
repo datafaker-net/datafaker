@@ -861,7 +861,7 @@ class FakeValuesServiceTest {
         FakeValuesService service = new FakeValuesService();
         WeakReference<Faker> faker = useFaker(service);
 
-        for (int i = 0; i < 100 && !faker.refersTo(null); i++) {
+        for (int i = 0; i < 10 && !faker.refersTo(null); i++) {
             System.gc();
             // 64 MB of garbage, to cause a GC even if System.gc() is disabled
             for (int j = 0; j < 1024; j++) {
@@ -869,7 +869,8 @@ class FakeValuesServiceTest {
             }
         }
         assertThat(faker.refersTo(null)).as("faker that used the shared service is collected").isTrue();
-        Reference.reachabilityFence(service);
+        // the caches now hold cleared references
+        useFaker(service);
     }
 
     private static WeakReference<Faker> useFaker(FakeValuesService service) {
@@ -884,26 +885,29 @@ class FakeValuesServiceTest {
     }
 
     @Test
-    void rebuildsCachedResolverWhoseTargetWasCollected() {
-        TempFaker faker = new TempFaker();
-        assertThat(faker.expression("#{temp.length}")).isEqualTo("3");
-        int calls = faker.calls;
-        // the cached resolver calls length() on the String it got from temp()
-        assertThat(faker.expression("#{temp.length}")).isEqualTo("3");
-        assertThat(faker.calls).isEqualTo(calls);
+    void sharedServiceRechecksAliasForAnotherFaker() {
+        FakeValuesService service = new FakeValuesService();
+        Faker first = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        assertThat(first.expression("#{name.first_name}")).isNotEmpty();
 
-        faker.fakeValuesService().clearCachedTargets();
-        assertThat(faker.expression("#{temp.length}")).isEqualTo("3");
-        assertThat(faker.calls).as("temp() calls after its result was cleared").isGreaterThan(calls);
+        // reusing the check of the first faker would skip the methods of ConstantName
+        Faker second = new ConstantNameFaker(service);
+        assertThat(second.expression("#{name.first_name}")).isIn("Female", "Male");
+    }
+
+    @Test
+    void doesNotCacheResolverOfTemporaryObject() {
+        TempFaker faker = new TempFaker();
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("1");
+        // a cached resolver would return 1 until GC
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("2");
     }
 
     public static class TempFaker extends BaseFaker {
         private int calls;
 
         public String temp() {
-            calls++;
-            // a literal, so GC cannot collect it during the test
-            return "abc";
+            return "a".repeat(++calls);
         }
     }
 
@@ -1082,6 +1086,17 @@ class FakeValuesServiceTest {
         @Override
         public String maleFirstName() {
             return "Male";
+        }
+    }
+
+    public static class ConstantNameFaker extends Faker {
+        ConstantNameFaker(FakeValuesService service) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        }
+
+        @Override
+        public Name name() {
+            return getProvider(ConstantName.class, ConstantName::new);
         }
     }
 
