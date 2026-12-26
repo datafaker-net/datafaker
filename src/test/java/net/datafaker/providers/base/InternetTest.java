@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.net.IDN;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.URL;
@@ -795,5 +796,16 @@ class InternetTest {
         assertThat(domainName).matches(RFC_1123_DOMAIN);
         // Must be usable in URL
         assertDoesNotThrow(() -> new URL("https://" + domainName + "/"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ar", "be", "bg", "el-GR", "fa", "he", "hy", "ja", "ka", "mk", "ru", "th", "uk"})
+    void webdomainCanBeDecoded(String locale) {
+        final BaseFaker f = new BaseFaker(Locale.forLanguageTag(locale));
+        for (int i = 0; i < 20; i++) {
+            String webdomain = f.internet().webdomain();
+            // IDN.toUnicode returns a label unchanged when it is not valid Punycode
+            assertThat(IDN.toUnicode(webdomain)).as(webdomain).doesNotContain("xn--");
+        }
     }
 }

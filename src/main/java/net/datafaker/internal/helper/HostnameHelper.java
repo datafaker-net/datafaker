@@ -20,20 +20,21 @@ import java.util.Locale;
  * @since 3.0.0
  */
 public class HostnameHelper {
-    private static final int MAX_LABEL_LENGTH = 63;
     private static final int MAX_HOSTNAME_LENGTH = 253;
 
     /**
      * Converts a string to a valid ASCII hostname label, sanitizing per RFC 1123 LDH rules.
      * <p>
      * Process:
-     * 1. Apply IDN.toASCII() for non-ASCII input (converts to Punycode if needed)
-     * 2. Convert to lowercase
-     * 3. Keep only [a-z0-9-]
-     * 4. Collapse consecutive hyphens (except preserve "xn--" Punycode prefix)
-     * 5. Strip leading/trailing hyphens
-     * 6. Enforce length ≤ 63 characters
-     * 7. Fall back to "example" if result is empty
+     * 1. Convert to lowercase
+     * 2. Keep only letters, digits, combining marks and hyphens (of any script)
+     * 3. Collapse consecutive hyphens (except in an already encoded "xn--" label) and strip leading/trailing ones
+     * 4. Apply IDN.toASCII() (converts to Punycode if needed), dropping characters from the end
+     *    until the label can be encoded in at most 63 characters
+     * 5. Fall back to "example" if nothing is left
+     * <p>
+     * The input is sanitized before the conversion: a Punycode label that loses a character
+     * or is joined with another one cannot be decoded.
      * <p>
      * The fallback value "example" is an IETF-reserved special-use domain name (RFC 6761)
      * intended for documentation and examples.
@@ -47,48 +48,45 @@ public class HostnameHelper {
             return "example";
         }
 
-        // 1. Try IDN conversion for Unicode input (converts to Punycode if needed)
-        String result = input;
-        try {
-            result = IDN.toASCII(input);
-        } catch (IllegalArgumentException ignore) {
-            // Not a valid IDN label; proceed with raw input
-        }
-
-        // 2. Lowercase the input
-        result = result.toLowerCase(locale);
-
-        // 3. Keep only [a-z0-9-]
-        StringBuilder sanitized = new StringBuilder();
-        for (char c : result.toCharArray()) {
-            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
-                sanitized.append(c);
+        String text = input.toLowerCase(locale);
+        boolean encoded = text.startsWith("xn--");
+        StringBuilder label = new StringBuilder(text.length());
+        for (int i = 0, c; i < text.length(); i += Character.charCount(c)) {
+            c = text.codePointAt(i);
+            boolean redundantHyphen = c == '-' && !encoded && (label.isEmpty() || endsWithHyphen(label));
+            if (isAllowedInLabel(c) && !redundantHyphen) {
+                label.appendCodePoint(c);
             }
         }
+        removeTrailingHyphens(label);
 
-        result = sanitized.toString();
-
-        // 4. Collapse consecutive hyphens (preserve "xn--" Punycode prefix)
-        if (!result.startsWith("xn--")) {
-            while (result.contains("--")) {
-                result = result.replace("--", "-");
+        while (!label.isEmpty()) {
+            try {
+                return IDN.toASCII(label.toString()).toLowerCase(Locale.ROOT);
+            } catch (IllegalArgumentException ignore) {
+                // Too long, or not a valid IDN label (e.g. it mixes text directions): retry without the last character
+                label.setLength(label.offsetByCodePoints(label.length(), -1));
+                removeTrailingHyphens(label);
             }
         }
+        return "example";
+    }
 
-        // 5. Strip leading/trailing hyphens
-        result = result.replaceAll("^-+|-+$", "");
+    private static boolean endsWithHyphen(StringBuilder label) {
+        return !label.isEmpty() && label.charAt(label.length() - 1) == '-';
+    }
 
-        // 6. Enforce max label length
-        if (result.length() > MAX_LABEL_LENGTH) {
-            result = result.substring(0, MAX_LABEL_LENGTH);
-            result = result.replaceAll("-+$", "");
+    private static void removeTrailingHyphens(StringBuilder label) {
+        while (endsWithHyphen(label)) {
+            label.setLength(label.length() - 1);
         }
+    }
 
-        // 7. Return valid result or fallback
-        if (result.isEmpty()) {
-            return "example";
-        }
-        return result;
+    private static boolean isAllowedInLabel(int codePoint) {
+        return switch (Character.getType(codePoint)) {
+            case Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK -> true;
+            default -> codePoint == '-' || Character.isLetterOrDigit(codePoint);
+        };
     }
 
     /**
