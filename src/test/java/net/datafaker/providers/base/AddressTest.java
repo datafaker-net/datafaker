@@ -400,6 +400,22 @@ class AddressTest {
         assertThat(AU_FAKER.address().fullAddress()).matches("(Unit|[0-9]).+, [A-Z].+, [A-Z]{2,3} [0-9]{4}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"fr-FR", "fr-CA", "fr-CH"})
+    void frenchStreetName(String locale) {
+        Faker frenchFaker = new Faker(Locale.forLanguageTag(locale));
+        for (int i = 0; i < 100; i++) {
+            assertThat(frenchFaker.address().streetName())
+                .matches("(Allée|Voie|Rue|Avenue|Boulevard|Quai|Passage|Impasse|Place) .+");
+        }
+    }
+
+    @RepeatedTest(100)
+    void canadianFrenchStreetAddress() {
+        Faker canadianFaker = new Faker(Locale.CANADA_FRENCH);
+        assertThat(canadianFaker.address().streetAddress()).matches("\\d+ \\p{Lu}.+");
+    }
+
     @RepeatedTest(10)
     void irishAddress() {
         String regex = "(?:.+, [A-Z].+, Co\\. [A-Z].+)|" +
