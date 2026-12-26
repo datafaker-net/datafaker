@@ -8,6 +8,8 @@ import net.datafaker.providers.base.Selection;
 
 import java.time.LocalDate;
 
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.gender;
 
@@ -111,7 +113,7 @@ public class MexicanIdNumber implements IdNumberGenerator {
      * Formats given birthday to fit into ID Number
      */
     private String formatBirthday(LocalDate birthday) {
-        return "%02d%02d%02d".formatted(birthday.getYear() % 100, birthday.getMonthValue(), birthday.getDayOfMonth());
+        return format(ROOT, "%02d%02d%02d", birthday.getYear() % 100, birthday.getMonthValue(), birthday.getDayOfMonth());
     }
 
     /**

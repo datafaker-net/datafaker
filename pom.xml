@@ -65,9 +65,10 @@
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <!-- Empty means scan all, non empty value will be passed from CI -->
         <spotless.ratchetFrom></spotless.ratchetFrom>
-        <!-- Run tests in Turkish to make sure that they don't depend on
-                         locale. Turkish is a notoriously tricky locale. -->
-        <surefire.argline>@{argLine} -Duser.language=TR -Duser.country=tr</surefire.argline>
+        <!-- Run tests in Turkish to make sure that DataFaker code doesn't depend on system default locale.
+             Also, force Eastern Arabic-Indic digits to make sure DataFaker doesn't use arabic digits for number formatting.
+         -->
+        <surefire.argline>@{argLine} -Duser.language=tr -Duser.country=TR -Duser.extensions=u-nu-arab</surefire.argline>
         <kotlin.version>2.5.0</kotlin.version>
     </properties>
     <licenses>
@@ -634,7 +635,7 @@
             <properties>
                 <native.image.agent.additional.filter></native.image.agent.additional.filter>
                 <surefire.argline>
-                    @{argLine} -Duser.language=TR -Duser.country=tr
+                    @{argLine} -Duser.language=tr -Duser.country=TR -Duser.extensions=u-nu-arab
                     -Dnative.image.metadata.generation=true
                     -agentlib:native-image-agent=caller-filter-file=${project.basedir}/src/test/resources/native-image-agent-filter.json,access-filter-file=${project.basedir}/src/test/resources/native-image-agent-filter.json${native.image.agent.additional.filter},config-output-dir=${project.build.directory}/native-image-agent
                 </surefire.argline>

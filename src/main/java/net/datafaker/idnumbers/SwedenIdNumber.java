@@ -10,6 +10,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
 
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.gender;
 
@@ -51,7 +53,7 @@ public class SwedenIdNumber implements IdNumberGenerator {
         int birthNumber = gender == Gender.MALE
             ? 2 * f.number().numberBetween(0, 500) + 1
             : 2 * f.number().numberBetween(1, 500);
-        return "%03d".formatted(birthNumber);
+        return format(ROOT, "%03d", birthNumber);
     }
 
     @Override
@@ -123,7 +125,7 @@ public class SwedenIdNumber implements IdNumberGenerator {
         }
 
         String errorMessage = symbol == '+'
-            ? "Cannot find year that ends with %s and is before %d".formatted(yearEnd, startYear + 1)
+            ? "Cannot find year that ends with %s and is before %s".formatted(yearEnd, startYear + 1)
             : "Cannot find year that ends with %s".formatted(yearEnd);
 
         throw new RuntimeException(errorMessage);

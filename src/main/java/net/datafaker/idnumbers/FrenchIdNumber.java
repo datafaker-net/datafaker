@@ -1,15 +1,17 @@
 package net.datafaker.idnumbers;
 
-import static java.lang.Long.parseLong;
-import static net.datafaker.idnumbers.Utils.birthday;
-import static net.datafaker.idnumbers.Utils.gender;
+import net.datafaker.providers.base.BaseProviders;
+import net.datafaker.providers.base.IdNumber;
+import net.datafaker.providers.base.PersonIdNumber;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-import net.datafaker.providers.base.BaseProviders;
-import net.datafaker.providers.base.IdNumber;
-import net.datafaker.providers.base.PersonIdNumber;
+import static java.lang.Long.parseLong;
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
+import static net.datafaker.idnumbers.Utils.birthday;
+import static net.datafaker.idnumbers.Utils.gender;
 
 /**
  * Generates ID numbers for French citizens and Residents
@@ -64,7 +66,7 @@ public class FrenchIdNumber implements IdNumberGenerator {
     String controlKey(String basePart) {
         long basePartLong = parseLong(basePart.replace("2A","19").replace("2B","18"));
         long controlKey = 97 - (basePartLong % 97);
-        return "%02d".formatted(controlKey);
+        return format(ROOT, "%02d", controlKey);
     }
 
     @Override

@@ -10,8 +10,10 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
 
-import static net.datafaker.idnumbers.Utils.gender;
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
 import static net.datafaker.idnumbers.Utils.birthday;
+import static net.datafaker.idnumbers.Utils.gender;
 
 /**
  * Implementation based on the definition at
@@ -49,7 +51,7 @@ public class SouthAfricanIdNumber implements IdNumberGenerator {
             case FEMALE -> f.number().numberBetween(0, 5000);
             case MALE -> f.number().numberBetween(5000, 10_000);
         };
-        return "%04d".formatted(number);
+        return format(ROOT, "%04d", number);
     }
 
     /**

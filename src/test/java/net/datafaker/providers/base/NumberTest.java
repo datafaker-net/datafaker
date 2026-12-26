@@ -355,7 +355,7 @@ class NumberTest {
 
         // Each digit is expected 100,000 times. 1,500 is 5 standard deviations.
         for (int digit = 0; digit < 10; digit++) {
-            assertThat(counts[digit]).as("count of digit %d", digit).isBetween(98_500, 101_500);
+            assertThat(counts[digit]).as("count of digit %s", digit).isBetween(98_500, 101_500);
         }
     }
 

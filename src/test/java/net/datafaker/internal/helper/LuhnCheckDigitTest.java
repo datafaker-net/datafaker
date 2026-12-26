@@ -42,7 +42,7 @@ final class LuhnCheckDigitTest {
     void shouldCalculateCorrectDigitForCharSequence(CharSequence sequence, int expectedCheckDigit) {
         int actualDigit = LuhnCheckDigit.calculate(sequence);
         assertThat(actualDigit)
-            .as("Luhn check digit for sequence '%s' should be %d", sequence, expectedCheckDigit)
+            .as("Luhn check digit for sequence '%s' should be %s", sequence, expectedCheckDigit)
             .isEqualTo(expectedCheckDigit);
     }
 
@@ -52,7 +52,7 @@ final class LuhnCheckDigitTest {
     void shouldCalculateCorrectDigitForIntArray(int[] digits, String description, int expectedCheckDigit) {
         int actualDigit = LuhnCheckDigit.calculate(digits);
         assertThat(actualDigit)
-            .as("Luhn check digit for %s should be %d", description, expectedCheckDigit)
+            .as("Luhn check digit for %s should be %s", description, expectedCheckDigit)
             .isEqualTo(expectedCheckDigit);
     }
 
