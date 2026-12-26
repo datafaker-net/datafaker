@@ -6,6 +6,7 @@ import net.datafaker.providers.base.PersonIdNumber;
 import net.datafaker.providers.base.PersonIdNumber.Gender;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.digit;
@@ -46,11 +47,11 @@ public class AlbanianIdNumber implements IdNumberGenerator {
     }
 
     String mm(int month, Gender gender) {
-        return String.format("%02d", (gender == FEMALE ? 50 : 0) + month);
+        return String.format(Locale.ROOT, "%02d", (gender == FEMALE ? 50 : 0) + month);
     }
 
     String dd(int dayOfMonth) {
-        return String.format("%02d", dayOfMonth);
+        return String.format(Locale.ROOT, "%02d", dayOfMonth);
     }
 
     private String sss(BaseProviders faker) {
