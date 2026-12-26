@@ -1,20 +1,31 @@
 package net.datafaker.transformations;
 
 import java.lang.reflect.Array;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.regex.Pattern;
 
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
+import org.yaml.snakeyaml.nodes.NodeId;
+import org.yaml.snakeyaml.nodes.Tag;
+import org.yaml.snakeyaml.resolver.Resolver;
 
 public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static final String INDENTATION = "  ";
+    private static final Resolver RESOLVER = new Resolver();
+    /** Starts with a character that has no special meaning, or with - ? : before another character. Has no line breaks. */
+    private static final Pattern PLAIN_STRING = Pattern.compile(
+        "(?:[^\\s\\p{Cc}\\p{Zl}\\p{Zp}\\-?:,\\[\\]{}#&*!|>'\"%@`]|[-?:](?=\\S))"
+            + "(?:[^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\s\\p{Cc}\\p{Zl}\\p{Zp}])?");
 
     @Override
     public CharSequence apply(@Nullable IN input, Schema<IN, ?> schema) {
@@ -132,7 +143,47 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
             if (sb.charAt(sb.length() - 1) != ':') {
                 sb.append(offset);
             }
-            sb.append(" ").append(String.valueOf(value).trim());
+            sb.append(" ").append(scalar(value));
         }
+    }
+
+    private static String scalar(@Nullable Object value) {
+        String text = String.valueOf(value);
+        if (value == null || value instanceof Number || value instanceof Boolean || value instanceof TemporalAccessor
+            || isPlainString(text)) {
+            return text;
+        }
+        return quote(text);
+    }
+
+    /**
+     * Whether YAML reads the text without quotes as the same string, and not as a number, a date, a comment and so on.
+     */
+    private static boolean isPlainString(String text) {
+        return PLAIN_STRING.matcher(text).matches()
+            && !text.contains(": ") && !text.contains(" #") && !text.endsWith(":")
+            && RESOLVER.resolve(NodeId.scalar, text, true) == Tag.STR;
+    }
+
+    private static String quote(String text) {
+        StringBuilder sb = new StringBuilder(text.length() + 2).append('"');
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (Character.isISOControl(c) || c == 0x2028 || c == 0x2029) {
+                        sb.append("\\u").append(HexFormat.of().toHexDigits(c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.append('"').toString();
     }
 }

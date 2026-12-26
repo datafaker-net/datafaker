@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.yaml.snakeyaml.Yaml;
 
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -62,7 +63,7 @@ class YamlTest {
                 array:
                   - null
                   - test
-                  - 123
+                  - "123"
                 """)),
             of(Schema.of(field("array", () -> new Integer[]{123, 456, 789})), lines("""
                 array:
@@ -218,5 +219,16 @@ class YamlTest {
             map.put(entry.getKey(), entry.getValue());
         }
         return map;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"01234", "2026-12-26", "no", "null", "", "#876F4F", "a #b", "Banjo-Kazooie: Nuts & Bolts",
+        "ends with:", "- a", "%a", "\"quoted\"", "C:\\a: \"b\"", "two\nlines", "a\u2028b", "\u0007", " a ", "plain text", "http://localhost"})
+    void stringsAreReadBackAsTheSameString(String value) {
+        String yaml = new YamlTransformer<>().generate(Schema.of(field("key", () -> value), field("list", () -> List.of(value))), 1);
+
+        Map<String, Object> result = new Yaml().load(yaml);
+
+        assertThat(result).isEqualTo(Map.of("key", value, "list", List.of(value)));
     }
 }
