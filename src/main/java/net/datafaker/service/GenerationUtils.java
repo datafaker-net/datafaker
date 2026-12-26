@@ -8,6 +8,11 @@ public class GenerationUtils {
     private static final int INT_LIMIT_DIGITS = 9;
     private static final int[] TENS = initTens();
 
+    private static final int LETTERS_PER_LONG = 12;
+    private static final long LETTERS_BOUND = 95_428_956_661_682_176L; // 26^12
+    // shorter runs take one int per letter
+    private static final int MIN_LETTERS_FOR_LONG = 4;
+
     private static int generateNumber(RandomService randomService, int amountOfDigits) {
         if (amountOfDigits > INT_LIMIT_DIGITS || amountOfDigits < 1) {
             // should never happen
@@ -53,5 +58,26 @@ public class GenerationUtils {
             target[offset + k] = DIGITS[number % 10];
             number /= 10;
         }
+    }
+
+    // Replaces up to LETTERS_PER_LONG '?' starting at position with random letters, returns how many.
+    static int generateAndSetLetters(int position, char[] target, int baseChar, RandomService randomService) {
+        int limit = Math.min(position + LETTERS_PER_LONG, target.length);
+        int end = position + 1;
+        while (end < limit && target[end] == '?') {
+            end++;
+        }
+        if (end - position < MIN_LETTERS_FOR_LONG) {
+            for (int i = position; i < end; i++) {
+                target[i] = (char) (baseChar + randomService.nextInt(26));
+            }
+        } else {
+            long r = randomService.nextLong(LETTERS_BOUND);
+            for (int i = position; i < end; i++) {
+                target[i] = (char) (baseChar + r % 26);
+                r /= 26;
+            }
+        }
+        return end - position;
     }
 }

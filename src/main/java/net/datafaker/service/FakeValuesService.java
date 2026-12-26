@@ -486,7 +486,7 @@ public class FakeValuesService {
                 case '?' -> {
                     if (letterify) {
                         changed = true;
-                        res[i] = (char) (baseChar + randomService.nextInt(26)); // a-z
+                        i += GenerationUtils.generateAndSetLetters(i, res, baseChar, randomService) - 1;
                     }
                 }
                 default -> {
