@@ -969,6 +969,7 @@ public class FakeValuesService {
         for (ValueResolver resolver : res) {
             Object value = resolver.resolve(current, root, context);
             if (value != null && value != STALE) {
+                // if null, an older entry stays: it may still serve another faker
                 ValueResolver cached = resolver.cached();
                 if (cached != null) {
                     resolvers.put(expr, RegExpContext.of(current, root, context, locale, cached));
@@ -1690,7 +1691,8 @@ public class FakeValuesService {
             return on == null ? STALE : invokeAndToString(accessor, on);
         }
 
-        // other objects may be temporary, e.g. the String in #{toString.length}: the value would depend on GC
+        // Only fakers and providers are cached: other objects may be temporary, e.g. the String in #{toString.length}.
+        // A provider created on each call is reused until GC.
         @Override
         public @Nullable ValueResolver cached() {
             return obj instanceof AbstractProvider<?> || obj instanceof ProviderRegistration
