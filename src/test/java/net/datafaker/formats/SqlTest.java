@@ -639,6 +639,30 @@ class SqlTest {
         assertThat(sql).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @MethodSource("batchStreamSizes")
+    void batchStreamHasOneStatementPerBatch(int batchSize, int limit, int expectedStatements) {
+        Schema<String, String> schema = Schema.of(field("name", () -> "x"));
+        SqlTransformer.SqlTransformerBuilder<String> builder = SqlTransformer.builder();
+        SqlTransformer<String> transformer =
+            (batchSize > 0 ? builder.batch(batchSize) : builder.batch()).build();
+
+        List<CharSequence> statements =
+            transformer.generateStream(schema, limit).limit(expectedStatements + 1L).toList();
+
+        assertThat(statements).hasSize(expectedStatements);
+        assertThat(String.join(LINE_SEPARATOR, statements)).isEqualTo(transformer.generate(schema, limit));
+    }
+
+    private static Stream<Arguments> batchStreamSizes() {
+        return Stream.of(
+            of(-1, 0, 0),
+            of(-1, 3, 1),
+            of(2, 0, 0),
+            of(2, 3, 2),
+            of(2, 4, 2));
+    }
+
     @Test
     void testWordTruncated() {
         BaseFaker faker = new BaseFaker(new Locale("test"),new Random(10L));

@@ -371,18 +371,6 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         return sb.toString();
     }
 
-    /**
-     * Represents an interval of integers.
-     * Useful to capture range of rows corresponding to batch SQL statements.
-     *
-     * @see SqlTransformer#generateStream(Schema, long)
-     */
-    private record Interval(int start, int end) {
-        private Interval add(int offset) {
-            return new Interval(start + offset, end + offset);
-        }
-    }
-
     @Override
     public Stream<CharSequence> generateStream(final Schema<IN, ?> schema, long limit) {
         if (schema.getFields().length == 0) {
@@ -390,13 +378,15 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
 
         if (withBatchMode) {
+            // A non-positive batch size means all rows go into one statement
+            final long rowsPerBatch = batchSize > 0 ? batchSize : limit;
             return
                 Stream
-                    .iterate(new Interval(0, batchSize), interval -> interval.start() <= limit, i -> i.add(batchSize))
-                    .map(interval -> {
+                    .iterate(0L, start -> start < limit, start -> start + rowsPerBatch)
+                    .map(start -> {
                         StringBuilder sb = new StringBuilder();
 
-                        for (int i = interval.start(); i < interval.end() && i < limit; i++) {
+                        for (long i = start; i < Math.min(start + rowsPerBatch, limit); i++) {
                             sb.append(apply(null, schema, i));
                         }
                         sb.append(SqlDialect.getLastRowSuffix(dialect, keywordCase));
