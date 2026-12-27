@@ -24,6 +24,8 @@ public class Unique extends AbstractProvider<BaseProviders> {
      * <p>
      * Since unique values are tracked by both the key and the locale, manually changing the locale could cause
      * this method to return the same value for a given key if there is not a separate locale for the given key.
+     * <p>
+     * This method is thread-safe: threads sharing a faker instance never get the same value for a key and locale.
      *
      * @param key the key of the values to fetch from the YAML files
      * @return a unique random value based on {@code key} and the current locale
@@ -31,7 +33,7 @@ public class Unique extends AbstractProvider<BaseProviders> {
      *                                files, or if all possible values found for {@code key} and current locale
      *                                have been returned
      */
-    public String fetchFromYaml(String key) {
+    public synchronized String fetchFromYaml(String key) {
         Locale locale = faker.getContext().getLocale();
 
         Map<String, List<String>> valuesByKey = valuesByKeyAndLocale.getOrDefault(locale, new HashMap<>());

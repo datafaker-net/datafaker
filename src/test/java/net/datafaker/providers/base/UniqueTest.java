@@ -9,6 +9,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -79,6 +82,28 @@ class UniqueTest {
         assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("theSameValue");
         assertThatThrownBy(() -> faker.unique().fetchFromYaml(key))
             .hasMessage("All possible values have been generated for key unique.duplicates under locale en");
+    }
+
+    @Test
+    void returnsDifferentValuesToConcurrentThreads() throws Exception {
+        CyclicBarrier bothPicking = new CyclicBarrier(2);
+        faker = new BaseFaker(new Locale("test"), new RandomService() {
+            @Override
+            public int nextInt(int min, int max) {
+                try {
+                    bothPicking.await(200, TimeUnit.MILLISECONDS);
+                } catch (Exception expected) {
+                    // the other thread is locked out
+                }
+                return min;
+            }
+        });
+
+        FutureTask<String> other = new FutureTask<>(() -> faker.unique().fetchFromYaml("unique.values"));
+        new Thread(other).start();
+        String value = faker.unique().fetchFromYaml("unique.values");
+
+        assertThat(other.get()).isNotEqualTo(value);
     }
 
     @Test
