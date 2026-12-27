@@ -72,6 +72,7 @@ public class Unique extends AbstractProvider<BaseProviders> {
         List<String> values = ((List<?>) object).stream()
             .filter(value -> !(value instanceof List))
             .map(String::valueOf)
+            .distinct()
             .collect(Collectors.toList());
 
         if (values.isEmpty()) {
