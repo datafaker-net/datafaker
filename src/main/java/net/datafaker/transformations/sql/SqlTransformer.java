@@ -366,18 +366,24 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
             return Stream.empty();
         }
         long rowsPerBatch = batchSize > 0 ? batchSize : limit;
-        String lastRowSuffix = SqlDialect.getLastRowSuffix(dialect, keywordCase);
+        String statementSuffix = SqlDialect.getLastRowSuffix(dialect, keywordCase) + ";";
         long batchCount = (limit - 1) / rowsPerBatch + 1;
         return LongStream.range(0, batchCount)
             .mapToObj(batch -> {
-                long start = batch * rowsPerBatch;
-                StringBuilder statement = new StringBuilder();
-                for (long offset = 0; offset < rowsPerBatch && start + offset < limit; offset++) {
-                    long row = start + offset;
-                    IN input = inputs == null ? null : inputs.get((int) row);
-                    statement.append(apply(input, schema, row));
+                long firstRowId = batch * rowsPerBatch;
+                IN firstInput = inputs == null ? null : inputs.get((int) firstRowId);
+                CharSequence firstRow = apply(firstInput, schema, firstRowId);
+                if (rowsPerBatch == 1 || limit - firstRowId == 1) {
+                    return firstRow + statementSuffix;
                 }
-                return statement.append(lastRowSuffix).append(";").toString();
+
+                StringBuilder statement = new StringBuilder(firstRow);
+                for (long offset = 1; offset < rowsPerBatch && firstRowId + offset < limit; offset++) {
+                    long rowId = firstRowId + offset;
+                    IN input = inputs == null ? null : inputs.get((int) rowId);
+                    statement.append(apply(input, schema, rowId));
+                }
+                return statement.append(statementSuffix).toString();
             });
     }
 
