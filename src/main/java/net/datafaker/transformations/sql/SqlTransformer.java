@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -327,7 +328,8 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
 
         int limit = inputs.size();
         if (withBatchMode) {
-            return generateBatchModeStatements(schema, inputs, limit);
+            return batchStatements(limit, rowId -> apply(inputs.get(Math.toIntExact(rowId)), schema, rowId))
+                .collect(Collectors.joining(LINE_SEPARATOR));
         } else {
             return generateSeparatedStatements(schema, inputs, limit);
         }
@@ -340,7 +342,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
 
         if (withBatchMode) {
-            return generateBatchModeStatements(schema, null, limit);
+            return generateStream(schema, limit).collect(Collectors.joining(LINE_SEPARATOR));
         } else {
             return generateSeparatedStatements(schema, null, limit);
         }
@@ -356,12 +358,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         throw new UnsupportedOperationException("Not supported for SQL transformer. Use generate or generateStream instead to create SQL statements.");
     }
 
-    private String generateBatchModeStatements(Schema<IN, ?> schema, @Nullable List<IN> inputs, int limit) {
-        int rowCount = inputs == null ? limit : Math.min(limit, inputs.size());
-        return batchStatements(schema, inputs, rowCount).collect(Collectors.joining(LINE_SEPARATOR));
-    }
-
-    private Stream<CharSequence> batchStatements(Schema<IN, ?> schema, @Nullable List<IN> inputs, long limit) {
+    private Stream<CharSequence> batchStatements(long limit, LongFunction<CharSequence> rowAt) {
         if (limit <= 0) {
             return Stream.empty();
         }
@@ -371,17 +368,14 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         return LongStream.range(0, batchCount)
             .mapToObj(batch -> {
                 long firstRowId = batch * rowsPerBatch;
-                IN firstInput = inputs == null ? null : inputs.get((int) firstRowId);
-                CharSequence firstRow = apply(firstInput, schema, firstRowId);
+                CharSequence firstRow = rowAt.apply(firstRowId);
                 if (rowsPerBatch == 1 || limit - firstRowId == 1) {
                     return firstRow + statementSuffix;
                 }
 
                 StringBuilder statement = new StringBuilder(firstRow);
                 for (long offset = 1; offset < rowsPerBatch && firstRowId + offset < limit; offset++) {
-                    long rowId = firstRowId + offset;
-                    IN input = inputs == null ? null : inputs.get((int) rowId);
-                    statement.append(apply(input, schema, rowId));
+                    statement.append(rowAt.apply(firstRowId + offset));
                 }
                 return statement.append(statementSuffix).toString();
             });
@@ -394,7 +388,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
 
         if (withBatchMode) {
-            return batchStatements(schema, null, limit);
+            return batchStatements(limit, rowId -> apply(null, schema, rowId));
         } else {
             return
                 Stream

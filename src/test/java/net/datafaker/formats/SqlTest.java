@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.Spliterator;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -652,6 +653,22 @@ class SqlTest {
 
         assertThat(statements).hasSize(expectedStatements);
         assertThat(String.join(LINE_SEPARATOR, statements)).isEqualTo(transformer.generate(schema, limit));
+    }
+
+    @Test
+    void batchStreamPreservesRowIdsBeyondIntegerMaxValue() {
+        Schema<String, String> schema = Schema.of(field("name", () -> "x"));
+        SqlTransformer<String> transformer = SqlTransformer.<String>builder().batch(3).build();
+        long fullBatches = Integer.MAX_VALUE / 3L + 1;
+        long limit = fullBatches * 3 + 2;
+
+        // Discard prefixes until only the final batch remains.
+        Spliterator<CharSequence> tail = transformer.generateStream(schema, limit).parallel().spliterator();
+        while (tail.estimateSize() > 1) {
+            assertThat(tail.trySplit()).isNotNull();
+        }
+
+        assertThat(tail.tryAdvance(sql -> assertThat(sql).isEqualTo(transformer.generate(schema, 2)))).isTrue();
     }
 
     private static Stream<Arguments> batchStreamSizes() {
