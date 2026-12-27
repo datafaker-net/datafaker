@@ -342,6 +342,11 @@
                 <configuration>
                     <java>
                         <removeUnusedImports/>
+                        <forbidRegex>
+                            <name>Number format without Locale</name>
+                            <searchRegex>"[^"\n]*(?&lt;!%)(?:%%)*%(?:\d+\$)?[-+ 0,(]*[\d.]*[dfegEG][^"\n]*"\s*\.formatted\(|\b(?:format|printf)\(\s*"[^"\n]*(?&lt;!%)(?:%%)*%(?:\d+\$)?[-+ 0,(]*[\d.]*[dfegEG]</searchRegex>
+                            <lintDetail>Depends on the default locale: use format(Locale.ROOT, ...) or %s</lintDetail>
+                        </forbidRegex>
                     </java>
                     <yaml>
                         <includes>

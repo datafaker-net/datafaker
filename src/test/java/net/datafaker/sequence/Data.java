@@ -2,6 +2,8 @@ package net.datafaker.sequence;
 
 import net.datafaker.providers.base.BaseFaker;
 
+import java.util.Locale;
+
 interface Data {
     String name();
 
@@ -44,7 +46,7 @@ class Glucose implements Data {
 
     @Override
     public String value() {
-        return "%.1f".formatted(new BaseFaker().random().nextDouble(3.2, 5.5));
+        return String.format(Locale.ROOT, "%.1f", new BaseFaker().random().nextDouble(3.2, 5.5));
     }
 
     @Override
