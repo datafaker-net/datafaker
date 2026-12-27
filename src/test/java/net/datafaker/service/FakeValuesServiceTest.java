@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
@@ -43,7 +44,7 @@ import static java.time.temporal.ChronoUnit.HOURS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -1119,23 +1120,18 @@ class FakeValuesServiceTest {
     }
 
     private static void collect(WeakReference<?> reference) {
-        WeakReference<Object> unreachable = new WeakReference<>(new Object());
+        assumeFalse(ManagementFactory.getRuntimeMXBean().getInputArguments().contains("-XX:+DisableExplicitGC"),
+            "System.gc() is disabled");
         for (int i = 0; i < 10 && !reference.refersTo(null); i++) {
             System.gc();
-            // 64 MB of garbage, to cause a GC even if System.gc() is disabled
-            for (int j = 0; j < 1024; j++) {
-                Reference.reachabilityFence(new byte[64 * 1024]);
-            }
         }
-        // a leak must still fail, so skip only if GC did not collect even an unreachable object
-        assumeTrue(unreachable.refersTo(null), "GC did not run");
         assertThat(reference.refersTo(null)).as("object is collected").isTrue();
     }
 
     private static WeakReference<Faker> useFaker(FakeValuesService service) {
         Faker faker = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
         // the provider call fills the alias check, the expressions fill the resolver cache with
-        // a SafeFetchResolver, a MethodResolver on root's Name, a MethodAndCoercedArgsResolver on root and FormatResolvers
+        // a SafeFetchResolver, MethodAndCoercedArgsResolvers on root's Name and on root, and FormatResolvers
         assertThat(faker.name().firstName()).isNotEmpty();
         assertThat(faker.expression("#{name.first_name}")).isNotEmpty();
         assertThat(faker.expression("#{Name.firstName}")).isNotEmpty();
@@ -1153,7 +1149,7 @@ class FakeValuesServiceTest {
         assertThat(first.expression("#{name.first_name}")).isNotEmpty();
 
         // reusing the check of the first faker would skip the methods of ConstantName
-        Faker second = new ConstantNameFaker(service);
+        Faker second = new NameFaker<>(service, ConstantName.class, ConstantName::new);
         assertThat(second.expression("#{name.first_name}")).isIn("Female", "Male");
         // otherwise the check could be redone because first was collected, not because second is another faker
         Reference.reachabilityFence(first);
@@ -1434,17 +1430,6 @@ class FakeValuesServiceTest {
         }
     }
 
-    public static class ConstantNameFaker extends Faker {
-        ConstantNameFaker(FakeValuesService service) {
-            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
-        }
-
-        @Override
-        public Name name() {
-            return getProvider(ConstantName.class, ConstantName::new);
-        }
-    }
-
     public static class SkippedName extends Name {
         SkippedName(BaseProviders faker) {
             super(faker);
@@ -1481,6 +1466,12 @@ class FakeValuesServiceTest {
 
         NameFaker(Random random, Class<N> type, Function<BaseProviders, N> constructor) {
             super(random);
+            this.type = type;
+            this.constructor = constructor;
+        }
+
+        NameFaker(FakeValuesService service, Class<N> type, Function<BaseProviders, N> constructor) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
             this.type = type;
             this.constructor = constructor;
         }

@@ -968,7 +968,7 @@ public class FakeValuesService {
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
         for (ValueResolver resolver : res) {
             Object value = resolver.resolve(current, root, context);
-            if (value != null && value != STALE) {
+            if (value != null) {
                 // if null, an older entry stays: it may still serve another faker
                 ValueResolver cached = resolver.cached();
                 if (cached != null) {
@@ -1000,7 +1000,7 @@ public class FakeValuesService {
                 if (current instanceof AbstractProvider<?> provider) {
                     final Method method = BaseFaker.getMethod(provider, directive);
                     if (method != null) {
-                        res.add(new MethodResolver(method, current, args));
+                        res.add(new MethodAndCoercedArgsResolver(new MethodAndCoercedArgs(method, args), current));
                         return res;
                     }
                 }
@@ -1012,7 +1012,7 @@ public class FakeValuesService {
                 AbstractProvider<?> ap = root.getProvider(providerClassName);
                 Method method = ap == null ? null : ObjectMethods.getMethodByName(ap, methodName);
                 if (method != null) {
-                    res.add(new MethodResolver(method, ap, args));
+                    res.add(new MethodAndCoercedArgsResolver(new MethodAndCoercedArgs(method, args), ap));
                     return res;
                 }
             }
@@ -1644,11 +1644,6 @@ public class FakeValuesService {
         private WeakTarget(Object target) {
             super(target);
         }
-
-        @Override
-        public String toString() {
-            return String.valueOf(get());
-        }
     }
 
     private static @Nullable Object targetOf(Object target) {
@@ -1656,33 +1651,6 @@ public class FakeValuesService {
     }
 
     private static final ValueResolver NULL_VALUE = (current, root, context) -> null;
-
-    private record MethodResolver(Method method, Object target, Object[] args) implements ValueResolver {
-        @Override
-        public Object resolve(@Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
-            Object on = targetOf(target);
-            if (on == null) {
-                return STALE;
-            }
-            try {
-                return method.invoke(on);
-            } catch (InvocationTargetException | IllegalAccessException e) {
-                throw new RuntimeException("Failed to call method %s.%s() on %s (args: %s)".formatted(
-                    method.getDeclaringClass().getName(), method.getName(), on, Arrays.toString(args)), unwrap(e));
-            }
-        }
-
-        @Override
-        public ValueResolver cached() {
-            return new MethodResolver(method, new WeakTarget(target), args);
-        }
-
-        @Override
-        public String toString() {
-            return "%s[method=%s.%s(), target=%s, args=%s]".formatted(getClass().getSimpleName(),
-                method.getDeclaringClass().getSimpleName(), method.getName(), target, Arrays.toString(args));
-        }
-    }
 
     private record MethodAndCoercedArgsResolver(MethodAndCoercedArgs accessor, Object obj) implements ValueResolver {
         @Override
