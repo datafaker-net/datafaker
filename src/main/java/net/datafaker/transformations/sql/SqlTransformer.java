@@ -362,6 +362,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private Stream<CharSequence> batchStatements(Schema<IN, ?> schema, @Nullable List<IN> inputs, long limit) {
         long rowsPerBatch = batchSize > 0 ? batchSize : limit;
+        String lastRowSuffix = SqlDialect.getLastRowSuffix(dialect, keywordCase);
         return Stream.iterate(0L, start -> start < limit,
                 start -> start + Math.min(rowsPerBatch, limit - start))
             .map(start -> {
@@ -371,7 +372,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
                     IN input = inputs == null ? null : inputs.get((int) row);
                     statement.append(apply(input, schema, row));
                 }
-                return statement.append(SqlDialect.getLastRowSuffix(dialect, keywordCase)).append(";").toString();
+                return statement.append(lastRowSuffix).append(";").toString();
             });
     }
 
