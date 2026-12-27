@@ -9,6 +9,8 @@ import java.time.temporal.ChronoUnit;
  */
 public class Time extends AbstractProvider<BaseProviders> {
 
+    private static final long NANOS_PER_DAY = ChronoUnit.DAYS.getDuration().toNanos();
+
     protected Time(BaseProviders faker) {
         super(faker);
     }
@@ -22,9 +24,7 @@ public class Time extends AbstractProvider<BaseProviders> {
      */
     public long future(int atMost, ChronoUnit unit) {
         final LocalTime now = LocalTime.now();
-        final long atMostTime = now.plus(atMost, unit).toNanoOfDay();
-        final long time = now.toNanoOfDay();
-        return faker.number().numberBetween(time, atMostTime);
+        return timeAround(now, 0, nanosBetween(now, now.plus(atMost, unit)));
     }
 
     /**
@@ -49,9 +49,9 @@ public class Time extends AbstractProvider<BaseProviders> {
      */
     public long future(int atMost, int minimum, ChronoUnit unit) {
         final LocalTime now = LocalTime.now();
-        final long atMostTime = now.plus(atMost, unit).toNanoOfDay();
-        final long time = now.plus(minimum, unit).toNanoOfDay();
-        return faker.number().numberBetween(time, atMostTime);
+        return timeAround(now,
+            nanosBetween(now, now.plus(minimum, unit)),
+            nanosBetween(now, now.plus(atMost, unit)));
     }
 
     /**
@@ -77,9 +77,7 @@ public class Time extends AbstractProvider<BaseProviders> {
      */
     public long past(int atLeast, ChronoUnit unit) {
         final LocalTime now = LocalTime.now();
-        final long atLeastTime = now.minus(atLeast, unit).toNanoOfDay();
-        final long time = now.toNanoOfDay();
-        return faker.number().numberBetween(atLeastTime, time);
+        return timeAround(now, -nanosBetween(now.minus(atLeast, unit), now), 0);
     }
 
     /**
@@ -104,9 +102,9 @@ public class Time extends AbstractProvider<BaseProviders> {
      */
     public long past(int atMost, int minimum, ChronoUnit unit) {
         final LocalTime now = LocalTime.now();
-        final long atMostTime = now.minus(atMost, unit).toNanoOfDay();
-        final long time = now.minus(minimum, unit).toNanoOfDay();
-        return faker.number().numberBetween(atMostTime, time);
+        return timeAround(now,
+            -nanosBetween(now.minus(atMost, unit), now),
+            -nanosBetween(now.minus(minimum, unit), now));
     }
 
     /**
@@ -120,6 +118,17 @@ public class Time extends AbstractProvider<BaseProviders> {
      */
     public String past(int atMost, int minimum, ChronoUnit unit, String pattern) {
         return LocalTime.ofNanoOfDay(past(atMost, minimum, unit)).format(DateTimeFormatter.ofPattern(pattern));
+    }
+
+    // Nanoseconds going forwards from one time to another, passing midnight if needed
+    private static long nanosBetween(LocalTime from, LocalTime to) {
+        return Math.floorMod(to.toNanoOfDay() - from.toNanoOfDay(), NANOS_PER_DAY);
+    }
+
+    // Picks an offset from the given time, so that a window crossing midnight stays contiguous
+    private long timeAround(LocalTime time, long fromOffset, long toOffset) {
+        final long offset = faker.number().numberBetween(fromOffset, toOffset);
+        return Math.floorMod(time.toNanoOfDay() + offset, NANOS_PER_DAY);
     }
 
     /**

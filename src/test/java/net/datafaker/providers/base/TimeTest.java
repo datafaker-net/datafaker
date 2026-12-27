@@ -5,6 +5,7 @@ import net.datafaker.Faker;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -64,6 +65,36 @@ public class TimeTest {
         LocalTime now = LocalTime.now();
         long past = faker.time().past(100, ChronoUnit.SECONDS);
         assertThat(LocalTime.ofNanoOfDay(past)).isBefore(now);
+    }
+
+    // A window of almost a day crosses midnight for any current time, either forwards or backwards
+    @Test
+    void testFutureTimeAcrossMidnight() {
+        LocalTime now = LocalTime.now();
+        for (int i = 0; i < 1000; i++) {
+            LocalTime future = LocalTime.ofNanoOfDay(faker.time().future(23, 22, ChronoUnit.HOURS));
+            assertThat(timeBetween(now, future)).isBetween(Duration.ofHours(22), Duration.ofHours(23).plusMinutes(1));
+
+            future = LocalTime.ofNanoOfDay(faker.time().future(23, ChronoUnit.HOURS));
+            assertThat(timeBetween(now, future)).isLessThan(Duration.ofHours(23).plusMinutes(1));
+        }
+    }
+
+    @Test
+    void testPastTimeAcrossMidnight() {
+        LocalTime now = LocalTime.now();
+        for (int i = 0; i < 1000; i++) {
+            LocalTime past = LocalTime.ofNanoOfDay(faker.time().past(23, 22, ChronoUnit.HOURS));
+            assertThat(timeBetween(past, now)).isBetween(Duration.ofHours(22).minusMinutes(1), Duration.ofHours(23));
+
+            past = LocalTime.ofNanoOfDay(faker.time().past(23, ChronoUnit.HOURS));
+            assertThat(timeBetween(past, now.plusMinutes(1))).isLessThanOrEqualTo(Duration.ofHours(23).plusMinutes(1));
+        }
+    }
+
+    private static Duration timeBetween(LocalTime from, LocalTime to) {
+        Duration duration = Duration.between(from, to);
+        return duration.isNegative() ? duration.plusDays(1) : duration;
     }
 
     @Test
