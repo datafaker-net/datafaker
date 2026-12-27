@@ -680,7 +680,10 @@ class SqlTest {
             of(1, 3, 3),
             of(2, 0, 0),
             of(2, 3, 2),
-            of(2, 4, 2));
+            of(2, 4, 2),
+            of(5, 1, 1),
+            of(5, 2, 1),
+            of(Integer.MAX_VALUE, 3, 1));
     }
 
     @Test

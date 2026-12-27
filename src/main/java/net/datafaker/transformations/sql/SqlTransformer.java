@@ -377,7 +377,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
                 for (long offset = 1; offset < rowsPerBatch && firstRowId + offset < limit; offset++) {
                     statement.append(rowAt.apply(firstRowId + offset));
                 }
-                return statement.append(statementSuffix).toString();
+                return statement.toString() + statementSuffix;
             });
     }
 
