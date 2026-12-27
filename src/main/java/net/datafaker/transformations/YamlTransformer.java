@@ -160,14 +160,19 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
      * Whether YAML reads the text without quotes as the same string, and not as a number, a date, a comment and so on.
      */
     private static boolean isPlainString(String text) {
-        return PLAIN_STRING.matcher(text).matches()
-            && !text.contains(": ") && !text.contains(" #") && !text.endsWith(":")
+        return !text.endsWith(":") && !text.contains(": ") && !text.contains(" #")
+            && PLAIN_STRING.matcher(text).matches()
             && RESOLVER.resolve(NodeId.scalar, text, true) == Tag.STR;
     }
 
     private static String quote(String text) {
-        StringBuilder sb = new StringBuilder(text.length() + 2).append('"');
-        for (int i = 0; i < text.length(); i++) {
+        return '"' + escape(text) + '"';
+    }
+
+    private static String escape(String text) {
+        final int length = text.length();
+        final StringBuilder sb = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
             char c = text.charAt(i);
             switch (c) {
                 case '"' -> sb.append("\\\"");
@@ -184,6 +189,6 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
                 }
             }
         }
-        return sb.append('"').toString();
+        return sb.toString();
     }
 }
