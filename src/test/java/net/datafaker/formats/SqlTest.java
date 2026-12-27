@@ -645,7 +645,7 @@ class SqlTest {
         Schema<String, String> schema = Schema.of(field("name", () -> "x"));
         SqlTransformer.SqlTransformerBuilder<String> builder = SqlTransformer.builder();
         SqlTransformer<String> transformer =
-            (batchSize > 0 ? builder.batch(batchSize) : builder.batch()).build();
+            builder.batch(batchSize).build();
 
         List<CharSequence> statements =
             transformer.generateStream(schema, limit).limit(expectedStatements + 1L).toList();
@@ -658,6 +658,8 @@ class SqlTest {
         return Stream.of(
             of(-1, 0, 0),
             of(-1, 3, 1),
+            of(0, 0, 0),
+            of(0, 3, 1),
             of(2, 0, 0),
             of(2, 3, 2),
             of(2, 4, 2));

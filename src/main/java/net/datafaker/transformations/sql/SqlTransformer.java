@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static java.util.Objects.requireNonNull;
@@ -355,20 +356,23 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private String generateBatchModeStatements(Schema<IN, ?> schema, @Nullable List<IN> inputs, int limit) {
-        StringBuilder sb = new StringBuilder();
-        limit = inputs != null ? Math.min(limit, inputs.size()) : limit;
-        for (int i = 0; i < limit; i++) {
-            IN input = inputs != null ? inputs.get(i) : null;
-            sb.append(apply(input, schema, i));
-            if (i == limit - 1 && !sb.isEmpty() || batchSize > 0 && (i + 1) % batchSize == 0) {
-                sb.append(SqlDialect.getLastRowSuffix(dialect, keywordCase));
-                sb.append(";");
-                if (i < limit - 1 && !sb.isEmpty()) {
-                    sb.append(LINE_SEPARATOR);
+        int rowCount = inputs == null ? limit : Math.min(limit, inputs.size());
+        return batchStatements(schema, inputs, rowCount).collect(Collectors.joining(LINE_SEPARATOR));
+    }
+
+    private Stream<CharSequence> batchStatements(Schema<IN, ?> schema, @Nullable List<IN> inputs, long limit) {
+        long rowsPerBatch = batchSize > 0 ? batchSize : limit;
+        return Stream.iterate(0L, start -> start < limit,
+                start -> start + Math.min(rowsPerBatch, limit - start))
+            .map(start -> {
+                long end = start + Math.min(rowsPerBatch, limit - start);
+                StringBuilder statement = new StringBuilder();
+                for (long row = start; row < end; row++) {
+                    IN input = inputs == null ? null : inputs.get((int) row);
+                    statement.append(apply(input, schema, row));
                 }
-            }
-        }
-        return sb.toString();
+                return statement.append(SqlDialect.getLastRowSuffix(dialect, keywordCase)).append(";").toString();
+            });
     }
 
     @Override
@@ -378,21 +382,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
 
         if (withBatchMode) {
-            // A non-positive batch size means all rows go into one statement
-            final long rowsPerBatch = batchSize > 0 ? batchSize : limit;
-            return
-                Stream
-                    .iterate(0L, start -> start < limit, start -> start + rowsPerBatch)
-                    .map(start -> {
-                        StringBuilder sb = new StringBuilder();
-
-                        for (long i = start; i < Math.min(start + rowsPerBatch, limit); i++) {
-                            sb.append(apply(null, schema, i));
-                        }
-                        sb.append(SqlDialect.getLastRowSuffix(dialect, keywordCase));
-                        sb.append(";");
-                        return sb.toString();
-                    });
+            return batchStatements(schema, null, limit);
         } else {
             return
                 Stream
