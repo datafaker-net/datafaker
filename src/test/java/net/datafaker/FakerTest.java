@@ -85,6 +85,27 @@ class FakerTest {
     }
 
     @ParameterizedTest
+    @ValueSource(ints = {1, 3, 4, 11, 12, 13, 24, 25, 30})
+    void letterifyShouldReplaceRunsOfAnyLength(int length) {
+        String letters = "?".repeat(length);
+        assertThat(faker.letterify(letters)).matches("[a-z]{" + length + "}");
+        assertThat(faker.letterify(letters, true)).matches("[A-Z]{" + length + "}");
+        assertThat(faker.letterify("1" + letters + "#")).matches("1[a-z]{" + length + "}#");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';',
+        value = {
+        "??##????;[a-z]{2}\\d{2}[a-z]{4}",
+        "????##??;[a-z]{4}\\d{2}[a-z]{2}",
+        "#?????????????#;\\d[a-z]{13}\\d",
+        "????????????#?;[a-z]{12}\\d[a-z]"
+        } )
+    void bothifyMixedTemplates(String input, String expected) {
+        assertThat(faker.bothify(input)).matches(expected);
+    }
+
+    @ParameterizedTest
     @CsvSource(delimiter = ';',
         value = {
         "Ø###;[1-9]\\d{3}",
