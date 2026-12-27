@@ -11,22 +11,22 @@ class AwsTest extends BaseFakerTest {
 
     @Test
     void testAccountId() {
-        assertThat(faker.aws().accountId()).matches("^\\d{10}$");
+        assertThat(faker.aws().accountId()).matches("^\\d{12}$");
     }
 
     @Test
     void testAcmARN() {
-        assertThat(faker.aws().acmARN()).matches("^arn:aws:acm:\\w+-\\w+-\\d:\\d{10}:certificate/[\\w\\-]+$");
+        assertThat(faker.aws().acmARN()).matches("^arn:aws:acm:\\w+-\\w+-\\d:\\d{12}:certificate/[\\w\\-]+$");
     }
 
     @Test
     void testAlbARN() {
-        assertThat(faker.aws().albARN()).matches("^arn:aws:elasticloadbalancing:\\w+-\\w+-\\d:\\d{10}:loadbalancer/app/[\\w]+/\\w+$");
+        assertThat(faker.aws().albARN()).matches("^arn:aws:elasticloadbalancing:\\w+-\\w+-\\d:\\d{12}:loadbalancer/app/[\\w]+/\\w+$");
     }
 
     @Test
     void testAlbTargetGroupARN() {
-        assertThat(faker.aws().albTargetGroupARN()).matches("^arn:aws:elasticloadbalancing:\\w+-\\w+-\\d:\\d{10}:targetgroup/[\\w]+/\\w+$");
+        assertThat(faker.aws().albTargetGroupARN()).matches("^arn:aws:elasticloadbalancing:\\w+-\\w+-\\d:\\d{12}:targetgroup/[\\w]+/\\w+$");
     }
 
     @Test
