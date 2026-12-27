@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import static java.util.Objects.requireNonNull;
@@ -361,14 +362,18 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private Stream<CharSequence> batchStatements(Schema<IN, ?> schema, @Nullable List<IN> inputs, long limit) {
+        if (limit <= 0) {
+            return Stream.empty();
+        }
         long rowsPerBatch = batchSize > 0 ? batchSize : limit;
         String lastRowSuffix = SqlDialect.getLastRowSuffix(dialect, keywordCase);
-        return Stream.iterate(0L, start -> start < limit,
-                start -> start + Math.min(rowsPerBatch, limit - start))
-            .map(start -> {
-                long end = start + Math.min(rowsPerBatch, limit - start);
+        long batchCount = (limit - 1) / rowsPerBatch + 1;
+        return LongStream.range(0, batchCount)
+            .mapToObj(batch -> {
+                long start = batch * rowsPerBatch;
                 StringBuilder statement = new StringBuilder();
-                for (long row = start; row < end; row++) {
+                for (long offset = 0; offset < rowsPerBatch && start + offset < limit; offset++) {
+                    long row = start + offset;
                     IN input = inputs == null ? null : inputs.get((int) row);
                     statement.append(apply(input, schema, row));
                 }
