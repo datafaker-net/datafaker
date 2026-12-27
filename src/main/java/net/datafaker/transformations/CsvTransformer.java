@@ -67,8 +67,20 @@ public class CsvTransformer<IN> implements Transformer<IN, CharSequence> {
         if (transform instanceof CharSequence charSequence) {
             addCharSequence(sb, charSequence);
         } else {
-            sb.append(transform);
+            String value = String.valueOf(transform);
+            if (needsQuotes(value)) {
+                addCharSequence(sb, value);
+            } else {
+                sb.append(value);
+            }
         }
+    }
+
+    private boolean needsQuotes(String value) {
+        return value.contains(separator)
+            || value.indexOf(quote) >= 0
+            || value.indexOf('\n') >= 0
+            || value.indexOf('\r') >= 0;
     }
 
     private void addCharSequence(StringBuilder sb, CharSequence charSequence) {
