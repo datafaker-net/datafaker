@@ -202,7 +202,10 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
                 String array = componentType.isPrimitive()
                     ? handlePrimitivesInArray(componentType, value)
                     : handleObjectInArray(value);
-                return ARRAY.getValue(keywordCase) + "[" + array + "]";
+                return ARRAY.getValue(keywordCase)
+                    + (dialect == null ? "[" : dialect.getArrayStart())
+                    + array
+                    + (dialect == null ? "]" : dialect.getArrayEnd());
             } else if (value instanceof Map<?, ?> map) {
                 return MAP.getValue(keywordCase) + "(" + handleObjectInMap(map) + ")";
             } else if (value instanceof Collection<?> collection) {
