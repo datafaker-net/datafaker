@@ -14,6 +14,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -173,4 +175,51 @@ class UniqueTest {
             .isEqualTo("true");
     }
 
+    @Test
+    void skipsRepeatedValuesOfGenerator() {
+        AtomicInteger counter = new AtomicInteger();
+        Supplier<String> unique = faker.unique().of(() -> String.valueOf(counter.getAndIncrement() / 2));
+
+        for (int i = 0; i < 100_000; i++) {
+            assertThat(unique.get()).isEqualTo(String.valueOf(i));
+        }
+    }
+
+    @Test
+    void remembersAllReturnedValues() {
+        AtomicInteger counter = new AtomicInteger();
+        Supplier<String> unique = faker.unique().of(() -> String.valueOf(counter.getAndIncrement() % 1000));
+        for (int i = 0; i < 1000; i++) {
+            unique.get();
+        }
+
+        assertThatThrownBy(unique::get)
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessage("No new value after 10010 retries, unique values generated: 1000");
+    }
+
+    @Test
+    void addWaitsForOtherThread() throws Exception {
+        Unique.HashSet64 seen = new Unique.HashSet64();
+        Thread other = new Thread(() -> seen.add(1));
+
+        synchronized (seen) {
+            other.start();
+            other.join(200);
+            assertThat(other.isAlive()).isTrue();
+        }
+        other.join();
+
+        assertThat(seen.size()).isEqualTo(1);
+    }
+
+    @Test
+    void failsWhenGeneratorHasNoNewValues() {
+        Supplier<String> unique = faker.unique().of(() -> "same");
+
+        assertThat(unique.get()).isEqualTo("same");
+        assertThatThrownBy(unique::get)
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessage("No new value after 10000 retries, unique values generated: 1");
+    }
 }
