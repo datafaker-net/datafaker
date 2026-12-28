@@ -801,7 +801,7 @@ public class FakeValuesService {
             String directive = expression.substring(0, j);
             while (j < length && Character.isWhitespace(expression.charAt(j))) j++;
             String arguments = j == length ? "" : expression.substring(j);
-            resolved = resExp(directive, splitArguments(arguments, expression), current, root, context, locale, expression, resolvers);
+            resolved = directive.isEmpty() ? null : resExp(directive, splitArguments(arguments, expression), current, root, context, locale, expression, resolvers);
         }
         if (resolved == null) {
             throw new RuntimeException("Unable to resolve #{" + expression + "} directive for FakerContext " + context + ".");
@@ -810,9 +810,9 @@ public class FakeValuesService {
     }
 
     // values of a resolved() resolver are final; other values may still hold #{...}
-    private String finish(@Nullable ValueResolver resolver, Object value, @Nullable Object current,
+    private String finish(ValueResolver resolver, Object value, @Nullable Object current,
                           @Nullable ProviderRegistration root, FakerContext context) {
-        return resolver != null && resolver.resolved()
+        return resolver.resolved()
             ? (String) value
             : resolveExpression(Objects.toString(value), current, root, context);
     }
@@ -930,32 +930,16 @@ public class FakeValuesService {
 
     private @Nullable String resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
                           SingletonLocale locale, String expr, Map<String, RegExpContext> resolvers) {
-        Object res = resolveExpression(directive, args, current, root, context);
+        List<ValueResolver> res = resolveExpression(directive, args, current, root, context);
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
-        if (res instanceof CharSequence charSequence) {
-            if (charSequence.isEmpty()) {
-                resolvers.put(expr, new RegExpContext(current, root, context, locale, EMPTY_STRING));
+        for (ValueResolver resolver : res) {
+            Object value = resolver.resolve();
+            if (value != null) {
+                resolvers.put(expr, new RegExpContext(current, root, context, locale, resolver));
+                return finish(resolver, value, current, root, context);
             }
-            return finish(null, res, current, root, context);
         }
-        if (res instanceof List<?> list) {
-            var it = ((List<ValueResolver>) list).iterator();
-            while (it.hasNext()) {
-                Object valueResolver = it.next();
-                Object value;
-                if (valueResolver instanceof ValueResolver resolver) {
-                    value = resolver.resolve();
-                    if (value == null) {
-                        it.remove();
-                    } else {
-                        resolvers.put(expr, new RegExpContext(current, root, context, locale, resolver));
-                        return finish(resolver, value, current, root, context);
-                    }
-                }
-            }
-            return null;
-        }
-        return finish(null, res, current, root, context);
+        return null;
     }
 
     /**
@@ -967,10 +951,7 @@ public class FakeValuesService {
      *   <li>Search for keys in yaml file by transforming object reference to yaml reference</li>
      * </ul>
      */
-    private Object resolveExpression(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
-        if (directive.isEmpty()) {
-            return directive;
-        }
+    private List<ValueResolver> resolveExpression(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
         final int dotIndex = getDotIndex(directive);
 
         List<ValueResolver> res = new ArrayList<>();
@@ -1105,12 +1086,12 @@ public class FakeValuesService {
 
     /**
      * Given a directive like 'firstName', attempts to resolve it to a method.  For example if obj is an instance of
-     * {@link Name} then this method would return {@link Name#firstName()}.  Returns null if the directive is nested
-     * (i.e. has a '.') or the method doesn't exist on the <em>obj</em> object.
+     * {@link Name} then this method would return {@link Name#firstName()}.  Returns {@link #NULL_VALUE} if the directive
+     * is nested (i.e. has a '.') or the method doesn't exist on the <em>obj</em> object.
      */
-    private ValueResolver resolveFromMethodOn(Object obj, String directive, String[] args) {
+    private ValueResolver resolveFromMethodOn(@Nullable Object obj, String directive, String[] args) {
         if (obj == null) {
-            return null;
+            return NULL_VALUE;
         }
         final MethodAndCoercedArgs accessor = retrieveMethodAccessor(obj, directive, args);
         if (accessor == null) {
@@ -1141,7 +1122,7 @@ public class FakeValuesService {
             final MethodAndCoercedArgs fakerAccessor = retrieveMethodAccessor(faker, fakerMethodName, EMPTY_ARRAY);
             if (fakerAccessor == null) {
                 LOG.fine(() -> "Can't find top level faker object named " + fakerMethodName + ".");
-                return null;
+                return NULL_VALUE;
             }
             Object objectWithMethodToInvoke = fakerAccessor.invoke(faker);
             String nestedMethodName = removeUnderscoreChars(classAndMethod[1]);
@@ -1573,16 +1554,7 @@ public class FakeValuesService {
         }
     }
 
-    private record ConstantResolver(@Nullable String value) implements ValueResolver {
-        @Nullable
-        @Override
-        public Object resolve() {
-            return value;
-        }
-    }
-
-    private static final ConstantResolver EMPTY_STRING = new ConstantResolver("");
-    private static final ConstantResolver NULL_VALUE = new ConstantResolver(null);
+    private static final ValueResolver NULL_VALUE = () -> null;
 
     private record MethodResolver(Method method, Object current, Object[] args) implements ValueResolver {
         @Override

@@ -774,6 +774,28 @@ class FakeValuesServiceTest {
         assertThat(faker.expression(expression)).matches("[0-9]{3}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"#{}", "#{ }", "a#{}b"})
+    void emptyExpression(String expression) {
+        expressionShouldFailWithContaining(expression, "Unable to resolve #{} directive");
+    }
+
+    @Test
+    void emptyExpressionWithDeletedYaml(@TempDir Path tempDir) throws IOException {
+        Path values = Files.writeString(tempDir.resolve("custom.yml"), "fr: {faker: {}}");
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.FRENCH, values);
+        Files.delete(values);
+
+        assertThatThrownBy(() -> custom.doWith(() -> custom.expression("#{}"), Locale.FRENCH))
+            .hasMessageContaining("Unable to resolve #{} directive");
+    }
+
+    @Test
+    void expressionWithEmptyResult() {
+        assertThat(faker.expression("#{numerify ''}")).isEmpty();
+    }
+
     @Test
     void expressionWithMissingClosingQuote() {
         String expression = "#{letterify '???','true}";
