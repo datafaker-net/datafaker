@@ -329,9 +329,9 @@ public class Internet extends AbstractProvider<BaseProviders> {
     /**
      * Returns a web domain.
      * <p>
-     * The domain is created by combining a first name and domain word, both sanitized
-     * according to RFC 1123 (Letter-Digit-Hyphen rules). The result is always a valid
-     * ASCII hostname.
+     * The domain is created by joining a first name and a last name with a hyphen, and
+     * sanitizing the result according to RFC 1123 (Letter-Digit-Hyphen rules). Names with
+     * non-ASCII characters are converted to Punycode. The result is always a valid ASCII hostname.
      *
      * @return a web domain in the form "www.example.com"
      * @since 2.0.0
