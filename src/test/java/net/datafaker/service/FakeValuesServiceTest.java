@@ -725,6 +725,13 @@ class FakeValuesServiceTest {
         expressionShouldFailWithContaining(expression, "Arguments must be in single quotes: " + expression);
     }
 
+    @Test
+    void expressionWithTooLongCharArg() {
+        // The second parameter of templatify is a char, so '?!' must be rejected instead of being cut to '?'.
+        String expression = "#{templatify '????','?!','1','2'}";
+        expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
+    }
+
     @RepeatedTest(10)
     void futureDateExpression() {
         Instant now = Instant.now();
