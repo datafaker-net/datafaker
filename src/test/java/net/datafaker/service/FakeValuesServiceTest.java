@@ -695,6 +695,43 @@ class FakeValuesServiceTest {
             .hasMessageContaining("Unable to resolve #{address.postcode_by_state} directive");
     }
 
+    @Test
+    void expressionWithProviderName() {
+        expressionShouldFailWithContaining("#{name}", "Unable to resolve #{name} directive");
+    }
+
+    @Test
+    void expressionWithForbiddenProvider() {
+        Faker withoutName = new Faker(fakeValuesService, context, c -> c != Name.class);
+
+        assertThatThrownBy(() -> withoutName.expression("#{name}"))
+            .hasMessageContaining("Unable to resolve #{name} directive");
+        // faker.resolve(key) passes the faker as the current object too
+        assertThatThrownBy(() -> fakeValuesService.resolveExpression("#{name}", withoutName, withoutName, context))
+            .hasMessageContaining("Unable to resolve #{name} directive");
+    }
+
+    @Test
+    void expressionReturningProvider() {
+        assertThat(faker.expression("#{compass.compassPoint 'CARDINAL'}")).startsWith("Compass(");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{displayName}", "#{display_name}"})
+    void currentProviderMethodReturningProvider(String expression) {
+        class Custom extends AbstractProvider<BaseProviders> {
+            private Custom(BaseProviders faker) {
+                super(faker);
+            }
+
+            public Name displayName() {
+                return faker.name();
+            }
+        }
+
+        assertThat(fakeValuesService.resolveExpression(expression, new Custom(faker), faker, context)).startsWith("Name(");
+    }
+
     // equals, hashCode and toString are not listed: BaseFaker/AbstractProvider override them, so they stay resolvable
     @ParameterizedTest
     @ValueSource(strings = {

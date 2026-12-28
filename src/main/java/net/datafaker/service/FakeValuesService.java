@@ -1109,7 +1109,13 @@ public class FakeValuesService {
             return null;
         }
         final MethodAndCoercedArgs accessor = retrieveMethodAccessor(obj, directive, args);
-        return accessor == null ? NULL_VALUE : new MethodAndCoercedArgsResolver(accessor, obj);
+        if (accessor == null) {
+            return NULL_VALUE;
+        }
+        // #{name} is only a provider, without a method to call
+        final boolean isProvider = obj instanceof ProviderRegistration
+            && AbstractProvider.class.isAssignableFrom(accessor.method().getReturnType());
+        return isProvider ? NULL_VALUE : new MethodAndCoercedArgsResolver(accessor, obj);
     }
 
     /**
