@@ -38,6 +38,7 @@ import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -681,6 +682,12 @@ class FakeValuesServiceTest {
     void expressionWithTooDeepPath() {
         expressionShouldFailWithContaining("#{name.first_name.foo}",
             "Unable to resolve #{name.first_name.foo} directive");
+    }
+
+    @Test
+    void expressionWithSectionName() {
+        assertThatThrownBy(() -> fail("Returned " + faker.expression("#{address.postcode_by_state}")))
+            .hasMessageContaining("Unable to resolve #{address.postcode_by_state} directive");
     }
 
     // equals, hashCode and toString are not listed: BaseFaker/AbstractProvider override them, so they stay resolvable

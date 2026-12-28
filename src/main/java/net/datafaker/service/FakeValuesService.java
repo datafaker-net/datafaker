@@ -271,7 +271,7 @@ public class FakeValuesService {
 
     @Nullable
     private String asString(@Nullable Object o, FakerContext context, @Nullable String defaultIfNull) {
-        if (o == null) return defaultIfNull;
+        if (o == null || o instanceof Map) return defaultIfNull;
         if (o instanceof WeightedYamlValues weighted) {
             o = weighted.select(context.getRandomService());
         }
