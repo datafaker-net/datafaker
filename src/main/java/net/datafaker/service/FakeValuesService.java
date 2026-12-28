@@ -793,7 +793,7 @@ public class FakeValuesService {
             String directive = expression.substring(0, j);
             while (j < length && Character.isWhitespace(expression.charAt(j))) j++;
             String arguments = j == length ? "" : expression.substring(j);
-            resolved = resExp(directive, splitArguments(arguments), current, root, context, locale, expression, resolvers);
+            resolved = resExp(directive, splitArguments(arguments, expression), current, root, context, locale, expression, resolvers);
         }
         if (resolved == null) {
             throw new RuntimeException("Unable to resolve #{" + expression + "} directive for FakerContext " + context + ".");
@@ -809,7 +809,7 @@ public class FakeValuesService {
             : resolveExpression(Objects.toString(value), current, root, context);
     }
 
-    private String[] splitArguments(String arguments) {
+    private String[] splitArguments(String arguments, String expression) {
         final int length;
         if (arguments == null || (length = arguments.length()) == 0) {
             return EMPTY_ARRAY;
@@ -828,10 +828,16 @@ public class FakeValuesService {
                     if ((cnt & 1) == 1) {
                         result.add(arguments.substring(start, i - 1).replace("''", "'"));
                         argsStarted = false;
+                        i--; // the character after the closing quote is not checked yet
                     }
-                } else if (arguments.charAt(i) == '\'') {
-                    argsStarted = true;
-                    start = i + 1;
+                } else {
+                    final char c = arguments.charAt(i);
+                    if (c == '\'') {
+                        argsStarted = true;
+                        start = i + 1;
+                    } else if (c != ',' && !Character.isWhitespace(c)) {
+                        throw new IllegalArgumentException("Arguments must be in single quotes: #{" + expression + "}");
+                    }
                 }
             }
             return result.toArray(EMPTY_ARRAY);
