@@ -9,9 +9,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -85,25 +88,26 @@ class UniqueTest {
     }
 
     @Test
-    void returnsDifferentValuesToConcurrentThreads() throws Exception {
-        CyclicBarrier bothPicking = new CyclicBarrier(2);
-        faker = new BaseFaker(new Locale("test"), new RandomService() {
-            @Override
-            public int nextInt(int min, int max) {
-                try {
-                    bothPicking.await(200, TimeUnit.MILLISECONDS);
-                } catch (Exception expected) {
-                    // the other thread is locked out
-                }
-                return min;
-            }
-        });
+    void concurrentThreadsTakeDifferentValues(@TempDir Path tempDir) throws Exception {
+        List<Integer> values = IntStream.range(0, 1000).boxed().toList();
+        Path file = Files.writeString(tempDir.resolve("custom.yml"), "en: {faker: {unique: {many: " + values + "}}}");
+        faker = new BaseFaker(Locale.ENGLISH);
+        faker.addPath(Locale.ENGLISH, file);
 
-        FutureTask<String> other = new FutureTask<>(() -> faker.unique().fetchFromYaml("unique.values"));
-        new Thread(other).start();
-        String value = faker.unique().fetchFromYaml("unique.values");
+        // the number of values must be a multiple of the number of threads, otherwise the last ones wait forever
+        int threads = 5;
+        CyclicBarrier sameMoment = new CyclicBarrier(threads);
+        Queue<String> taken = new ConcurrentLinkedQueue<>();
+        Callable<Boolean> takeOne = () -> {
+            sameMoment.await();
+            return taken.add(faker.unique().fetchFromYaml("unique.many"));
+        };
 
-        assertThat(other.get()).isNotEqualTo(value);
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        executor.invokeAll(Collections.nCopies(values.size(), takeOne));
+        executor.shutdown();
+
+        assertThat(taken).hasSize(values.size()).doesNotHaveDuplicates();
     }
 
     @Test
