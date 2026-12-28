@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -176,6 +177,63 @@ class FakeValuesServiceTest {
         assertThat(custom.expression("#{numeric_values.enabled}")).isEqualTo("true");
         assertThat(custom.expression("#{numeric_values.several}")).isEqualTo("7");
         assertThat(custom.fakeValuesService().fetchString("numeric_values.several", custom.getContext())).isEqualTo("7");
+    }
+
+    @Test
+    void customYamlExtendsSection(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                commerce:
+                  product_name:
+                    adjective: [Custom]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, addition);
+
+        // material and product are not in the custom file, so they come from the bundled one
+        assertThat(custom.commerce().productName()).startsWith("Custom ");
+        // other fakers still see the bundled adjectives
+        assertThat(new Faker(Locale.ENGLISH).commerce().productName()).doesNotStartWith("Custom ");
+    }
+
+    @Test
+    void customYamlWithNumericKeys(@TempDir Path tempDir) throws IOException {
+        Path first = Files.writeString(tempDir.resolve("first.yml"), """
+            en:
+              faker:
+                custom_values:
+                  numbers:
+                    1: one
+            """);
+        Path second = Files.writeString(tempDir.resolve("second.yml"), """
+            en:
+              faker:
+                custom_values:
+                  numbers:
+                    2: two
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, first);
+        custom.addPath(Locale.ENGLISH, second);
+
+        Object numbers = custom.fakeValuesService().fetchObject("custom_values.numbers", custom.getContext());
+        assertThat(numbers).isEqualTo(Map.of(1, "one", 2, "two"));
+    }
+
+    @Test
+    void customYamlWithEmptySection(@TempDir Path tempDir) throws IOException {
+        String yaml = """
+            en:
+              faker:
+                custom_values: {}
+            """;
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, Files.writeString(tempDir.resolve("first.yml"), yaml));
+        custom.addPath(Locale.ENGLISH, Files.writeString(tempDir.resolve("second.yml"), yaml));
+
+        Object section = custom.fakeValuesService().fetchObject("custom_values", custom.getContext());
+        assertThat(section).isEqualTo(Map.of());
     }
 
     @Test
