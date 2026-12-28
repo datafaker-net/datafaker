@@ -685,6 +685,11 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void expressionWithNonProviderClass() {
+        expressionShouldFailWithContaining("#{RandomService.nextInt}", "Unable to resolve #{RandomService.nextInt} directive");
+    }
+
+    @Test
     void expressionWithSectionName() {
         assertThatThrownBy(() -> fail("Returned " + faker.expression("#{address.postcode_by_state}")))
             .hasMessageContaining("Unable to resolve #{address.postcode_by_state} directive");
