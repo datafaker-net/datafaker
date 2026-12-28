@@ -706,6 +706,13 @@ class FakeValuesServiceTest {
             "Unable to resolve #{Number.number_between 'x','y'} directive");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"5", "5,8", "5,8,true", "'5'x,'8'"})
+    void expressionWithUnquotedArgs(String args) {
+        String expression = "#{credentials.password " + args + "}";
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes: " + expression);
+    }
+
     @RepeatedTest(10)
     void futureDateExpression() {
         Instant now = Instant.now();
