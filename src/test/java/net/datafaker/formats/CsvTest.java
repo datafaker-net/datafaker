@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Random;
+import java.util.StringJoiner;
 
 import static net.datafaker.transformations.Field.field;
 import static net.datafaker.transformations.Transformer.LINE_SEPARATOR;
@@ -113,6 +116,25 @@ class CsvTest {
                 + "1,true,\"Dwight\",\"The, \"\"fabulous\"\" artist'\"";
 
         assertThat(csv).isEqualTo(expected);
+    }
+
+    @Test
+    void quotesOtherObjectsThatWouldBreakTheRow() {
+        Schema<Object, ?> schema = Schema.of(
+            field("List", () -> List.of("a", "b")),
+            field("Separator", () -> ','),
+            field("Quote", () -> '"'),
+            field("Lines", () -> new StringJoiner("\n").add("x").add("y")),
+            field("Carriage return", () -> new StringJoiner("\r").add("x").add("y")),
+            field("Date", () -> LocalDate.of(2026, 1, 31)),
+            field("Decimal", () -> 1.5),
+            field("Null", () -> null)
+        );
+        CsvTransformer<Object> transformer =
+            CsvTransformer.builder().header(false).separator(",").build();
+
+        assertThat(transformer.generate(schema, 1))
+            .isEqualTo("\"[a, b]\",\",\",\"\"\"\",\"x\ny\",\"x\ry\",2026-01-31,1.5,null");
     }
 
     @Test
