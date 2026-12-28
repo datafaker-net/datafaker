@@ -897,7 +897,7 @@ public class FakeValuesService {
             final char c = expression.charAt(i);
             if (isExpression) {
                 if (c == '}' && (quoteCnt & 1) == 0) {
-                    list.add(expression.substring(start, i));
+                    list.add(expression.substring(start, i).strip());
                     start = i + 1;
                     isExpression = false;
                 } else if (c == '\'') {

@@ -726,6 +726,12 @@ class FakeValuesServiceTest {
         expressionShouldFailWithContaining(expression, "Arguments must be in single quotes: " + expression);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"#{numerify '###' }", "#{ numerify '###'}"})
+    void expressionWithSpaceInsideBraces(String expression) {
+        assertThat(faker.expression(expression)).matches("[0-9]{3}");
+    }
+
     @Test
     void expressionWithMissingClosingQuote() {
         String expression = "#{letterify '???','true}";
