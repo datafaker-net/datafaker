@@ -46,6 +46,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -683,6 +684,13 @@ public class FakeValuesService {
      * Generates csv based on input.
      */
     public String csv(String delimiter, char quote, boolean withHeader, int limit, String... columnExpressions) {
+        return csv(delimiter, quote, withHeader, limit, UnaryOperator.identity(), columnExpressions);
+    }
+
+    /**
+     * Generates csv based on input. Column values are evaluated before they are quoted and escaped.
+     */
+    public String csv(String delimiter, char quote, boolean withHeader, int limit, UnaryOperator<String> evaluator, String... columnExpressions) {
         if ((columnExpressions.length & 1) == 1) {
             throw new IllegalArgumentException("Total number of column names and column values should be even (received %s columns: %s)".formatted(
                 columnExpressions.length, Arrays.toString(columnExpressions)));
@@ -690,7 +698,7 @@ public class FakeValuesService {
         Field<String, String>[] fields = new Field[columnExpressions.length >> 1];
         for (int i = 0; i < columnExpressions.length; i += 2) {
             final int index = i;
-            fields[i >> 1] = Field.field(columnExpressions[index], () -> columnExpressions[index + 1]);
+            fields[i >> 1] = Field.field(columnExpressions[index], () -> evaluator.apply(columnExpressions[index + 1]));
         }
         Schema<String, String> schema = Schema.of(fields);
         return CsvTransformer.<String>builder().separator(delimiter).quote(quote).header(withHeader)
