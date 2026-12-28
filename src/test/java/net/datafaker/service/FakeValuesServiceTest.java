@@ -720,16 +720,16 @@ class FakeValuesServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"5", "5,8", "5,8,true", "'5'x,'8'"})
-    void expressionWithUnquotedArgs(String args) {
+    @ValueSource(strings = {"5", "5,8", "5,8,true", "'5'x,'8'", "'5' '8'", "'5',,'8'", ",'5'", "'5',"})
+    void expressionWithMalformedArgs(String args) {
         String expression = "#{credentials.password " + args + "}";
-        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes: " + expression);
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes and separated by a comma: " + expression);
     }
 
     @Test
     void expressionWithMissingClosingQuote() {
         String expression = "#{letterify '???','true}";
-        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes: " + expression);
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes and separated by a comma: " + expression);
     }
 
     @Test
