@@ -840,6 +840,9 @@ public class FakeValuesService {
                     }
                 }
             }
+            if (argsStarted) {
+                throw new IllegalArgumentException("Arguments must be in single quotes: #{" + expression + "}");
+            }
             return result.toArray(EMPTY_ARRAY);
         });
     }

@@ -719,6 +719,12 @@ class FakeValuesServiceTest {
         expressionShouldFailWithContaining(expression, "Arguments must be in single quotes: " + expression);
     }
 
+    @Test
+    void expressionWithMissingClosingQuote() {
+        String expression = "#{letterify '???','true}";
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes: " + expression);
+    }
+
     @RepeatedTest(10)
     void futureDateExpression() {
         Instant now = Instant.now();
