@@ -9,6 +9,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -79,6 +85,29 @@ class UniqueTest {
         assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("theSameValue");
         assertThatThrownBy(() -> faker.unique().fetchFromYaml(key))
             .hasMessage("All possible values have been generated for key unique.duplicates under locale en");
+    }
+
+    @Test
+    void concurrentThreadsTakeDifferentValues(@TempDir Path tempDir) throws Exception {
+        List<Integer> values = IntStream.range(0, 1000).boxed().toList();
+        Path file = Files.writeString(tempDir.resolve("custom.yml"), "en: {faker: {unique: {many: " + values + "}}}");
+        faker = new BaseFaker(Locale.ENGLISH);
+        faker.addPath(Locale.ENGLISH, file);
+
+        // the number of values must be a multiple of the number of threads, otherwise the last ones wait forever
+        int threads = 5;
+        CyclicBarrier sameMoment = new CyclicBarrier(threads);
+        Queue<String> taken = new ConcurrentLinkedQueue<>();
+        Callable<Boolean> takeOne = () -> {
+            sameMoment.await();
+            return taken.add(faker.unique().fetchFromYaml("unique.many"));
+        };
+
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        executor.invokeAll(Collections.nCopies(values.size(), takeOne));
+        executor.shutdown();
+
+        assertThat(taken).hasSize(values.size()).doesNotHaveDuplicates();
     }
 
     @Test

@@ -1,6 +1,8 @@
 package net.datafaker.providers.base;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Collectors;
 
 /**
@@ -12,7 +14,7 @@ import java.util.stream.Collectors;
  */
 public class Unique extends AbstractProvider<BaseProviders> {
 
-    private final Map<Locale, Map<String, List<String>>> valuesByKeyAndLocale = new HashMap<>();
+    private final Map<Locale, Map<String, Queue<String>>> valuesByKeyAndLocale = new ConcurrentHashMap<>();
 
     public Unique(BaseProviders faker) {
         super(faker);
@@ -24,6 +26,8 @@ public class Unique extends AbstractProvider<BaseProviders> {
      * <p>
      * Since unique values are tracked by both the key and the locale, manually changing the locale could cause
      * this method to return the same value for a given key if there is not a separate locale for the given key.
+     * <p>
+     * This method is thread-safe: threads sharing a faker instance never get the same value for a key and locale.
      *
      * @param key the key of the values to fetch from the YAML files
      * @return a unique random value based on {@code key} and the current locale
@@ -34,32 +38,28 @@ public class Unique extends AbstractProvider<BaseProviders> {
     public String fetchFromYaml(String key) {
         Locale locale = faker.getContext().getLocale();
 
-        Map<String, List<String>> valuesByKey = valuesByKeyAndLocale.getOrDefault(locale, new HashMap<>());
-        List<String> values = valuesByKey.get(key);
+        String value = valuesByKeyAndLocale
+            .computeIfAbsent(locale, l -> new ConcurrentHashMap<>())
+            .computeIfAbsent(key, this::shuffledValues)
+            .poll();
 
-        if (values == null) {
-            values = fetchValues(key);
-        }
-
-        if (values.isEmpty()) {
+        if (value == null) {
             throw new NoSuchElementException("All possible values have been generated for key %s under locale %s".formatted(
                 key,
                 locale));
         }
 
-        int index = faker.random().nextInt(0, values.size() - 1);
-        String value = removeAtIndex(values, index);
-
-        valuesByKey.put(key, values);
-        valuesByKeyAndLocale.put(locale, valuesByKey);
-
         return value;
     }
 
-    private String removeAtIndex(List<String> values, int index) {
-        int lastIndex = values.size() - 1;
-        Collections.swap(values, index, lastIndex);
-        return values.remove(lastIndex);
+    private Queue<String> shuffledValues(String key) {
+        List<String> values = fetchValues(key);
+        // same order as picking the values one by one
+        for (int i = values.size() - 1; i >= 0; i--) {
+            Collections.swap(values, i, faker.random().nextInt(0, i));
+        }
+        Collections.reverse(values);
+        return new ConcurrentLinkedQueue<>(values);
     }
 
     private List<String> fetchValues(String key) {
