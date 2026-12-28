@@ -125,6 +125,7 @@ class CsvTest {
             field("Separator", () -> ','),
             field("Quote", () -> '"'),
             field("Lines", () -> new StringJoiner("\n").add("x").add("y")),
+            field("Carriage return", () -> new StringJoiner("\r").add("x").add("y")),
             field("Date", () -> LocalDate.of(2026, 1, 31)),
             field("Decimal", () -> 1.5),
             field("Null", () -> null)
@@ -133,7 +134,7 @@ class CsvTest {
             CsvTransformer.builder().header(false).separator(",").build();
 
         assertThat(transformer.generate(schema, 1))
-            .isEqualTo("\"[a, b]\",\",\",\"\"\"\",\"x\ny\",2026-01-31,1.5,null");
+            .isEqualTo("\"[a, b]\",\",\",\"\"\"\",\"x\ny\",\"x\ry\",2026-01-31,1.5,null");
     }
 
     @Test
