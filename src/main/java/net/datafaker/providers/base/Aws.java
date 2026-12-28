@@ -26,7 +26,7 @@ public class Aws extends AbstractProvider<BaseProviders> {
     }
 
     public String accountId() {
-        return faker.numerify("############");
+        return faker.number().digits(12);
     }
 
     public String acmARN() {
