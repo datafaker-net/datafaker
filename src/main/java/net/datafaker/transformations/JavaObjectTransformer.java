@@ -85,6 +85,10 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         Field[] targets = new Field[fields.length];
         for (int i = 0; i < fields.length; i++) {
             targets[i] = declaredFields.get(fields[i].getName());
+            if (targets[i] == null) {
+                throw new IllegalArgumentException(
+                    "Field '%s' not found in class %s".formatted(fields[i].getName(), type.getName()));
+            }
             targets[i].setAccessible(true);
         }
         return target -> {
