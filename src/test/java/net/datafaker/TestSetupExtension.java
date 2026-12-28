@@ -43,7 +43,7 @@ public class TestSetupExtension implements BeforeAllCallback, AfterAllCallback, 
     context.getStore(namespace).put("test-id", testId);
     context.getStore(namespace).put("original-thread-name", Thread.currentThread().getName());
 
-    Thread.currentThread().setName("%s.%s#%d#".formatted(context.getRequiredTestClass().getSimpleName(), context.getRequiredTestMethod().getName(), testId));
+    Thread.currentThread().setName("%s.%s#%s#".formatted(context.getRequiredTestClass().getSimpleName(), context.getRequiredTestMethod().getName(), testId));
 
     Logger.getLogger(context.getRequiredTestClass().getName()).fine(() -> "starting %s (%s)...".formatted(context.getDisplayName(), memory()));
     ThreadLocalLogHandler.start();

@@ -1,5 +1,7 @@
 package net.datafaker.idnumbers;
 
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Locale;
@@ -33,8 +35,9 @@ class FrenchIdNumberTest {
     void controlKey() {
         int controlKey = new Random().nextInt(1, 97);
         long factorNumber = new Random().nextLong(0, 99999999999L);
-        long basePart = 97 * factorNumber + (97 - controlKey);
-        assertThat(frenchIdNumber.controlKey("%013d".formatted(basePart))).isEqualTo("%02d".formatted(controlKey));
+        String basePart = format(ROOT, "%013d", 97 * factorNumber + (97 - controlKey));
+        String expectedControlKey = format(ROOT, "%02d", controlKey);
+        assertThat(frenchIdNumber.controlKey(basePart)).isEqualTo(expectedControlKey);
     }
 
     @RepeatedTest(100)

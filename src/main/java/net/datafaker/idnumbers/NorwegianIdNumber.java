@@ -8,6 +8,8 @@ import net.datafaker.providers.base.PersonIdNumber.Gender;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.gender;
 
@@ -52,7 +54,7 @@ public class NorwegianIdNumber implements IdNumberGenerator {
             basePart = basePart(faker, birthday, gender);
             checksum = checksum(basePart);
         } while (checksum < 0);
-        String idNumber = "%s%02d".formatted(basePart, checksum);
+        String idNumber = format(ROOT, "%s%02d", basePart, checksum);
         return new PersonIdNumber(idNumber, birthday, gender);
     }
 
@@ -61,7 +63,7 @@ public class NorwegianIdNumber implements IdNumberGenerator {
         String valid = generateValid(faker);
         String basePart = valid.substring(0, valid.length() - 2);
         int invalidChecksum = (checksum(basePart) + 1) % 100;
-        return "%s%02d".formatted(basePart, invalidChecksum);
+        return format(ROOT, "%s%02d", basePart, invalidChecksum);
     }
 
     String basePart(BaseProviders faker, LocalDate birthday, Gender gender) {
@@ -69,7 +71,7 @@ public class NorwegianIdNumber implements IdNumberGenerator {
         int sequenceNumber = generateSequenceNumber(faker, birthday.getYear());
         int genderDigit = genderDigit(faker, gender);
 
-        return "%s%02d%s".formatted(birthdayDigits, sequenceNumber, genderDigit);
+        return format(ROOT, "%s%02d%s", birthdayDigits, sequenceNumber, genderDigit);
     }
 
     /**

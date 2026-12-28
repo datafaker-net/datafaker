@@ -8,6 +8,8 @@ import net.datafaker.providers.base.PersonIdNumber.Gender;
 import java.time.LocalDate;
 import java.util.List;
 
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.digitAt;
 import static net.datafaker.idnumbers.Utils.gender;
@@ -48,18 +50,18 @@ public class MacedonianIdNumber implements IdNumberGenerator {
     }
 
     private String dd(LocalDate bd) {
-        return "%02d".formatted(bd.getDayOfMonth());
+        return format(ROOT, "%02d", bd.getDayOfMonth());
     }
 
     private String mm(LocalDate bd) {
-        return "%02d".formatted(bd.getMonthValue());
+        return format(ROOT, "%02d", bd.getMonthValue());
     }
 
     /**
      * last three digits of the year of birth
      */
     private String yyy(LocalDate bd) {
-        return "%03d".formatted(bd.getYear() % 1000);
+        return format(ROOT, "%03d", bd.getYear() % 1000);
     }
 
     /**
@@ -79,7 +81,7 @@ public class MacedonianIdNumber implements IdNumberGenerator {
             case FEMALE -> faker.number().numberBetween(500, 1000);
             case MALE -> faker.number().numberBetween(0, 500);
         };
-        return "%03d".formatted(ordinal);
+        return format(ROOT, "%03d", ordinal);
     }
 
     int checksum(String text) {
