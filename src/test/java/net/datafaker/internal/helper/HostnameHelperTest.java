@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.net.IDN;
 import java.net.URI;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -59,6 +60,33 @@ class HostnameHelperTest {
         String result = HostnameHelper.toAsciiHostnameLabel(longInput, Locale.ROOT);
         assertThat(result).hasSizeLessThanOrEqualTo(63);
         assertThat(result).matches(RFC_1123_LABEL_PATTERN);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Иван-Петров,иван-петров",
+        "Рога и Копыта,рогаикопыта",
+        "Dr. Müller & Söhne,drmüllersöhne",
+        "กรุงเทพ,กรุงเทพ",
+        "עמית-Smith,עמית",
+    })
+    void nonAsciiLabelCanBeDecoded(String input, String expected) {
+        String result = HostnameHelper.toAsciiHostnameLabel(input, Locale.ROOT);
+        assertThat(result).matches(RFC_1123_LABEL_PATTERN).startsWith("xn--");
+        assertThat(IDN.toUnicode(result)).isEqualTo(expected);
+    }
+
+    @Test
+    void longNonAsciiLabelCanBeDecoded() {
+        String result = HostnameHelper.toAsciiHostnameLabel("я".repeat(100), Locale.ROOT);
+        assertThat(result).matches(RFC_1123_LABEL_PATTERN);
+        assertThat(IDN.toUnicode(result)).matches("я+");
+    }
+
+    @Test
+    void encodedLabelIsLeftUnchanged() {
+        String encoded = HostnameHelper.toAsciiHostnameLabel("Иван-Петров", Locale.ROOT);
+        assertThat(HostnameHelper.toAsciiHostnameLabel(encoded, Locale.ROOT)).isEqualTo(encoded);
     }
 
     @Test
