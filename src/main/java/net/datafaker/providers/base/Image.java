@@ -161,7 +161,7 @@ public class Image extends AbstractProvider<BaseProviders> {
 
     private String generateBase64VectorImage(ImageType imageType, int width, int height) {
         StringBuilder svg = new StringBuilder();
-        svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"").append(DEFAULT_WIDTH).append("\" height=\"").append(DEFAULT_HEIGHT).append("\">");
+        svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"").append(width).append("\" height=\"").append(height).append("\">");
 
         int boxSize = Math.max(1, width / 8);
 
