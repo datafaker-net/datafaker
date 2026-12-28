@@ -1360,7 +1360,7 @@ public class FakeValuesService {
                 return Byte.valueOf(arg);
             } else if (Short.class == toType) {
                 return Short.valueOf(arg);
-            } else if (CharSequence.class.isAssignableFrom(toType)) {
+            } else if (toType == Object.class || CharSequence.class.isAssignableFrom(toType)) {
                 return arg;
             } else if (BigDecimal.class.isAssignableFrom(toType)) {
                 return new BigDecimal(arg);
