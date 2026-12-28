@@ -826,6 +826,7 @@ public class FakeValuesService {
             List<String> result = new ArrayList<>();
             int start = 0;
             boolean argsStarted = false;
+            boolean argExpected = true;
             for (int i = 0; i < length; i++) {
                 if (argsStarted) {
                     int cnt = 0;
@@ -840,16 +841,19 @@ public class FakeValuesService {
                     }
                 } else {
                     final char c = arguments.charAt(i);
-                    if (c == '\'') {
+                    if (c == '\'' && argExpected) {
                         argsStarted = true;
+                        argExpected = false;
                         start = i + 1;
-                    } else if (c != ',' && !Character.isWhitespace(c)) {
-                        throw new IllegalArgumentException("Arguments must be in single quotes: #{" + expression + "}");
+                    } else if (c == ',' && !argExpected) {
+                        argExpected = true;
+                    } else if (!Character.isWhitespace(c)) {
+                        throw new IllegalArgumentException("Arguments must be in single quotes and separated by a comma: #{" + expression + "}");
                     }
                 }
             }
-            if (argsStarted) {
-                throw new IllegalArgumentException("Arguments must be in single quotes: #{" + expression + "}");
+            if (argsStarted || argExpected) {
+                throw new IllegalArgumentException("Arguments must be in single quotes and separated by a comma: #{" + expression + "}");
             }
             return result.toArray(EMPTY_ARRAY);
         });
