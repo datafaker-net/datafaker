@@ -1329,7 +1329,7 @@ public class FakeValuesService {
                 }
                 return arg.length() == 1 ? arg.charAt(0) : COERCION_FAILED;
             } else if (Boolean.class == toType) {
-                return Boolean.valueOf(arg);
+                return "true".equalsIgnoreCase(arg) || "false".equalsIgnoreCase(arg) ? Boolean.valueOf(arg) : COERCION_FAILED;
             } else if (Integer.class == toType) {
                 return Integer.valueOf(arg);
             } else if (Long.class == toType) {
