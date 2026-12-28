@@ -732,6 +732,12 @@ class FakeValuesServiceTest {
         expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
     }
 
+    @Test
+    void csvWithoutFakerKeepsExpressions() {
+        assertThat(fakeValuesService.csv(1, "name", "#{Name.first_name}"))
+            .isEqualTo("\"name\"" + System.lineSeparator() + "\"#{Name.first_name}\"");
+    }
+
     @RepeatedTest(10)
     void futureDateExpression() {
         Instant now = Instant.now();

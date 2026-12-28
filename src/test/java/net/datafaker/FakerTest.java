@@ -240,6 +240,51 @@ class FakerTest {
         assertThat(numberOfLinesShort).isEqualTo(limit + 1); // + header
     }
 
+    @Test
+    void csvExpressionWithSingleQuoteAsQuote() {
+        // The csv quotes must not change the quotes around the arguments of the nested expression.
+        assertThat(faker.expression("#{csv ',','''','false','1','code','#{numerify ''###''}'}"))
+            .matches("'[0-9]{3}'");
+    }
+
+    @Test
+    void csvExpressionEscapesQuoteInGeneratedValue() {
+        assertThat(faker.expression("#{csv ',','''','false','1','name','#{regexify ''O''''Brien''}'}"))
+            .isEqualTo("'O''Brien'");
+    }
+
+    @Test
+    void shortCsvExpressionWithNestedArguments() {
+        assertThat(faker.expression("#{csv '1','code','#{numerify ''###''}'}"))
+            .matches("\"code\"\\R\"[0-9]{3}\"");
+    }
+
+    @Test
+    void csvExpressionGeneratesNewValuePerRow() {
+        String csv = faker.expression("#{csv ',','\"','false','10','code','#{numerify ''######''}'}");
+
+        assertThat(csv.lines().distinct()).hasSizeGreaterThan(1);
+    }
+
+    @Test
+    void csvExpressionWithSeveralColumnsWithArguments() {
+        assertThat(faker.expression("#{csv ',','''','false','1','code','#{numerify ''###''}','letters','#{letterify ''???''}'}"))
+            .matches("'[0-9]{3}','[a-z]{3}'");
+    }
+
+    @Test
+    void csvExpressionIsSameForSameSeed() {
+        String expression = "#{csv '10','code','#{numerify ''######''}','name','#{Name.first_name}'}";
+
+        assertThat(new Faker(new Random(1)).expression(expression))
+            .isEqualTo(new Faker(new Random(1)).expression(expression));
+    }
+
+    @Test
+    void csvEvaluatesColumnExpressions() {
+        assertThat(faker.csv(1, "code", "#{numerify '###'}")).matches("\"code\"\\R\"[0-9]{3}\"");
+    }
+
     @RepeatedTest(100)
     void numberBetweenRepeated() {
         assertThat(faker.expression("#{number.number_between '1','10'}")).matches("[1-9](\\.[0-9]+)?");
