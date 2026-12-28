@@ -1,6 +1,8 @@
 package net.datafaker.providers.base;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Collectors;
 
 /**
@@ -12,7 +14,7 @@ import java.util.stream.Collectors;
  */
 public class Unique extends AbstractProvider<BaseProviders> {
 
-    private final Map<Locale, Map<String, List<String>>> valuesByKeyAndLocale = new HashMap<>();
+    private final Map<Locale, Map<String, Queue<String>>> valuesByKeyAndLocale = new ConcurrentHashMap<>();
 
     public Unique(BaseProviders faker) {
         super(faker);
@@ -33,35 +35,31 @@ public class Unique extends AbstractProvider<BaseProviders> {
      *                                files, or if all possible values found for {@code key} and current locale
      *                                have been returned
      */
-    public synchronized String fetchFromYaml(String key) {
+    public String fetchFromYaml(String key) {
         Locale locale = faker.getContext().getLocale();
 
-        Map<String, List<String>> valuesByKey = valuesByKeyAndLocale.getOrDefault(locale, new HashMap<>());
-        List<String> values = valuesByKey.get(key);
+        String value = valuesByKeyAndLocale
+            .computeIfAbsent(locale, l -> new ConcurrentHashMap<>())
+            .computeIfAbsent(key, this::shuffledValues)
+            .poll();
 
-        if (values == null) {
-            values = fetchValues(key);
-        }
-
-        if (values.isEmpty()) {
+        if (value == null) {
             throw new NoSuchElementException("All possible values have been generated for key %s under locale %s".formatted(
                 key,
                 locale));
         }
 
-        int index = faker.random().nextInt(0, values.size() - 1);
-        String value = removeAtIndex(values, index);
-
-        valuesByKey.put(key, values);
-        valuesByKeyAndLocale.put(locale, valuesByKey);
-
         return value;
     }
 
-    private String removeAtIndex(List<String> values, int index) {
-        int lastIndex = values.size() - 1;
-        Collections.swap(values, index, lastIndex);
-        return values.remove(lastIndex);
+    private Queue<String> shuffledValues(String key) {
+        List<String> values = fetchValues(key);
+        // same order as picking the values one by one
+        for (int i = values.size() - 1; i >= 0; i--) {
+            Collections.swap(values, i, faker.random().nextInt(0, i));
+        }
+        Collections.reverse(values);
+        return new ConcurrentLinkedQueue<>(values);
     }
 
     private List<String> fetchValues(String key) {
