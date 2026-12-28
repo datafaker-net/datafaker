@@ -1327,7 +1327,7 @@ public class FakeValuesService {
                 if (arg == null) {
                     return null;
                 }
-                return arg.isEmpty() ? COERCION_FAILED : arg.charAt(0);
+                return arg.length() == 1 ? arg.charAt(0) : COERCION_FAILED;
             } else if (Boolean.class == toType) {
                 return Boolean.valueOf(arg);
             } else if (Integer.class == toType) {
