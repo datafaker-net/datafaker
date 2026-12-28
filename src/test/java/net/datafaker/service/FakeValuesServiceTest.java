@@ -677,6 +677,12 @@ class FakeValuesServiceTest {
             "Unable to resolve #{Name.nonExistentMethod} directive");
     }
 
+    @Test
+    void expressionWithTooDeepPath() {
+        expressionShouldFailWithContaining("#{name.first_name.foo}",
+            "Unable to resolve #{name.first_name.foo} directive");
+    }
+
     // equals, hashCode and toString are not listed: BaseFaker/AbstractProvider override them, so they stay resolvable
     @ParameterizedTest
     @ValueSource(strings = {

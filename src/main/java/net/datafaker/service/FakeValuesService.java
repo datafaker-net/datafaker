@@ -329,8 +329,10 @@ public class FakeValuesService {
                 String currentPath = path[p];
                 if (currentValue instanceof Map<?, ?> map) {
                     currentValue = map.get(currentPath);
+                } else if (currentValue instanceof FakeValuesInterface values) {
+                    currentValue = values.get(currentPath);
                 } else {
-                    currentValue = ((FakeValuesInterface) currentValue).get(currentPath);
+                    currentValue = null;
                 }
             }
             if (currentValue != null) {
