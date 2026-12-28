@@ -4,11 +4,15 @@ import net.datafaker.Faker;
 import net.datafaker.sequence.FakeSequence;
 import org.junit.jupiter.api.Test;
 
+import java.awt.geom.Point2D;
+import java.lang.reflect.InaccessibleObjectException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -258,11 +262,75 @@ public class JavaObjectTransformerTest {
     }
 
     @Test
+    void publicFieldOfJdkClass() {
+        Schema<Object, ?> schema = Schema.of(field("x", () -> 42.0));
+
+        Point2D.Double point = (Point2D.Double) new JavaObjectTransformer().apply(Point2D.Double.class, schema);
+
+        assertThat(point.x).isEqualTo(42.0);
+    }
+
+    @Test
     void unknownFieldNameIsReported() {
         Schema<Object, ?> schema = Schema.of(field("firstNam", () -> faker.name().firstName()));
 
         assertThatThrownBy(() -> new JavaObjectTransformer().apply(Person.class, schema))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Field 'firstNam' not found in class " + Person.class.getName());
+    }
+
+    @Test
+    void unknownFieldNameLeavesObjectUnchanged() {
+        Person person = new Person();
+        person.firstName = "Ann";
+        Schema<Object, ?> schema = Schema.of(
+            field("firstName", () -> "Bob"),
+            field("lastNam", () -> "Smith"));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(person, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Field 'lastNam' not found in class " + Person.class.getName());
+        assertThat(person.firstName).isEqualTo("Ann");
+    }
+
+    @Test
+    void inaccessibleFieldLeavesObjectUnchanged() {
+        Point2D.Double point = new Point2D.Double(1.0, 2.0);
+        Schema<Object, ?> schema = Schema.of(
+            field("x", () -> 42.0),
+            field("serialVersionUID", () -> 1L));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(point, schema))
+            .isInstanceOf(InaccessibleObjectException.class)
+            .hasMessageContaining("java.awt.geom.Point2D$Double.serialVersionUID");
+        assertThat(point.x).isEqualTo(1.0);
+    }
+
+    @Test
+    void newSchemaPerCallDoesNotExhaustMemory() throws Exception {
+        // A separate JVM allows a small heap and keeps an OutOfMemoryError away from other tests.
+        Process process = new ProcessBuilder(
+            Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            "-Xmx64m", "-cp", System.getProperty("java.class.path"), NewSchemaPerCall.class.getName())
+            .redirectErrorStream(true)
+            .start();
+        try {
+            assertThat(process.waitFor(60, TimeUnit.SECONDS)).as("finished in time").isTrue();
+            String output = new String(process.getInputStream().readAllBytes());
+            assertThat(process.exitValue()).as(output).isZero();
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
+    /** The payloads take about 500 MB in total. */
+    public static class NewSchemaPerCall {
+        public static void main(String[] args) {
+            JavaObjectTransformer transformer = new JavaObjectTransformer();
+            for (int i = 0; i < 5000; i++) {
+                byte[] payload = new byte[100_000];
+                transformer.apply(Contact.class, Schema.of(field("firstName", () -> "x" + payload.length)));
+            }
+        }
     }
 }

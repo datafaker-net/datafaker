@@ -11,15 +11,11 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import static java.util.Collections.synchronizedMap;
 
 public class JavaObjectTransformer implements Transformer<Object, Object> {
     private static final ClassValue<ConstructionPlan> PLANS = new ClassValue<>() {
@@ -39,7 +35,7 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
             Constructor<?>[] constructors = type.getConstructors();
             for (Constructor<?> constructor : constructors) {
                 if (constructor.getParameterCount() == 0) {
-                    return new ConstructionPlan(constructor, synchronizedMap(new IdentityHashMap<>()));
+                    return new ConstructionPlan(constructor, declaredFields(type));
                 }
             }
             if (constructors.length == 0) {
@@ -63,8 +59,8 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         }
 
         ConstructionPlan plan = PLANS.get(clazz);
-        Map<Schema<Object, ?>, Consumer<Object>> fieldWriters = plan.fieldWriters();
-        if (fieldWriters == null) {
+        Map<String, Field> declaredFields = plan.declaredFields();
+        if (declaredFields == null) {
             return getObject(schema, result, plan.constructor());
         }
         if (result == null) {
@@ -74,32 +70,30 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
                 throw new RuntimeException(e);
             }
         }
-        fieldWriters.computeIfAbsent(schema, key -> fieldWriter(clazz, key)).accept(result);
+        setFields(result, declaredFields, schema);
         return result;
     }
 
-    private static Consumer<Object> fieldWriter(Class<?> type, Schema<Object, ?> schema) {
-        net.datafaker.transformations.Field<Object, ?>[] fields = schema.getFields();
-        Map<String, Field> declaredFields = Stream.of(type.getDeclaredFields())
-            .collect(Collectors.toMap(Field::getName, Function.identity()));
-        Field[] targets = new Field[fields.length];
-        for (int i = 0; i < fields.length; i++) {
-            targets[i] = declaredFields.get(fields[i].getName());
-            if (targets[i] == null) {
+    private static Map<String, Field> declaredFields(Class<?> type) {
+        return Stream.of(type.getDeclaredFields()).collect(Collectors.toMap(Field::getName, Function.identity()));
+    }
+
+    private static void setFields(Object target, Map<String, Field> declaredFields, Schema<Object, ?> schema) {
+        for (net.datafaker.transformations.Field<Object, ?> field : schema.getFields()) {
+            Field declaredField = declaredFields.get(field.getName());
+            if (declaredField == null) {
                 throw new IllegalArgumentException(
-                    "Field '%s' not found in class %s".formatted(fields[i].getName(), type.getName()));
+                    "Field '%s' not found in class %s".formatted(field.getName(), target.getClass().getName()));
             }
-            targets[i].setAccessible(true);
+            declaredField.setAccessible(true);
         }
-        return target -> {
-            for (int i = 0; i < fields.length; i++) {
-                try {
-                    targets[i].set(target, fields[i].transform(target));
-                } catch (IllegalAccessException e) {
-                    throw new RuntimeException("Failed to transform field " + fields[i], e);
-                }
+        for (net.datafaker.transformations.Field<Object, ?> field : schema.getFields()) {
+            try {
+                declaredFields.get(field.getName()).set(target, field.transform(target));
+            } catch (IllegalAccessException e) {
+                throw new RuntimeException("Failed to transform field " + field, e);
             }
-        };
+        }
     }
 
     @Override
@@ -172,6 +166,6 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
     }
 
     private record ConstructionPlan(Constructor<?> constructor,
-                                    @Nullable Map<Schema<Object, ?>, Consumer<Object>> fieldWriters) {
+                                    @Nullable Map<String, Field> declaredFields) {
     }
 }
