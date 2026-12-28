@@ -2,8 +2,12 @@ package net.datafaker.providers.base;
 
 import net.datafaker.service.RandomService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +62,23 @@ class UniqueTest {
         assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("theOnlyValue");
         assertThatThrownBy(() -> faker.unique().fetchFromYaml(key))
             .hasMessage("All possible values have been generated for key unique.single-value under locale test");
+    }
+
+    @Test
+    void returnsDuplicateValueOnce(@TempDir Path tempDir) throws IOException {
+        Path file = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                unique:
+                  duplicates: ["theSameValue", "theSameValue"]
+            """);
+        faker = new BaseFaker(Locale.ENGLISH);
+        faker.addPath(Locale.ENGLISH, file);
+        String key = "unique.duplicates";
+
+        assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("theSameValue");
+        assertThatThrownBy(() -> faker.unique().fetchFromYaml(key))
+            .hasMessage("All possible values have been generated for key unique.duplicates under locale en");
     }
 
     @Test
