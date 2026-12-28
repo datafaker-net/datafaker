@@ -169,26 +169,40 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
         return '"' + escape(text) + '"';
     }
 
+    /**
+     * Returns the same string if there is nothing to escape.
+     */
     private static String escape(String text) {
         final int length = text.length();
-        final StringBuilder sb = new StringBuilder(length);
+        StringBuilder sb = null;
         for (int i = 0; i < length; i++) {
-            char c = text.charAt(i);
-            switch (c) {
-                case '"' -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                default -> {
-                    if (Character.isISOControl(c) || c == 0x2028 || c == 0x2029) {
-                        sb.append("\\u").append(HexFormat.of().toHexDigits(c));
-                    } else {
-                        sb.append(c);
-                    }
+            final char c = text.charAt(i);
+            final String escaped = escape(c);
+            if (escaped != null) {
+                if (sb == null) {
+                    sb = new StringBuilder(length + escaped.length()).append(text, 0, i);
                 }
+                sb.append(escaped);
+            } else if (sb != null) {
+                sb.append(c);
             }
         }
-        return sb.toString();
+        return sb == null ? text : sb.toString();
+    }
+
+    /**
+     * Returns null if the character can stay as it is.
+     */
+    private static @Nullable String escape(char c) {
+        return switch (c) {
+            case '"' -> "\\\"";
+            case '\\' -> "\\\\";
+            case '\n' -> "\\n";
+            case '\r' -> "\\r";
+            case '\t' -> "\\t";
+            default -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029
+                ? "\\u" + HexFormat.of().toHexDigits(c)
+                : null;
+        };
     }
 }

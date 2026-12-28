@@ -14,11 +14,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.yaml.snakeyaml.Yaml;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -230,5 +232,36 @@ class YamlTest {
         Map<String, Object> result = new Yaml().load(yaml);
 
         assertThat(result).isEqualTo(Map.of("key", value, "list", List.of(value)));
+    }
+
+    @Test
+    void onlyNumbersAndBooleansAndDatesStayUnquoted() {
+        YamlTransformer<Object> transformer = new YamlTransformer<>();
+        Schema<Object, ?> schema = Schema.of(
+            field("number", () -> 1234),
+            field("text", () -> "01234"),
+            field("boolean", () -> true),
+            field("booleanText", () -> "true"),
+            field("date", () -> LocalDate.of(2026, 12, 26)),
+            field("dateText", () -> "2026-12-26"),
+            // any other object is written like its toString()
+            field("character", () -> '7'),
+            field("uuid", () -> new UUID(0, 1)),
+            field("mixed", () -> List.of(1234, "1234"))
+        );
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo(lines("""
+            number: 1234
+            text: "01234"
+            boolean: true
+            booleanText: "true"
+            date: 2026-12-26
+            dateText: "2026-12-26"
+            character: "7"
+            uuid: 00000000-0000-0000-0000-000000000001
+            mixed:
+              - 1234
+              - "1234"
+            """));
     }
 }
