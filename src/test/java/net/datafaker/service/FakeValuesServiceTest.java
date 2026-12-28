@@ -781,6 +781,13 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void expressionWithInvalidBooleanArg() {
+        // The second parameter of letterify is a boolean, so 'yes' must be rejected instead of being read as false.
+        String expression = "#{letterify '???','yes'}";
+        expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
+    }
+
+    @Test
     void expressionWithTooLongCharArg() {
         // The second parameter of templatify is a char, so '?!' must be rejected instead of being cut to '?'.
         String expression = "#{templatify '????','?!','1','2'}";
