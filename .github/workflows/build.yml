@@ -5,6 +5,10 @@ name: Java CI with Maven
 
 on:
   push:
+    paths-ignore:
+      - 'material/**'
+      - 'docs/**'
+      - '**.md'
     branches: [ main, 1.x ]
   pull_request:
     paths-ignore:
