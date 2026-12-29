@@ -83,7 +83,7 @@ class FakeStreamTest {
     }
 
     @ParameterizedTest
-    @ValueSource(doubles = {Long.MIN_VALUE, Integer.MIN_VALUE, -1, -0.3, 2, 3, Integer.MAX_VALUE, Double.MAX_VALUE, Double.NaN})
+    @ValueSource(doubles = {Long.MIN_VALUE, Integer.MIN_VALUE, -1, -0.3, 2, 3, Integer.MAX_VALUE, Double.MAX_VALUE, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
     void illegalNullRate(double nullRate) {
         assertThatThrownBy(
             () -> faker.stream()

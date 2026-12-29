@@ -113,7 +113,7 @@ class FakeCollectionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(doubles = {Long.MIN_VALUE, Integer.MIN_VALUE, -1, -0.3, 2, 3, Integer.MAX_VALUE, Double.MAX_VALUE, Double.NaN})
+    @ValueSource(doubles = {Long.MIN_VALUE, Integer.MIN_VALUE, -1, -0.3, 2, 3, Integer.MAX_VALUE, Double.MAX_VALUE, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
     void illegalNullRate(double nullRate) {
         assertThatThrownBy(
             () -> faker.collection()
@@ -123,6 +123,15 @@ class FakeCollectionTest {
                 .maxLen(5).build().get())
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Null rate should be between 0 and 1 (received: " + nullRate + ")");
+    }
+
+    @Test
+    void negativeZeroNullRateIsAccepted() {
+        assertThat(faker.collection()
+            .suppliers(() -> faker.name().firstName())
+            .nullRate(-0.0)
+            .minLen(1)
+            .maxLen(1).build()).isNotNull();
     }
 
     @Test
