@@ -294,6 +294,27 @@ class FakerTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json '#{regexify ''a\"b''}','x'}; {\"a\\\"b\": \"x\"}",
+        "#{jsona '-1','#{regexify ''a\"b''}','x'}; {\"a\\\"b\": \"x\"}"
+    })
+    void jsonExpressionEscapesGeneratedName(String expression, String expected) {
+        assertThat(faker.expression(expression)).isEqualTo(expected);
+    }
+
+    @Test
+    void csvExpressionEscapesGeneratedColumnName() {
+        assertThat(faker.expression("#{csv '1','#{regexify ''a\"b''}','x'}"))
+            .isEqualTo("\"a\"\"b\"" + System.lineSeparator() + "\"x\"");
+    }
+
+    @Test
+    void csvExpressionEvaluatesSeparator() {
+        assertThat(faker.expression("#{csv '#{options.option ''|''}','\"','false','1','a','x','b','y'}"))
+            .isEqualTo("\"x\"|\"y\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
         "#{json 'name'}; Total number of field names and field values should be even",
         "#{jsona '-1','name'}; Total number of field names and field values should be dividable by 3",
         "#{jsona 'x','name','a'}; For input string: \"x\"",
@@ -301,7 +322,6 @@ class FakerTest {
     })
     void invalidJsonExpression(String expression, String message) {
         assertThatThrownBy(() -> faker.expression(expression))
-            .rootCause()
             .hasMessageContaining(message);
     }
 
