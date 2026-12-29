@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
 
-    private static final Map<Character, String> ESCAPING_MAP = createEscapeMap();
+    private static final Map<Integer, String> ESCAPING_MAP = createEscapeMap();
     private static final int INDENTATION_STEP = 4;
 
     private final boolean pretty;
@@ -175,17 +175,32 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private String escape(String str) {
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < str.length(); i++) {
-            final char c = str.charAt(i);
-            if (c < 0x20 && c != '\t' && c != '\n' && c != '\r') {
-                throw new IllegalArgumentException("XML must not contain control character U+%04X".formatted((int) c));
+        int codePoint;
+        for (int i = 0; i < str.length(); i += Character.charCount(codePoint)) {
+            codePoint = str.codePointAt(i);
+            if (!isAllowed(codePoint)) {
+                throw new IllegalArgumentException("XML must not contain character U+%04X".formatted(codePoint));
             }
-            sb.append(ESCAPING_MAP.getOrDefault(c, String.valueOf(c)));
+            String escaped = ESCAPING_MAP.get(codePoint);
+            if (escaped == null) {
+                sb.appendCodePoint(codePoint);
+            } else {
+                sb.append(escaped);
+            }
         }
         return sb.toString();
     }
 
-    private static Map<Character, String> createEscapeMap() {
-        return Map.of('<', "&lt;", '>', "&gt;", '&', "&amp;", '\'', "&apos;", '"', "&quot;");
+    // see https://www.w3.org/TR/xml/#NT-Char
+    private static boolean isAllowed(int codePoint) {
+        if (codePoint < 0x20) {
+            return codePoint == '\t' || codePoint == '\n' || codePoint == '\r';
+        }
+        boolean unpairedSurrogate = codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE;
+        return !unpairedSurrogate && codePoint != 0xFFFE && codePoint != 0xFFFF;
+    }
+
+    private static Map<Integer, String> createEscapeMap() {
+        return Map.of((int) '<', "&lt;", (int) '>', "&gt;", (int) '&', "&amp;", (int) '\'', "&apos;", (int) '"', "&quot;");
     }
 }

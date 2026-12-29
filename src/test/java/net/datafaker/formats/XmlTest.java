@@ -252,11 +252,12 @@ class XmlTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"0000", "000B", "001F"})
-    void rejectsControlCharacters(String codePoint) {
+    @ValueSource(strings = {"0000", "0008", "000B", "000C", "000E", "001F",
+        "D800", "D83D", "DBFF", "DC00", "DE00", "DFFF", "FFFE", "FFFF"})
+    void rejectsCharactersNotAllowedInXml(String codePoint) {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
-        String value = "a" + (char) Integer.parseInt(codePoint, 16);
-        String expectedMessage = "XML must not contain control character U+" + codePoint;
+        String value = "a" + (char) Integer.parseInt(codePoint, 16) + "b";
+        String expectedMessage = "XML must not contain character U+" + codePoint;
         Schema<Object, Object> text = Schema.of(field("root", () -> value));
         Schema<Object, Object> attribute = Schema.of(compositeField("root", new Field[]{field("name", () -> value)}));
 
@@ -266,6 +267,26 @@ class XmlTest {
         assertThatThrownBy(() -> xmlTransformer.generate(attribute, 1))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage(expectedMessage);
+    }
+
+    @Test
+    void rejectsSurrogatesInWrongOrder() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("root", () -> "\uDE00\uD83D"));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML must not contain character U+DE00");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {'\t', '\n', '\r', ' ', 0x7F, 0x85, 0xD7FF, 0xE000, 0xFFFD, 0x10000, 0x1F600, 0x10FFFF})
+    void acceptsCharactersAllowedInXml(int codePoint) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        String value = "a" + Character.toString(codePoint) + "b";
+        Schema<Object, Object> schema = Schema.of(field("root", () -> value));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<root>" + value + "</root>");
     }
 
     @Test
