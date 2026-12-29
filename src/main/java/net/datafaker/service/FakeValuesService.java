@@ -40,7 +40,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -837,7 +836,16 @@ public class FakeValuesService {
                           @Nullable ProviderRegistration root, FakerContext context) {
         return resolver.resolved()
             ? (String) value
-            : resolveExpression(Objects.toString(value), current, root, context);
+            : resolveExpression(asText(value), current, root, context);
+    }
+
+    // arrays are printed like lists: [a, b]
+    private static String asText(Object value) {
+        if (!value.getClass().isArray()) {
+            return value.toString();
+        }
+        String wrapped = Arrays.deepToString(new Object[]{value}); // handles primitive and nested arrays
+        return wrapped.substring(1, wrapped.length() - 1);
     }
 
     private String[] splitArguments(String arguments, String expression) {
