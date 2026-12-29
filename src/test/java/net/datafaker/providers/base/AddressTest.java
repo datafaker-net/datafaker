@@ -36,6 +36,10 @@ class AddressTest {
     private static final Faker RU_FAKER = new Faker(new Locale("ru", "RU"));
     private static final Faker AU_FAKER = new Faker(new Locale("en", "AU"));
     private static final Faker IE_FAKER = new Faker(new Locale("en", "IE"));
+    private static final List<String> DUBLIN_POSTAL_DISTRICTS = List.of(
+        "D01", "D02", "D03", "D04", "D05", "D06", "D6W", "D07", "D08", "D09", "D10",
+        "D11", "D12", "D13", "D14", "D15", "D16", "D17", "D18", "D20", "D22", "D24"
+    );
     private static final Pattern CYRILLIC_LETTERS = Pattern.compile(".*[а-яА-Я].*");
 
     /**
@@ -404,16 +408,13 @@ class AddressTest {
     void dublinPostalDistricts() {
         List<String> districts = IE_FAKER.fakeValuesService().fetchObject("address.dublin-postcode", IE_FAKER.getContext());
 
-        assertThat(districts).containsExactlyInAnyOrder(
-            "D01", "D02", "D03", "D04", "D05", "D06", "D6W", "D07", "D08", "D09", "D10",
-            "D11", "D12", "D13", "D14", "D15", "D16", "D17", "D18", "D20", "D22", "D24"
-        );
+        assertThat(districts).containsExactlyInAnyOrderElementsOf(DUBLIN_POSTAL_DISTRICTS);
     }
 
     @RepeatedTest(10)
     void irishAddress() {
         String regex = "(?:.+, [A-Z].+, Co\\. [A-Z].+)|" +
-            "(?:.+, Dublin D[A-Z0-9]{2,3})|" +
+            "(?:.+, Dublin (?:" + String.join("|", DUBLIN_POSTAL_DISTRICTS) + "))|" +
             "(?:.+, [A-Z].+, (?:Ireland|Republic of Ireland))";
         assertThat(IE_FAKER.address().fullAddress()).matches(regex);
     }
