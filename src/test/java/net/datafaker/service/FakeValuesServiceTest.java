@@ -113,6 +113,21 @@ class FakeValuesServiceTest {
         verify(faker).regexify("[45]{2}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/it's [a-z]/"})
+    void customYamlWithSlashFormat(String value, @TempDir Path tempDir) throws IOException {
+        Path values = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                custom_values:
+                  value: "%s"
+            """.formatted(value));
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, values);
+
+        assertThat(custom.expression("#{custom_values.value}")).matches("/|it's [a-z]");
+    }
+
     @Test
     void regexifyDirective2() {
         DummyService dummy = new DummyService();
