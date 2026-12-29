@@ -2,6 +2,7 @@ package net.datafaker.transformations;
 
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -147,5 +148,13 @@ class JsonTransformerTest{
         JsonTransformer<Object> transformer = JsonTransformer.builder().build();
 
         assertThat(transformer.generate(schema, 1)).isEqualTo("{\"value\": \"#{json\\\"broken\"}");
+    }
+
+    @Test
+    void rejectsNullFieldName() {
+        Schema<Object, ?> schema = Schema.of(field(null, () -> 1));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1)).isInstanceOf(IllegalArgumentException.class);
     }
 }

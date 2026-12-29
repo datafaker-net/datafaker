@@ -36,7 +36,11 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
         Field<IN, ?>[] fields = schema.getFields();
         sb.append('{');
         for (int i = 0; i < fields.length; i++) {
-            value2String(fields[i].getName(), sb);
+            String name = fields[i].getName();
+            if (name == null) {
+                throw new IllegalArgumentException("JSON field name must not be null");
+            }
+            value2String(name, sb);
             sb.append(": ");
             Schema<IN, ?> nested = fields[i].asSchema();
             if (nested != null) {
