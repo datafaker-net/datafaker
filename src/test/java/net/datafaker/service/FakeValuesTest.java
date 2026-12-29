@@ -138,6 +138,12 @@ class FakeValuesTest {
                 of("leaves plain strings untouched",
                     List.of("Aaron", "Bob", "Charlie"), "name",
                     List.of("Aaron", "Bob", "Charlie")),
+                of("rewrites expressions after a one-character item",
+                    List.of("a", "#{first_name}"), "name",
+                    List.of("a", "#{Name.firstName}")),
+                of("rewrites expressions after a non-string item",
+                    List.of(1, "#{first_name}"), "name",
+                    List.of(1, "#{Name.firstName}")),
                 // Mixed expression: "#{city_prefix}" gets prefixed, "#{Name.firstName}" stays as is.
                 of("rewrites unqualified and preserves qualified in the same string",
                     List.of("#{city_prefix} #{Name.firstName}#{city_suffix}"), "address",
