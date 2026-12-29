@@ -159,14 +159,12 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
                 || value instanceof Boolean
                 || value instanceof Double doubleValue && Double.isFinite(doubleValue)
                 || (value instanceof Float floatValue && Float.isFinite(floatValue))
-                || value instanceof BigDecimal) {
+                || value instanceof BigDecimal
+                || value instanceof NestedJsonExpression) {
             sb.append(value);
         } else {
             String val = String.valueOf(value);
-            boolean toWrap = !(value instanceof NestedJsonExpression);
-            if (toWrap) {
-                sb.append("\"");
-            }
+            sb.append("\"");
             int start = 0;
             final int length = val.length();
             for (int i = 0; i < length; i++) {
@@ -178,9 +176,7 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
                 }
             }
             sb.append(val, start, length);
-            if (toWrap) {
-                sb.append("\"");
-            }
+            sb.append("\"");
         }
     }
 

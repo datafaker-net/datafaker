@@ -280,6 +280,31 @@ class FakerTest {
             .isEqualTo(new Faker(new Random(1)).expression(expression));
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{regexify ''a\"b''}'}; {\"name\": \"a\\\"b\"}",
+        "#{json 'name','#{regexify ''a\\.b''}'}; {\"name\": \"a.b\"}",
+        "#{json 'user','#{json ''name'',''#{regexify ''''a\"b''''}''}'}; {\"user\": {\"name\": \"a\\\"b\"}}",
+        "#{jsona '-1','name','#{regexify ''a\"b''}'}; {\"name\": \"a\\\"b\"}",
+        "#{jsona '2','name','#{regexify ''a\"b''}'}; {\"name\": [\"a\\\"b\", \"a\\\"b\"]}"
+    })
+    void jsonExpressionEscapesGeneratedValue(String expression, String expected) {
+        assertThat(faker.expression(expression)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name'}; Total number of field names and field values should be even",
+        "#{jsona '-1','name'}; Total number of field names and field values should be dividable by 3",
+        "#{jsona 'x','name','a'}; For input string: \"x\"",
+        "#{json 'name','#{x}'}; Unable to resolve #{x} directive"
+    })
+    void invalidJsonExpression(String expression, String message) {
+        assertThatThrownBy(() -> faker.expression(expression))
+            .rootCause()
+            .hasMessageContaining(message);
+    }
+
     @Test
     void csvEvaluatesColumnExpressions() {
         assertThat(faker.csv(1, "code", "#{numerify '###'}")).matches("\"code\"\\R\"[0-9]{3}\"");

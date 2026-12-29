@@ -712,6 +712,13 @@ public class FakeValuesService {
      * Generates json based on input.
      */
     public String json(String... fieldExpressions) {
+        return json(fieldExpressions, UnaryOperator.identity());
+    }
+
+    /**
+     * Generates json based on input. Field values are evaluated before they are escaped.
+     */
+    public String json(String[] fieldExpressions, UnaryOperator<String> evaluator) {
         if ((fieldExpressions.length & 1) == 1) {
             throw new IllegalArgumentException("Total number of field names and field values should be even (received %s fields: %s)".formatted(
                 fieldExpressions.length, Arrays.toString(fieldExpressions)));
@@ -720,8 +727,7 @@ public class FakeValuesService {
         List<SimpleField<Object, ?>> fields = new ArrayList<>();
         for (int i = 0; i < fieldExpressions.length; i += 2) {
             final int index = i;
-            final Object value = NestedJsonExpression.of(fieldExpressions[index + 1]);
-            fields.add(field(fieldExpressions[index], () -> value));
+            fields.add(field(fieldExpressions[index], () -> NestedJsonExpression.of(fieldExpressions[index + 1], evaluator)));
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
         return JSON_TRANSFORMER.generate(schema, 1);
@@ -731,6 +737,13 @@ public class FakeValuesService {
      * Generates json based on input.
      */
     public String jsona(String... fieldExpressions) {
+        return jsona(fieldExpressions, UnaryOperator.identity());
+    }
+
+    /**
+     * Generates json based on input. Field values are evaluated before they are escaped.
+     */
+    public String jsona(String[] fieldExpressions, UnaryOperator<String> evaluator) {
         if (fieldExpressions.length % 3 != 0) {
             throw new IllegalArgumentException(("Total number of field names and field values should be dividable by 3 " +
                 "(received %s field expressions: %s)").formatted(fieldExpressions.length, Arrays.toString(fieldExpressions)));
@@ -741,10 +754,10 @@ public class FakeValuesService {
             final int index = i;
             if (fieldExpressions[i] != null && Integer.parseInt(fieldExpressions[index]) > 0) {
                 Object[] objects = new Object[Integer.parseInt(fieldExpressions[index])];
-                Arrays.fill(objects, NestedJsonExpression.of(fieldExpressions[index + 2]));
+                Arrays.setAll(objects, ignored -> NestedJsonExpression.of(fieldExpressions[index + 2], evaluator));
                 fields.add(field(fieldExpressions[index + 1], () -> objects));
             } else {
-                final Object value = NestedJsonExpression.of(fieldExpressions[index + 2]);
+                final Object value = NestedJsonExpression.of(fieldExpressions[index + 2], evaluator);
                 fields.add(field(fieldExpressions[index + 1], () -> value));
             }
         }
