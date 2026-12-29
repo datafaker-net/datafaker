@@ -269,6 +269,30 @@ class XmlTest {
             .hasMessage(expectedMessage);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "first name", "1st", "-a", "a<b", "a=b"})
+    void rejectsInvalidNames(String name) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> tag = Schema.of(field(name, () -> "x"));
+        Schema<Object, Object> attribute = Schema.of(compositeField("root", new Field[]{field(name, () -> "x")}));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(tag, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Invalid XML name: '" + name + "'");
+        assertThatThrownBy(() -> xmlTransformer.generate(attribute, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Invalid XML name: '" + name + "'");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a", "_a", "ns:tag", "a-b.c_1", "\u0438\u043c\u044f"})
+    void acceptsValidNames(String name) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(compositeField(name, new Field[]{field(name, () -> "x")}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<" + name + " " + name + "=\"x\"/>");
+    }
+
     @Test
     void rejectsSurrogatesInWrongOrder() {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();

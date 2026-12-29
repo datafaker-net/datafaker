@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.regex.Pattern;
 
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,12 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static final Map<Integer, String> ESCAPING_MAP = createEscapeMap();
     private static final int INDENTATION_STEP = 4;
+    // see https://www.w3.org/TR/xml/#NT-Name
+    private static final String ALLOWED_FIRST_CHARS = ":A-Z_a-z\\xC0-\\xD6\\xD8-\\xF6\\xF8-\\x{2FF}\\x{370}-\\x{37D}\\x{37F}-\\x{1FFF}"
+        + "\\x{200C}\\x{200D}\\x{2070}-\\x{218F}\\x{2C00}-\\x{2FEF}\\x{3001}-\\x{D7FF}\\x{F900}-\\x{FDCF}\\x{FDF0}-\\x{FFFD}"
+        + "\\x{10000}-\\x{EFFFF}";
+    private static final Pattern VALID_XML_NAME = Pattern.compile(
+        "[" + ALLOWED_FIRST_CHARS + "][" + ALLOWED_FIRST_CHARS + "\\-.0-9\\xB7\\x{300}-\\x{36F}\\x{203F}\\x{2040}]*");
 
     private final boolean pretty;
 
@@ -90,7 +97,7 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
             sb.append(System.lineSeparator()).append(offset(depth));
         }
 
-        final String tag = name.trim();
+        final String tag = checkedName(name.trim());
         sb.append("<").append(tag);
         Schema<IN, ?> nested = xmlNode.asSchema();
         if (nested != null) {
@@ -153,7 +160,7 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
             if (isAttribute(name)) {
                 Object value = valueOrNull(input, attr);
                 if (value != null) {
-                    sb.append(" ").append(name).append("=\"").append(escape(value.toString())).append("\"");
+                    sb.append(" ").append(checkedName(name)).append("=\"").append(escape(value.toString())).append("\"");
                 }
             }
         }
@@ -167,6 +174,13 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         } else {
             sb.append("/>");
         }
+    }
+
+    private static String checkedName(String name) {
+        if (!VALID_XML_NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException("Invalid XML name: '" + name + "'");
+        }
+        return name;
     }
 
     private String offset(int length) {
