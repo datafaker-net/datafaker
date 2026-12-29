@@ -57,7 +57,7 @@ jobs:
             ref="${{ github.event.before }}"
             [ "$ref" = "0000000000000000000000000000000000000000" ] && ref=""
           fi
-          [ -n "$ref" ] && echo "RATCHET=-DratchetFrom=$ref" >> "$GITHUB_ENV"
+          [ -n "$ref" ] && echo "RATCHET=-Dspotless.ratchetFrom=$ref" >> "$GITHUB_ENV"
       - name: Build with Maven
         shell: bash
         run: ./mvnw $mvn_options install $RATCHET -PnoGpg -Dmaven.javadoc.skip=${{ matrix.runs-on != env.os_for_downstream }} --file pom.xml
