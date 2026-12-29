@@ -81,12 +81,16 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void apply(@Nullable IN input, StringBuilder sb, Field<IN, ?> xmlNode, int depth) {
+        String name = xmlNode.getName();
+        if (name == null) {
+            throw new IllegalArgumentException("XML tag name must not be null");
+        }
 
         if (pretty && depth > 0) {
             sb.append(System.lineSeparator()).append(offset(depth));
         }
 
-        final String tag = xmlNode.getName().trim();
+        final String tag = name.trim();
         sb.append("<").append(tag);
         Schema<IN, ?> nested = xmlNode.asSchema();
         if (nested != null) {
