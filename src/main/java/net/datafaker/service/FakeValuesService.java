@@ -288,7 +288,7 @@ public class FakeValuesService {
         }
         final String str = o.toString();
         if (isSlashDelimitedRegex(str)) {
-            return "#{regexify '%s'}".formatted(trimRegexSlashes(str));
+            return "#{regexify '%s'}".formatted(trimRegexSlashes(str).replace("'", "''"));
         }
         return str;
     }
@@ -1026,7 +1026,7 @@ public class FakeValuesService {
      * @return true if s is non-null and is a slash delimited regex (ex. {@code /[ab]/})
      */
     private boolean isSlashDelimitedRegex(String expression) {
-        return expression != null && expression.startsWith("/") && expression.endsWith("/");
+        return expression != null && expression.length() > 1 && expression.startsWith("/") && expression.endsWith("/");
     }
 
     /**
