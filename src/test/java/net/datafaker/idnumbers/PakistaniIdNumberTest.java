@@ -43,12 +43,12 @@ class PakistaniIdNumberTest {
     @RepeatedTest(100)
     void invalidPakistaniIdNumber() {
         String actual = pakistaniIdNumber.generateInvalid(faker);
-        assertThat(actual).matches(IdNumberPatterns.PAKISTANI);
+        assertThat(actual).matches(IdNumberPatterns.PAKISTANI).matches("[09].*");
         assertThat(PakistaniIdNumber.isValid(actual)).isFalse();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"34201-0891231-8", "42201-0397640-8", "34201-0891231-0"})
+    @ValueSource(strings = {"34201-0891231-8", "42201-0397640-8", "34201-0891231-0", "82101-0891231-7"})
     void acceptsValidNumbers(String cnic) {
         assertThat(PakistaniIdNumber.isValid(cnic)).isTrue();
     }
