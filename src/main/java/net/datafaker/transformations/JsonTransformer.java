@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
 
@@ -121,6 +122,8 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
             appendArray(sb, input, Arrays.asList(array));
         } else if (value != null && value.getClass().isArray()) {
             appendArray(sb, input, primitiveArrayToList(value));
+        } else if (value instanceof Map<?, ?> map) {
+            appendMap(sb, input, map);
         } else {
             value2String(value, sb);
         }
@@ -150,6 +153,24 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
             }
         }
         sb.append(']');
+    }
+
+    private void appendMap(StringBuilder sb, @Nullable IN input, Map<?, ?> map) {
+        sb.append('{');
+        int i = 0;
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String key)) {
+                throw new IllegalArgumentException("JSON map key must be a string, but got: " + entry.getKey());
+            }
+            if (i > 0) {
+                sb.append(", ");
+            }
+            i++;
+            value2String(key, sb);
+            sb.append(": ");
+            applyValue(input, sb, entry.getValue());
+        }
+        sb.append('}');
     }
 
     private static void value2String(@Nullable Object value, StringBuilder sb) {
