@@ -15,6 +15,7 @@ jobs:
   doc-samples:
     name: Check documentation code samples
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Set up JDK 17
