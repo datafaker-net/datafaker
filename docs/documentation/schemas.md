@@ -175,6 +175,9 @@ and we are going to build csv of first and last names based on this collection:
 
 JSON transformation is very similar to CSV. The main difference is that JSON supports nested values which could be handled with help of `compositeField`.
 
+`Stream` values are written as arrays and closed afterwards. A stream with more than 100,000 elements
+is rejected with an exception.
+
 Example of JSON generation:
 
 === "Java"

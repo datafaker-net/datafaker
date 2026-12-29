@@ -10,12 +10,15 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static final String[] ESCAPES = createEscapes();
+    private static final int MAX_STREAM_ELEMENTS = 100_000;
     private final boolean commaBetweenObjects;
 
     private JsonTransformer(boolean commaBetweenObjects) {
@@ -126,6 +129,11 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
             appendArray(sb, input, primitiveArrayToList(value));
         } else if (value instanceof Map<?, ?> map) {
             appendMap(sb, input, map);
+        } else if (value instanceof Stream<?> stream) {
+            try (stream) {
+                // iterator() alone would read a whole flatMap stream at once
+                appendArray(sb, input, stream.limit(MAX_STREAM_ELEMENTS + 1).iterator(), MAX_STREAM_ELEMENTS);
+            }
         } else {
             value2String(value, sb);
         }
@@ -141,14 +149,19 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void appendArray(StringBuilder sb, @Nullable IN input, Collection<?> collection) {
+        appendArray(sb, input, collection.iterator(), Integer.MAX_VALUE);
+    }
+
+    private void appendArray(StringBuilder sb, @Nullable IN input, Iterator<?> iterator, int limit) {
         sb.append('[');
-        int i = 0;
-        for (Object value : collection) {
+        for (int i = 0; iterator.hasNext(); i++) {
+            if (i >= limit) {
+                throw new IllegalArgumentException("JSON stream exceeds " + limit + " elements");
+            }
             if (i > 0) {
                 sb.append(", ");
             }
-            i++;
-            applyValue(input, sb, value);
+            applyValue(input, sb, iterator.next());
         }
         sb.append(']');
     }
