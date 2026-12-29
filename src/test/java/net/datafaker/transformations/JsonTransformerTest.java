@@ -6,11 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import net.datafaker.Faker;
@@ -187,6 +190,62 @@ class JsonTransformerTest{
         JsonTransformer<Object> transformer = JsonTransformer.builder().build();
 
         assertThat(transformer.generate(schema, 1)).isEqualTo("{\"address\": {\"city\": \"Paris\"}}");
+    }
+
+    @Test
+    void writesStreamsAsJsonArrays() {
+        Schema<Object, ?> schema = Schema.of(
+            field("values", () -> Stream.of(1, "a", Map.of("x", true))),
+            field("empty", () -> Stream.empty()));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"values\": [1, \"a\", {\"x\": true}], \"empty\": []}");
+    }
+
+    @Test
+    void closesStreamsAfterWritingTheirElements() {
+        List<String> events = new ArrayList<>();
+        Schema<Object, ?> schema = Schema.of(field("values", () -> Stream.of(1, 2).map(i -> {
+            events.add("open " + i);
+            return Stream.of(i).onClose(() -> events.add("close " + i));
+        }).onClose(() -> events.add("close outer"))));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"values\": [[1], [2]]}");
+        assertThat(events).containsExactly("open 1", "close 1", "open 2", "close 2", "close outer");
+    }
+
+    @Test
+    void acceptsStreamsUpToTheLimit() {
+        Schema<Object, ?> schema = Schema.of(field("values", () -> Stream.generate(() -> 1).limit(100_000)));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1))
+            .isEqualTo("{\"values\": [" + String.join(", ", Collections.nCopies(100_000, "1")) + "]}");
+    }
+
+    @Test
+    void rejectsEndlessStreams() {
+        AtomicBoolean closed = new AtomicBoolean();
+        Schema<Object, ?> schema = Schema.of(field("values",
+            () -> Stream.generate(() -> 1).onClose(() -> closed.set(true))));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("JSON stream exceeds 100000 elements");
+        assertThat(closed).isTrue();
+    }
+
+    @Test
+    void stopsReadingFlatMappedStreamsAtTheLimit() {
+        AtomicInteger read = new AtomicInteger();
+        Schema<Object, ?> schema = Schema.of(field("values",
+            () -> Stream.of(0).flatMap(x -> Stream.generate(read::incrementAndGet).limit(200_000))));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(read).hasValueLessThan(200_000);
     }
 
     @ParameterizedTest
