@@ -904,6 +904,19 @@ class FakeValuesServiceTest {
     }
 
     @Test
+    void jsonaEvaluatesEachArrayElement() {
+        AtomicInteger counter = new AtomicInteger();
+
+        assertThat(fakeValuesService.jsona(new String[]{"2", "name", "a"}, value -> value + counter.incrementAndGet()))
+            .isEqualTo("{\"name\": [\"a1\", \"a2\"]}");
+    }
+
+    @Test
+    void jsonaWithNullSize() {
+        assertThat(fakeValuesService.jsona(null, "name", "a")).isEqualTo("{\"name\": \"a\"}");
+    }
+
+    @Test
     void csvWithoutFakerKeepsExpressions() {
         assertThat(fakeValuesService.csv(1, "name", "#{Name.first_name}"))
             .isEqualTo("\"name\"" + System.lineSeparator() + "\"#{Name.first_name}\"");

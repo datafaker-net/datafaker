@@ -307,12 +307,12 @@ public class BaseFaker implements BaseProviders {
 
     @Override
     public String json(String... fieldExpressions) {
-        return fakeValuesService().json(fieldExpressions);
+        return fakeValuesService().json(fieldExpressions, this::expression);
     }
 
     @Override
     public String jsona(String... fieldExpressions) {
-        return fakeValuesService().jsona(fieldExpressions);
+        return fakeValuesService().jsona(fieldExpressions, this::expression);
     }
 
     @Override
