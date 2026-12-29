@@ -6,10 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import net.datafaker.Faker;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class JsonTransformerTest{
 
@@ -156,5 +163,42 @@ class JsonTransformerTest{
         JsonTransformer<Object> transformer = JsonTransformer.builder().build();
 
         assertThatThrownBy(() -> transformer.generate(schema, 1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void writesMapsAsJsonObjects() {
+        Map<Object, Object> map = new LinkedHashMap<>();
+        map.put("text", "a\"b");
+        map.put("none", null);
+        map.put("list", List.of(1, Map.of("x", true)));
+        map.put("nested", Map.of("y", 2.5));
+        map.put("empty", Map.of());
+        Schema<Object, ?> schema = Schema.of(field("value", () -> map));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo(
+            "{\"value\": {\"text\": \"a\\\"b\", \"none\": null, \"list\": [1, {\"x\": true}], \"nested\": {\"y\": 2.5}, \"empty\": {}}}");
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidMapKeys")
+    void rejectsInvalidMapKeys(List<?> keys) {
+        Map<Object, Object> map = new LinkedHashMap<>();
+        keys.forEach(key -> map.put(key, "x"));
+        Schema<Object, ?> schema = Schema.of(field("value", () -> map));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Stream<List<?>> invalidMapKeys() {
+        return Stream.of(
+            Collections.singletonList(null),
+            Arrays.asList(null, "null"),
+            Arrays.asList("null", null),
+            List.of(1, "1"),
+            List.of(1),
+            List.of(1.5),
+            List.of(true));
     }
 }
