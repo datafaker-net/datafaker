@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -248,6 +249,23 @@ class XmlTest {
         assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("XML tag name must not be null");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0000", "000B", "001F"})
+    void rejectsControlCharacters(String codePoint) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        String value = "a" + (char) Integer.parseInt(codePoint, 16);
+        String expectedMessage = "XML must not contain control character U+" + codePoint;
+        Schema<Object, Object> text = Schema.of(field("root", () -> value));
+        Schema<Object, Object> attribute = Schema.of(compositeField("root", new Field[]{field("name", () -> value)}));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(text, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(expectedMessage);
+        assertThatThrownBy(() -> xmlTransformer.generate(attribute, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(expectedMessage);
     }
 
     @Test
