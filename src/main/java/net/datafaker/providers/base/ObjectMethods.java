@@ -18,7 +18,7 @@ public class ObjectMethods {
         protected Map<String, Method> computeValue(Class<?> type) {
             return Stream.of(type.getMethods())
                 .filter(ObjectMethods::isUseful)
-                .collect(toMap(Method::getName, method -> method));
+                .collect(toMap(Method::getName, method -> method, (m1, m2) -> m1.isBridge() ? m2 : m1));
         }
     };
 

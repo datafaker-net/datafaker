@@ -2,6 +2,8 @@ package net.datafaker.providers.base;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.function.Supplier;
+
 import static net.datafaker.providers.base.ObjectMethods.executeMethodByReturnType;
 import static net.datafaker.providers.base.ObjectMethods.getMethodByName;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +20,12 @@ class ObjectMethodsTest {
 
         assertThat(getMethodByName(personName, "firstName")).isEqualTo(PersonName.class.getMethod("firstName"));
         assertThat(getMethodByName(personName, "lastName")).isEqualTo(PersonName.class.getMethod("lastName"));
+    }
+
+    @Test
+    void methodByNameWithNarrowedReturnType() throws NoSuchMethodException {
+        // The compiler also adds a bridge method "Object get()"
+        assertThat(getMethodByName(new Nickname(), "get")).isEqualTo(Nickname.class.getMethod("get"));
     }
 
     @Test
@@ -39,6 +47,13 @@ class ObjectMethodsTest {
         }
         public PersonName name() {
             return new PersonName();
+        }
+    }
+
+    private static class Nickname implements Supplier<String> {
+        @Override
+        public String get() {
+            return "Johnny";
         }
     }
 
