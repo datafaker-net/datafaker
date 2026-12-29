@@ -116,7 +116,9 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void applyValue(@Nullable IN input, StringBuilder sb, @Nullable Object value) {
-        if (value instanceof Collection<?> collection) {
+        if (Schema.unwrapElement(value) instanceof Schema<?, ?> nested) {
+            appendObject(sb, input, (Schema<IN, ?>) nested);
+        } else if (value instanceof Collection<?> collection) {
             appendArray(sb, input, collection);
         } else if (value instanceof Object[] array) {
             appendArray(sb, input, Arrays.asList(array));
@@ -146,11 +148,7 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
                 sb.append(", ");
             }
             i++;
-            if (Schema.unwrapElement(value) instanceof Schema<?, ?> nested) {
-                appendObject(sb, input, (Schema<IN, ?>) nested);
-            } else {
-                applyValue(input, sb, value);
-            }
+            applyValue(input, sb, value);
         }
         sb.append(']');
     }
