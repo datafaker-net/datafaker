@@ -175,19 +175,18 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
     private static String escape(String text) {
         final int length = text.length();
         StringBuilder sb = null;
+        int start = 0;
         for (int i = 0; i < length; i++) {
-            final char c = text.charAt(i);
-            final String escaped = escape(c);
+            final String escaped = escape(text.charAt(i));
             if (escaped != null) {
                 if (sb == null) {
-                    sb = new StringBuilder(length + escaped.length()).append(text, 0, i);
+                    sb = new StringBuilder(length + escaped.length());
                 }
-                sb.append(escaped);
-            } else if (sb != null) {
-                sb.append(c);
+                sb.append(text, start, i).append(escaped);
+                start = i + 1;
             }
         }
-        return sb == null ? text : sb.toString();
+        return sb == null ? text : sb.append(text, start, length).toString();
     }
 
     /**
