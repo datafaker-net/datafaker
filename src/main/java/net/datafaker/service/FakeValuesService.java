@@ -46,6 +46,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -271,7 +272,7 @@ public class FakeValuesService {
 
     @Nullable
     private String asString(@Nullable Object o, FakerContext context, @Nullable String defaultIfNull) {
-        if (o == null) return defaultIfNull;
+        if (o == null || o instanceof Map) return defaultIfNull;
         if (o instanceof WeightedYamlValues weighted) {
             o = weighted.select(context.getRandomService());
         }
@@ -329,8 +330,10 @@ public class FakeValuesService {
                 String currentPath = path[p];
                 if (currentValue instanceof Map<?, ?> map) {
                     currentValue = map.get(currentPath);
+                } else if (currentValue instanceof FakeValuesInterface values) {
+                    currentValue = values.get(currentPath);
                 } else {
-                    currentValue = ((FakeValuesInterface) currentValue).get(currentPath);
+                    currentValue = null;
                 }
             }
             if (currentValue != null) {
@@ -486,7 +489,7 @@ public class FakeValuesService {
                 case '?' -> {
                     if (letterify) {
                         changed = true;
-                        res[i] = (char) (baseChar + randomService.nextInt(26)); // a-z
+                        i += GenerationUtils.generateAndSetLetters(i, res, baseChar, randomService) - 1;
                     }
                 }
                 default -> {
@@ -681,6 +684,13 @@ public class FakeValuesService {
      * Generates csv based on input.
      */
     public String csv(String delimiter, char quote, boolean withHeader, int limit, String... columnExpressions) {
+        return csv(delimiter, quote, withHeader, limit, UnaryOperator.identity(), columnExpressions);
+    }
+
+    /**
+     * Generates csv based on input. Column values are evaluated before they are quoted and escaped.
+     */
+    public String csv(String delimiter, char quote, boolean withHeader, int limit, UnaryOperator<String> evaluator, String... columnExpressions) {
         if ((columnExpressions.length & 1) == 1) {
             throw new IllegalArgumentException("Total number of column names and column values should be even (received %s columns: %s)".formatted(
                 columnExpressions.length, Arrays.toString(columnExpressions)));
@@ -688,7 +698,7 @@ public class FakeValuesService {
         Field<String, String>[] fields = new Field[columnExpressions.length >> 1];
         for (int i = 0; i < columnExpressions.length; i += 2) {
             final int index = i;
-            fields[i >> 1] = Field.field(columnExpressions[index], () -> columnExpressions[index + 1]);
+            fields[i >> 1] = Field.field(columnExpressions[index], () -> evaluator.apply(columnExpressions[index + 1]));
         }
         Schema<String, String> schema = Schema.of(fields);
         return CsvTransformer.<String>builder().separator(delimiter).quote(quote).header(withHeader)
@@ -791,7 +801,7 @@ public class FakeValuesService {
             String directive = expression.substring(0, j);
             while (j < length && Character.isWhitespace(expression.charAt(j))) j++;
             String arguments = j == length ? "" : expression.substring(j);
-            resolved = resExp(directive, splitArguments(arguments), current, root, context, locale, expression, resolvers);
+            resolved = directive.isEmpty() ? null : resExp(directive, splitArguments(arguments, expression), current, root, context, locale, expression, resolvers);
         }
         if (resolved == null) {
             throw new RuntimeException("Unable to resolve #{" + expression + "} directive for FakerContext " + context + ".");
@@ -800,14 +810,14 @@ public class FakeValuesService {
     }
 
     // values of a resolved() resolver are final; other values may still hold #{...}
-    private String finish(@Nullable ValueResolver resolver, Object value, @Nullable Object current,
+    private String finish(ValueResolver resolver, Object value, @Nullable Object current,
                           @Nullable ProviderRegistration root, FakerContext context) {
-        return resolver != null && resolver.resolved()
+        return resolver.resolved()
             ? (String) value
             : resolveExpression(Objects.toString(value), current, root, context);
     }
 
-    private String[] splitArguments(String arguments) {
+    private String[] splitArguments(String arguments, String expression) {
         final int length;
         if (arguments == null || (length = arguments.length()) == 0) {
             return EMPTY_ARRAY;
@@ -816,6 +826,7 @@ public class FakeValuesService {
             List<String> result = new ArrayList<>();
             int start = 0;
             boolean argsStarted = false;
+            boolean argExpected = true;
             for (int i = 0; i < length; i++) {
                 if (argsStarted) {
                     int cnt = 0;
@@ -826,11 +837,23 @@ public class FakeValuesService {
                     if ((cnt & 1) == 1) {
                         result.add(arguments.substring(start, i - 1).replace("''", "'"));
                         argsStarted = false;
+                        i--; // the character after the closing quote is not checked yet
                     }
-                } else if (arguments.charAt(i) == '\'') {
-                    argsStarted = true;
-                    start = i + 1;
+                } else {
+                    final char c = arguments.charAt(i);
+                    if (c == '\'' && argExpected) {
+                        argsStarted = true;
+                        argExpected = false;
+                        start = i + 1;
+                    } else if (c == ',' && !argExpected) {
+                        argExpected = true;
+                    } else if (!Character.isWhitespace(c)) {
+                        throw new IllegalArgumentException("Arguments must be in single quotes and separated by a comma: #{" + expression + "}");
+                    }
                 }
+            }
+            if (argsStarted || argExpected) {
+                throw new IllegalArgumentException("Arguments must be in single quotes and separated by a comma: #{" + expression + "}");
             }
             return result.toArray(EMPTY_ARRAY);
         });
@@ -886,7 +909,7 @@ public class FakeValuesService {
             final char c = expression.charAt(i);
             if (isExpression) {
                 if (c == '}' && (quoteCnt & 1) == 0) {
-                    list.add(expression.substring(start, i));
+                    list.add(expression.substring(start, i).strip());
                     start = i + 1;
                     isExpression = false;
                 } else if (c == '\'') {
@@ -907,32 +930,16 @@ public class FakeValuesService {
 
     private @Nullable String resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
                           SingletonLocale locale, String expr, Map<String, RegExpContext> resolvers) {
-        Object res = resolveExpression(directive, args, current, root, context);
+        List<ValueResolver> res = resolveExpression(directive, args, current, root, context);
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
-        if (res instanceof CharSequence charSequence) {
-            if (charSequence.isEmpty()) {
-                resolvers.put(expr, new RegExpContext(current, root, context, locale, EMPTY_STRING));
+        for (ValueResolver resolver : res) {
+            Object value = resolver.resolve();
+            if (value != null) {
+                resolvers.put(expr, new RegExpContext(current, root, context, locale, resolver));
+                return finish(resolver, value, current, root, context);
             }
-            return finish(null, res, current, root, context);
         }
-        if (res instanceof List<?> list) {
-            var it = ((List<ValueResolver>) list).iterator();
-            while (it.hasNext()) {
-                Object valueResolver = it.next();
-                Object value;
-                if (valueResolver instanceof ValueResolver resolver) {
-                    value = resolver.resolve();
-                    if (value == null) {
-                        it.remove();
-                    } else {
-                        resolvers.put(expr, new RegExpContext(current, root, context, locale, resolver));
-                        return finish(resolver, value, current, root, context);
-                    }
-                }
-            }
-            return null;
-        }
-        return finish(null, res, current, root, context);
+        return null;
     }
 
     /**
@@ -944,10 +951,7 @@ public class FakeValuesService {
      *   <li>Search for keys in yaml file by transforming object reference to yaml reference</li>
      * </ul>
      */
-    private Object resolveExpression(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
-        if (directive.isEmpty()) {
-            return directive;
-        }
+    private List<ValueResolver> resolveExpression(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
         final int dotIndex = getDotIndex(directive);
 
         List<ValueResolver> res = new ArrayList<>();
@@ -1082,15 +1086,21 @@ public class FakeValuesService {
 
     /**
      * Given a directive like 'firstName', attempts to resolve it to a method.  For example if obj is an instance of
-     * {@link Name} then this method would return {@link Name#firstName()}.  Returns null if the directive is nested
-     * (i.e. has a '.') or the method doesn't exist on the <em>obj</em> object.
+     * {@link Name} then this method would return {@link Name#firstName()}.  Returns {@link #NULL_VALUE} if the directive
+     * is nested (i.e. has a '.') or the method doesn't exist on the <em>obj</em> object.
      */
-    private ValueResolver resolveFromMethodOn(Object obj, String directive, String[] args) {
+    private ValueResolver resolveFromMethodOn(@Nullable Object obj, String directive, String[] args) {
         if (obj == null) {
-            return null;
+            return NULL_VALUE;
         }
         final MethodAndCoercedArgs accessor = retrieveMethodAccessor(obj, directive, args);
-        return accessor == null ? NULL_VALUE : new MethodAndCoercedArgsResolver(accessor, obj);
+        if (accessor == null) {
+            return NULL_VALUE;
+        }
+        // #{name} is only a provider, without a method to call
+        final boolean isProvider = obj instanceof ProviderRegistration
+            && AbstractProvider.class.isAssignableFrom(accessor.method().getReturnType());
+        return isProvider ? NULL_VALUE : new MethodAndCoercedArgsResolver(accessor, obj);
     }
 
     /**
@@ -1112,7 +1122,7 @@ public class FakeValuesService {
             final MethodAndCoercedArgs fakerAccessor = retrieveMethodAccessor(faker, fakerMethodName, EMPTY_ARRAY);
             if (fakerAccessor == null) {
                 LOG.fine(() -> "Can't find top level faker object named " + fakerMethodName + ".");
-                return null;
+                return NULL_VALUE;
             }
             Object objectWithMethodToInvoke = fakerAccessor.invoke(faker);
             String nestedMethodName = removeUnderscoreChars(classAndMethod[1]);
@@ -1316,9 +1326,9 @@ public class FakeValuesService {
                 if (arg == null) {
                     return null;
                 }
-                return arg.isEmpty() ? COERCION_FAILED : arg.charAt(0);
+                return arg.length() == 1 ? arg.charAt(0) : COERCION_FAILED;
             } else if (Boolean.class == toType) {
-                return Boolean.valueOf(arg);
+                return "true".equalsIgnoreCase(arg) || "false".equalsIgnoreCase(arg) ? Boolean.valueOf(arg) : COERCION_FAILED;
             } else if (Integer.class == toType) {
                 return Integer.valueOf(arg);
             } else if (Long.class == toType) {
@@ -1331,7 +1341,7 @@ public class FakeValuesService {
                 return Byte.valueOf(arg);
             } else if (Short.class == toType) {
                 return Short.valueOf(arg);
-            } else if (CharSequence.class.isAssignableFrom(toType)) {
+            } else if (toType == Object.class || CharSequence.class.isAssignableFrom(toType)) {
                 return arg;
             } else if (BigDecimal.class.isAssignableFrom(toType)) {
                 return new BigDecimal(arg);
@@ -1544,16 +1554,7 @@ public class FakeValuesService {
         }
     }
 
-    private record ConstantResolver(@Nullable String value) implements ValueResolver {
-        @Nullable
-        @Override
-        public Object resolve() {
-            return value;
-        }
-    }
-
-    private static final ConstantResolver EMPTY_STRING = new ConstantResolver("");
-    private static final ConstantResolver NULL_VALUE = new ConstantResolver(null);
+    private static final ValueResolver NULL_VALUE = () -> null;
 
     private record MethodResolver(Method method, Object current, Object[] args) implements ValueResolver {
         @Override

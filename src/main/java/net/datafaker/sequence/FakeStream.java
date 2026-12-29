@@ -68,6 +68,6 @@ public class FakeStream<T> extends FakeSequence<T> {
 
     @Override
     public String toString() {
-        return "FakeStream{minLength=%d, maxLength=%d, nullRate=%s}".formatted(minLength, maxLength, nullRate);
+        return "FakeStream{minLength=%s, maxLength=%s, nullRate=%s}".formatted(minLength, maxLength, nullRate);
     }
 }

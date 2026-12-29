@@ -1,15 +1,17 @@
 package net.datafaker.idnumbers;
 
-import static java.lang.Long.parseLong;
-import static net.datafaker.idnumbers.Utils.birthday;
-import static net.datafaker.idnumbers.Utils.gender;
+import net.datafaker.providers.base.BaseProviders;
+import net.datafaker.providers.base.IdNumber;
+import net.datafaker.providers.base.PersonIdNumber;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-import net.datafaker.providers.base.BaseProviders;
-import net.datafaker.providers.base.IdNumber;
-import net.datafaker.providers.base.PersonIdNumber;
+import static java.lang.Long.parseLong;
+import static java.lang.String.format;
+import static java.util.Locale.ROOT;
+import static net.datafaker.idnumbers.Utils.birthday;
+import static net.datafaker.idnumbers.Utils.gender;
 
 /**
  * Generates ID numbers for French citizens and Residents
@@ -63,19 +65,19 @@ public class FrenchIdNumber implements IdNumberGenerator {
         String corsica = birthday.getYear() < 1976 ? "20" : "2[AB]";
         String department = faker.regexify("0[1-9]|1\\d|2[1-9]|[3-8]\\d|9[0-5]|" + corsica + "|97[1-6]");
         String town = department.length() == 3
-            ? "%02d".formatted(faker.number().numberBetween(1, 100))
-            : "%03d".formatted(faker.number().numberBetween(1, 1000));
+            ? format(ROOT, "%02d", faker.number().numberBetween(1, 100))
+            : format(ROOT, "%03d", faker.number().numberBetween(1, 1000));
         return department + town;
     }
 
     private String birthNumber(BaseProviders faker) {
-        return "%03d".formatted(faker.number().numberBetween(1, 1000));
+        return format(ROOT, "%03d", faker.number().numberBetween(1, 1000));
     }
 
     String controlKey(String basePart) {
         long basePartLong = parseLong(basePart.replace("2A","19").replace("2B","18"));
         long controlKey = 97 - (basePartLong % 97);
-        return "%02d".formatted(controlKey);
+        return format(ROOT, "%02d", controlKey);
     }
 
     @Override

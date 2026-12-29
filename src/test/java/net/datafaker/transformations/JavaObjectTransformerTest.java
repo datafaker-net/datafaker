@@ -256,4 +256,13 @@ public class JavaObjectTransformerTest {
 
         assertThat(persons).hasSize(10);
     }
+
+    @Test
+    void unknownFieldNameIsReported() {
+        Schema<Object, ?> schema = Schema.of(field("firstNam", () -> faker.name().firstName()));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(Person.class, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Field 'firstNam' not found in class " + Person.class.getName());
+    }
 }

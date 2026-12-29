@@ -64,11 +64,19 @@ public class CsvTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void addLine(StringBuilder sb, @Nullable Object transform) {
-        if (transform instanceof CharSequence charSequence) {
-            addCharSequence(sb, charSequence);
+        String value = String.valueOf(transform);
+        if (transform instanceof CharSequence || needsQuotes(value)) {
+            addCharSequence(sb, value);
         } else {
-            sb.append(transform);
+            sb.append(value);
         }
+    }
+
+    private boolean needsQuotes(String value) {
+        return value.contains(separator)
+            || value.indexOf(quote) >= 0
+            || value.indexOf('\n') >= 0
+            || value.indexOf('\r') >= 0;
     }
 
     private void addCharSequence(StringBuilder sb, CharSequence charSequence) {

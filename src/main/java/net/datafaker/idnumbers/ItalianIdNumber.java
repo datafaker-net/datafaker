@@ -1,5 +1,16 @@
 package net.datafaker.idnumbers;
 
+import net.datafaker.providers.base.BaseProviders;
+import net.datafaker.providers.base.IdNumber.IdNumberRequest;
+import net.datafaker.providers.base.PersonIdNumber;
+import net.datafaker.providers.base.PersonIdNumber.Gender;
+import net.datafaker.providers.base.Text.TextSymbolsBuilder;
+
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.stream.IntStream;
+
+import static java.lang.String.format;
 import static java.util.Locale.ROOT;
 import static java.util.Map.entry;
 import static net.datafaker.idnumbers.LatinLetters.isConsonant;
@@ -7,16 +18,6 @@ import static net.datafaker.idnumbers.LatinLetters.removeNonLatinLetters;
 import static net.datafaker.idnumbers.Utils.birthday;
 import static net.datafaker.idnumbers.Utils.gender;
 import static net.datafaker.idnumbers.Utils.join;
-
-import java.time.LocalDate;
-import java.util.Map;
-import java.util.stream.IntStream;
-
-import net.datafaker.providers.base.BaseProviders;
-import net.datafaker.providers.base.IdNumber.IdNumberRequest;
-import net.datafaker.providers.base.PersonIdNumber;
-import net.datafaker.providers.base.PersonIdNumber.Gender;
-import net.datafaker.providers.base.Text.TextSymbolsBuilder;
 
 /**
  * See <a href="https://codicefiscale.com/#calcolo-completato">Italian national id numbers</a>
@@ -113,12 +114,12 @@ public class ItalianIdNumber implements IdNumberGenerator {
             case FEMALE -> 40 + birthday.getDayOfMonth();
             case MALE -> birthday.getDayOfMonth();
         };
-        return "%02d".formatted(day);
+        return format(ROOT, "%02d", day);
     }
 
     private String encodeRegion(BaseProviders faker) {
         String regionLetter = faker.text().text(TextSymbolsBuilder.builder().len(1).with(REGION_CODE_FIRST_LETTERS).build());
-        return "%s%03d".formatted(regionLetter, faker.number().numberBetween(1, 1000));
+        return format(ROOT, "%s%03d", regionLetter, faker.number().numberBetween(1, 1000));
     }
 
     @Override

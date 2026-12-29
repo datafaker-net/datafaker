@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -38,6 +39,7 @@ import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -175,6 +177,63 @@ class FakeValuesServiceTest {
         assertThat(custom.expression("#{numeric_values.enabled}")).isEqualTo("true");
         assertThat(custom.expression("#{numeric_values.several}")).isEqualTo("7");
         assertThat(custom.fakeValuesService().fetchString("numeric_values.several", custom.getContext())).isEqualTo("7");
+    }
+
+    @Test
+    void customYamlExtendsSection(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                commerce:
+                  product_name:
+                    adjective: [Custom]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, addition);
+
+        // material and product are not in the custom file, so they come from the bundled one
+        assertThat(custom.commerce().productName()).startsWith("Custom ");
+        // other fakers still see the bundled adjectives
+        assertThat(new Faker(Locale.ENGLISH).commerce().productName()).doesNotStartWith("Custom ");
+    }
+
+    @Test
+    void customYamlWithNumericKeys(@TempDir Path tempDir) throws IOException {
+        Path first = Files.writeString(tempDir.resolve("first.yml"), """
+            en:
+              faker:
+                custom_values:
+                  numbers:
+                    1: one
+            """);
+        Path second = Files.writeString(tempDir.resolve("second.yml"), """
+            en:
+              faker:
+                custom_values:
+                  numbers:
+                    2: two
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, first);
+        custom.addPath(Locale.ENGLISH, second);
+
+        Object numbers = custom.fakeValuesService().fetchObject("custom_values.numbers", custom.getContext());
+        assertThat(numbers).isEqualTo(Map.of(1, "one", 2, "two"));
+    }
+
+    @Test
+    void customYamlWithEmptySection(@TempDir Path tempDir) throws IOException {
+        String yaml = """
+            en:
+              faker:
+                custom_values: {}
+            """;
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, Files.writeString(tempDir.resolve("first.yml"), yaml));
+        custom.addPath(Locale.ENGLISH, Files.writeString(tempDir.resolve("second.yml"), yaml));
+
+        Object section = custom.fakeValuesService().fetchObject("custom_values", custom.getContext());
+        assertThat(section).isEqualTo(Map.of());
     }
 
     @Test
@@ -677,6 +736,60 @@ class FakeValuesServiceTest {
             "Unable to resolve #{Name.nonExistentMethod} directive");
     }
 
+    @Test
+    void expressionWithTooDeepPath() {
+        expressionShouldFailWithContaining("#{name.first_name.foo}",
+            "Unable to resolve #{name.first_name.foo} directive");
+    }
+
+    @Test
+    void expressionWithNonProviderClass() {
+        expressionShouldFailWithContaining("#{RandomService.nextInt}", "Unable to resolve #{RandomService.nextInt} directive");
+    }
+
+    @Test
+    void expressionWithSectionName() {
+        assertThatThrownBy(() -> fail("Returned " + faker.expression("#{address.postcode_by_state}")))
+            .hasMessageContaining("Unable to resolve #{address.postcode_by_state} directive");
+    }
+
+    @Test
+    void expressionWithProviderName() {
+        expressionShouldFailWithContaining("#{name}", "Unable to resolve #{name} directive");
+    }
+
+    @Test
+    void expressionWithForbiddenProvider() {
+        Faker withoutName = new Faker(fakeValuesService, context, c -> c != Name.class);
+
+        assertThatThrownBy(() -> withoutName.expression("#{name}"))
+            .hasMessageContaining("Unable to resolve #{name} directive");
+        // faker.resolve(key) passes the faker as the current object too
+        assertThatThrownBy(() -> fakeValuesService.resolveExpression("#{name}", withoutName, withoutName, context))
+            .hasMessageContaining("Unable to resolve #{name} directive");
+    }
+
+    @Test
+    void expressionReturningProvider() {
+        assertThat(faker.expression("#{compass.compassPoint 'CARDINAL'}")).startsWith("Compass(");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{displayName}", "#{display_name}"})
+    void currentProviderMethodReturningProvider(String expression) {
+        class Custom extends AbstractProvider<BaseProviders> {
+            private Custom(BaseProviders faker) {
+                super(faker);
+            }
+
+            public Name displayName() {
+                return faker.name();
+            }
+        }
+
+        assertThat(fakeValuesService.resolveExpression(expression, new Custom(faker), faker, context)).startsWith("Name(");
+    }
+
     // equals, hashCode and toString are not listed: BaseFaker/AbstractProvider override them, so they stay resolvable
     @ParameterizedTest
     @ValueSource(strings = {
@@ -704,6 +817,67 @@ class FakeValuesServiceTest {
     void expressionWithValidFakerObjectValidMethodInvalidArgs() {
         expressionShouldFailWithContaining("#{Number.number_between 'x','y'}",
             "Unable to resolve #{Number.number_between 'x','y'} directive");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"5", "5,8", "5,8,true", "'5'x,'8'", "'5' '8'", "'5',,'8'", ",'5'", "'5',"})
+    void expressionWithMalformedArgs(String args) {
+        String expression = "#{credentials.password " + args + "}";
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes and separated by a comma: " + expression);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{numerify '###' }", "#{ numerify '###'}"})
+    void expressionWithSpaceInsideBraces(String expression) {
+        assertThat(faker.expression(expression)).matches("[0-9]{3}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{}", "#{ }", "a#{}b"})
+    void emptyExpression(String expression) {
+        expressionShouldFailWithContaining(expression, "Unable to resolve #{} directive");
+    }
+
+    @Test
+    void emptyExpressionWithDeletedYaml(@TempDir Path tempDir) throws IOException {
+        Path values = Files.writeString(tempDir.resolve("custom.yml"), "fr: {faker: {}}");
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.FRENCH, values);
+        Files.delete(values);
+
+        assertThatThrownBy(() -> custom.doWith(() -> custom.expression("#{}"), Locale.FRENCH))
+            .hasMessageContaining("Unable to resolve #{} directive");
+    }
+
+    @Test
+    void expressionWithEmptyResult() {
+        assertThat(faker.expression("#{numerify ''}")).isEmpty();
+    }
+
+    @Test
+    void expressionWithMissingClosingQuote() {
+        String expression = "#{letterify '???','true}";
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes and separated by a comma: " + expression);
+    }
+
+    @Test
+    void expressionWithInvalidBooleanArg() {
+        // The second parameter of letterify is a boolean, so 'yes' must be rejected instead of being read as false.
+        String expression = "#{letterify '???','yes'}";
+        expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
+    }
+
+    @Test
+    void expressionWithTooLongCharArg() {
+        // The second parameter of templatify is a char, so '?!' must be rejected instead of being cut to '?'.
+        String expression = "#{templatify '????','?!','1','2'}";
+        expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
+    }
+
+    @Test
+    void csvWithoutFakerKeepsExpressions() {
+        assertThat(fakeValuesService.csv(1, "name", "#{Name.first_name}"))
+            .isEqualTo("\"name\"" + System.lineSeparator() + "\"#{Name.first_name}\"");
     }
 
     @RepeatedTest(10)

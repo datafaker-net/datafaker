@@ -95,7 +95,7 @@ public class ExtractDocSamples {
 
         long samples = scopes.stream()
             .mapToLong(s -> s.declarations.get("Java").size() + s.statements.get("Java").size()).sum();
-        System.out.printf("Generated %d samples per language in %d scopes%n", samples, scopes.size());
+        System.out.printf("Generated %s samples per language in %s scopes%n", samples, scopes.size());
     }
 
     // ---------------------------------------------------------------- reading

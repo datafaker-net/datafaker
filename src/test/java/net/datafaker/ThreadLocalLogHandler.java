@@ -51,7 +51,7 @@ public class ThreadLocalLogHandler extends Handler {
     }
 
     private static LogRecord summaryLog(List<LogRecord> logs) {
-        LogRecord record = new LogRecord(INFO, "Written %d logs during the test:".formatted(logs.size()));
+        LogRecord record = new LogRecord(INFO, "Written %s logs during the test:".formatted(logs.size()));
         record.setLoggerName(ThreadLocalLogHandler.class.getName());
         return record;
     }
