@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import net.datafaker.Faker;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,15 @@ class JsonTransformerTest{
 
         assertThat(transformer.generate(schema, 2)).isEqualTo(expected);
         assertThat(transformer.generate(List.of(1, 2), schema)).isEqualTo(expected);
+    }
+
+    @Test
+    void separatesObjectsWithoutCommasInStream() {
+        Schema<Object, ?> schema = Schema.of(field("id", () -> 1));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().withCommaBetweenObjects(false).build();
+
+        assertThat(transformer.generateStream(schema, 2).collect(Collectors.joining(System.lineSeparator())))
+            .isEqualTo(transformer.generate(schema, 2));
     }
 
     @Test

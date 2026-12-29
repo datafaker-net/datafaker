@@ -107,7 +107,7 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
 
     @Override
     public String getElementSeparator() {
-        return ",";
+        return commaBetweenObjects ? "," : "";
     }
 
     private void applyValue(@Nullable IN input, StringBuilder sb, @Nullable Object value) {
