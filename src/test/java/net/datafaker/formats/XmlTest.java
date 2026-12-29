@@ -241,6 +241,16 @@ class XmlTest {
     }
 
     @Test
+    void rejectsNullTagName() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field(null, () -> "value"));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML tag name must not be null");
+    }
+
+    @Test
     void rejectsCollectionOfNonFieldValues() {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
         Schema<Object, Object> schema = Schema.of(field("tags", () -> List.of("x", "y")));
