@@ -400,6 +400,16 @@ class AddressTest {
         assertThat(AU_FAKER.address().fullAddress()).matches("(Unit|[0-9]).+, [A-Z].+, [A-Z]{2,3} [0-9]{4}");
     }
 
+    @Test
+    void dublinPostalDistricts() {
+        List<String> districts = IE_FAKER.fakeValuesService().fetchObject("address.dublin-postcode", IE_FAKER.getContext());
+
+        assertThat(districts).containsExactlyInAnyOrder(
+            "D01", "D02", "D03", "D04", "D05", "D06", "D6W", "D07", "D08", "D09", "D10",
+            "D11", "D12", "D13", "D14", "D15", "D16", "D17", "D18", "D20", "D22", "D24"
+        );
+    }
+
     @RepeatedTest(10)
     void irishAddress() {
         String regex = "(?:.+, [A-Z].+, Co\\. [A-Z].+)|" +
