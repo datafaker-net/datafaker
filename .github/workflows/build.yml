@@ -28,6 +28,12 @@ jobs:
       matrix:
         java-version: [ 17, 21, 25, 27 ]
         runs-on: [ ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest ]
+        # PRs run macOS only for jdk_for_downstream (env is not available in matrix)
+        exclude:
+          - runs-on: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+        include:
+          - java-version: 17
+            runs-on: macos-latest
     name: Jdk ${{ matrix.java-version }}, os ${{ matrix.runs-on }}
     runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 10
