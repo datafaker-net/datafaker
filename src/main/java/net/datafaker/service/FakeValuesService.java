@@ -656,6 +656,9 @@ public class FakeValuesService {
      * Resolves an expression using the current faker.
      */
     public String expression(String expression, BaseFaker faker, FakerContext context) {
+        if (!expression.contains("}") && expression.contains("#{")) {
+            splitExpressions(expression, expression.length()); // throws, since there is no closing brace
+        }
         return resolveExpression(expression, null, faker, context);
     }
 
@@ -915,12 +918,16 @@ public class FakeValuesService {
                 } else if (c == '\'') {
                     quoteCnt++;
                 }
-            } else if (i < length - 2 && c == '#' && expression.charAt(i + 1) == '{') {
+            } else if (i < length - 1 && c == '#' && expression.charAt(i + 1) == '{') {
                 list.add(expression.substring(start, i));
                 isExpression = true;
                 start = i + 2;
                 i++;
             }
+        }
+        // with a brace inside an unclosed quote, the quote is reported when the arguments are split
+        if (isExpression && ((quoteCnt & 1) == 0 || expression.indexOf('}', start) < 0)) {
+            throw new IllegalArgumentException("Missing closing brace: " + expression);
         }
         if (start < length) {
             list.add(expression.substring(start));

@@ -860,6 +860,20 @@ class FakeValuesServiceTest {
         expressionShouldFailWithContaining(expression, "Arguments must be in single quotes and separated by a comma: " + expression);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"#{numerify '###'} #{numerify '###'", "#{numerify '###'} #{", "#{first_name", "#{letterify '???",
+        "#{numerify '###'} #{letterify '???"})
+    void expressionWithMissingClosingBrace(String expression) {
+        assertThatThrownBy(() -> faker.expression(expression))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Missing closing brace: " + expression);
+    }
+
+    @Test
+    void generatedValueWithMissingClosingBraceIsKept() {
+        assertThat(faker.expression("#{options.option 'a#{b'}")).isEqualTo("a#{b");
+    }
+
     @Test
     void expressionWithInvalidBooleanArg() {
         // The second parameter of letterify is a boolean, so 'yes' must be rejected instead of being read as false.
