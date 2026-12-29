@@ -330,6 +330,17 @@ class FakerTest {
         assertThat(faker.csv(1, "code", "#{numerify '###'}")).matches("\"code\"\\R\"[0-9]{3}\"");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{number.random_digits '3'}; \\[[0-9], [0-9], [0-9]]",
+        "#{number.random_digits '0'}; \\[]",
+        "#{sip.body_bytes}; \\[118, 61, 48, 10, .+]",
+        "#{json 'digits','#{number.random_digits ''3''}'}; \\{\"digits\": \"\\[[0-9], [0-9], [0-9]]\"}"
+    })
+    void arrayIsPrintedLikeList(String expression, String pattern) {
+        assertThat(faker.expression(expression)).matches(pattern);
+    }
+
     @RepeatedTest(100)
     void numberBetweenRepeated() {
         assertThat(faker.expression("#{number.number_between '1','10'}")).matches("[1-9](\\.[0-9]+)?");
