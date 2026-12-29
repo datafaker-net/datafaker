@@ -113,7 +113,7 @@ class FakeCollectionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(doubles = {Long.MIN_VALUE, Integer.MIN_VALUE, -1, -0.3, 2, 3, Integer.MAX_VALUE, Double.MAX_VALUE})
+    @ValueSource(doubles = {Long.MIN_VALUE, Integer.MIN_VALUE, -1, -0.3, 2, 3, Integer.MAX_VALUE, Double.MAX_VALUE, Double.NaN})
     void illegalNullRate(double nullRate) {
         assertThatThrownBy(
             () -> faker.collection()
