@@ -16,7 +16,7 @@ import static net.datafaker.providers.base.PersonIdNumber.Gender.FEMALE;
 import static net.datafaker.providers.base.PersonIdNumber.Gender.MALE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class PakistaniIdNumberTest {
+class PakistaniIdNumberTest {
     private final PakistaniIdNumber pakistaniIdNumber = new PakistaniIdNumber();
     private final Faker faker = new Faker(new Locale("en", "PK"));
 
