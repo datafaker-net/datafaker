@@ -180,6 +180,15 @@ class JsonTransformerTest{
             "{\"value\": {\"text\": \"a\\\"b\", \"none\": null, \"list\": [1, {\"x\": true}], \"nested\": {\"y\": 2.5}, \"empty\": {}}}");
     }
 
+    @Test
+    void writesSchemaValueAsJsonObject() {
+        Schema<Object, ?> address = Schema.of(field("city", () -> "Paris"));
+        Schema<Object, ?> schema = Schema.of(field("address", () -> address));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"address\": {\"city\": \"Paris\"}}");
+    }
+
     @ParameterizedTest
     @MethodSource("invalidMapKeys")
     void rejectsInvalidMapKeys(List<?> keys) {
