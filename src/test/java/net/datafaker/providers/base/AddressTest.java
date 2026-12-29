@@ -40,6 +40,11 @@ class AddressTest {
         "D01", "D02", "D03", "D04", "D05", "D06", "D6W", "D07", "D08", "D09", "D10",
         "D11", "D12", "D13", "D14", "D15", "D16", "D17", "D18", "D20", "D22", "D24"
     );
+    private static final Pattern IRISH_ADDRESS = Pattern.compile(
+        "(?:.+, [A-Z].+, Co\\. [A-Z].+)|" +
+        "(?:.+, Dublin (?:" + String.join("|", DUBLIN_POSTAL_DISTRICTS) + "))|" +
+        "(?:.+, [A-Z].+, (?:Ireland|Republic of Ireland))"
+    );
     private static final Pattern CYRILLIC_LETTERS = Pattern.compile(".*[а-яА-Я].*");
 
     /**
@@ -413,10 +418,7 @@ class AddressTest {
 
     @RepeatedTest(10)
     void irishAddress() {
-        String regex = "(?:.+, [A-Z].+, Co\\. [A-Z].+)|" +
-            "(?:.+, Dublin (?:" + String.join("|", DUBLIN_POSTAL_DISTRICTS) + "))|" +
-            "(?:.+, [A-Z].+, (?:Ireland|Republic of Ireland))";
-        assertThat(IE_FAKER.address().fullAddress()).matches(regex);
+        assertThat(IE_FAKER.address().fullAddress()).matches(IRISH_ADDRESS);
     }
 
     @RepeatedTest(10)
