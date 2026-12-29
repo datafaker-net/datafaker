@@ -177,6 +177,9 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < str.length(); i++) {
             final char c = str.charAt(i);
+            if (c < 0x20 && c != '\t' && c != '\n' && c != '\r') {
+                throw new IllegalArgumentException("XML must not contain control character U+%04X".formatted((int) c));
+            }
             sb.append(ESCAPING_MAP.getOrDefault(c, String.valueOf(c)));
         }
         return sb.toString();
