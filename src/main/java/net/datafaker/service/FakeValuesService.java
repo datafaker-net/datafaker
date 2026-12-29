@@ -656,10 +656,14 @@ public class FakeValuesService {
      * Resolves an expression using the current faker.
      */
     public String expression(String expression, BaseFaker faker, FakerContext context) {
+        return expression(expression, null, faker, context);
+    }
+
+    private String expression(String expression, @Nullable Object current, ProviderRegistration root, FakerContext context) {
         if (!expression.contains("}") && expression.contains("#{")) {
             splitExpressions(expression, expression.length()); // throws, since there is no closing brace
         }
-        return resolveExpression(expression, null, faker, context);
+        return resolveExpression(expression, current, root, context);
     }
 
     /**
@@ -691,7 +695,7 @@ public class FakeValuesService {
     }
 
     /**
-     * Generates csv based on input. Column values are evaluated before they are quoted and escaped.
+     * Generates csv based on input. Column names and values are evaluated before they are quoted and escaped.
      */
     public String csv(String delimiter, char quote, boolean withHeader, int limit, UnaryOperator<String> evaluator, String... columnExpressions) {
         if ((columnExpressions.length & 1) == 1) {
@@ -701,7 +705,8 @@ public class FakeValuesService {
         Field<String, String>[] fields = new Field[columnExpressions.length >> 1];
         for (int i = 0; i < columnExpressions.length; i += 2) {
             final int index = i;
-            fields[i >> 1] = Field.field(columnExpressions[index], () -> evaluator.apply(columnExpressions[index + 1]));
+            final String name = withHeader ? evaluator.apply(columnExpressions[index]) : columnExpressions[index];
+            fields[i >> 1] = Field.field(name, () -> evaluator.apply(columnExpressions[index + 1]));
         }
         Schema<String, String> schema = Schema.of(fields);
         return CsvTransformer.<String>builder().separator(delimiter).quote(quote).header(withHeader)
@@ -716,7 +721,7 @@ public class FakeValuesService {
     }
 
     /**
-     * Generates json based on input. Field values are evaluated before they are escaped.
+     * Generates json based on input. Field names and values are evaluated before they are escaped.
      */
     public String json(String[] fieldExpressions, UnaryOperator<String> evaluator) {
         if ((fieldExpressions.length & 1) == 1) {
@@ -726,8 +731,9 @@ public class FakeValuesService {
 
         List<SimpleField<Object, ?>> fields = new ArrayList<>();
         for (int i = 0; i < fieldExpressions.length; i += 2) {
-            final int index = i;
-            fields.add(field(fieldExpressions[index], () -> NestedJsonExpression.of(fieldExpressions[index + 1], evaluator)));
+            final String name = evaluator.apply(fieldExpressions[i]);
+            final Object value = NestedJsonExpression.of(fieldExpressions[i + 1], evaluator);
+            fields.add(field(name, () -> value));
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
         return JSON_TRANSFORMER.generate(schema, 1);
@@ -741,7 +747,7 @@ public class FakeValuesService {
     }
 
     /**
-     * Generates json based on input. Field values are evaluated before they are escaped.
+     * Generates json based on input. Field names and values are evaluated before they are escaped.
      */
     public String jsona(String[] fieldExpressions, UnaryOperator<String> evaluator) {
         if (fieldExpressions.length % 3 != 0) {
@@ -752,13 +758,14 @@ public class FakeValuesService {
         List<SimpleField<Object, ?>> fields = new ArrayList<>();
         for (int i = 0; i < fieldExpressions.length; i += 3) {
             final int index = i;
+            final String name = evaluator.apply(fieldExpressions[index + 1]);
             if (fieldExpressions[i] != null && Integer.parseInt(fieldExpressions[index]) > 0) {
                 Object[] objects = new Object[Integer.parseInt(fieldExpressions[index])];
                 Arrays.setAll(objects, ignored -> NestedJsonExpression.of(fieldExpressions[index + 2], evaluator));
-                fields.add(field(fieldExpressions[index + 1], () -> objects));
+                fields.add(field(name, () -> objects));
             } else {
                 final Object value = NestedJsonExpression.of(fieldExpressions[index + 2], evaluator);
-                fields.add(field(fieldExpressions[index + 1], () -> value));
+                fields.add(field(name, () -> value));
             }
         }
         Schema<Object, ?> schema = Schema.of(fields.toArray(new SimpleField[0]));
@@ -1012,7 +1019,9 @@ public class FakeValuesService {
 
         // resolve method references on faker object like #{regexify '[a-z]'}
         if (dotIndex == -1 && root != null && (current == null || root.getClass() != current.getClass())) {
-            res.add(resolveFromMethodOn(root, directive, args));
+            MethodAndCoercedArgs accessor = retrieveMethodAccessor(root, directive, args);
+            ValueResolver format = resolveFormat(accessor, current, root, context);
+            res.add(format == null ? resolveFromMethodOn(root, accessor) : format);
         }
 
         // Resolve Faker Object method references like #{ClassName.method_name}
@@ -1033,6 +1042,23 @@ public class FakeValuesService {
         return res;
     }
 
+
+    // csv, json and jsona evaluate their arguments themselves, so they need the current object; null for other directives
+    private @Nullable ValueResolver resolveFormat(@Nullable MethodAndCoercedArgs accessor, @Nullable Object current, ProviderRegistration root, FakerContext context) {
+        if (accessor == null || accessor.method().getDeclaringClass() != BaseFaker.class) {
+            return null;
+        }
+        UnaryOperator<String> evaluator = value -> expression(value, current, root, context);
+        Object[] coerced = accessor.coerced();
+        return switch (accessor.method().getName()) {
+            case "json" -> new FormatResolver(() -> json((String[]) coerced[0], evaluator));
+            case "jsona" -> new FormatResolver(() -> jsona((String[]) coerced[0], evaluator));
+            case "csv" -> new FormatResolver(coerced.length == 2
+                ? () -> csv(CsvTransformer.DEFAULT_SEPARATOR, CsvTransformer.DEFAULT_QUOTE, true, (int) coerced[0], evaluator, (String[]) coerced[1])
+                : () -> csv(evaluator.apply((String) coerced[0]), (char) coerced[1], (boolean) coerced[2], (int) coerced[3], evaluator, (String[]) coerced[4]));
+            default -> null;
+        };
+    }
 
     /**
      * @param expression input expression
@@ -1110,10 +1136,10 @@ public class FakeValuesService {
      * is nested (i.e. has a '.') or the method doesn't exist on the <em>obj</em> object.
      */
     private ValueResolver resolveFromMethodOn(@Nullable Object obj, String directive, String[] args) {
-        if (obj == null) {
-            return NULL_VALUE;
-        }
-        final MethodAndCoercedArgs accessor = retrieveMethodAccessor(obj, directive, args);
+        return obj == null ? NULL_VALUE : resolveFromMethodOn(obj, retrieveMethodAccessor(obj, directive, args));
+    }
+
+    private ValueResolver resolveFromMethodOn(Object obj, @Nullable MethodAndCoercedArgs accessor) {
         if (accessor == null) {
             return NULL_VALUE;
         }
@@ -1606,6 +1632,18 @@ public class FakeValuesService {
             } catch (InvocationTargetException | IllegalAccessException e) {
                 throw new RuntimeException("Failed to invoke %s on %s".formatted(accessor, objectWithMethodToInvoke), unwrap(e));
             }
+        }
+    }
+
+    private record FormatResolver(Supplier<String> format) implements ValueResolver {
+        @Override
+        public Object resolve() {
+            return format.get();
+        }
+
+        @Override
+        public boolean resolved() {
+            return true;
         }
     }
 

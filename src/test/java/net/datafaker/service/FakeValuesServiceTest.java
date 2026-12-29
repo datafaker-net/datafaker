@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -908,12 +909,43 @@ class FakeValuesServiceTest {
         AtomicInteger counter = new AtomicInteger();
 
         assertThat(fakeValuesService.jsona(new String[]{"2", "name", "a"}, value -> value + counter.incrementAndGet()))
-            .isEqualTo("{\"name\": [\"a1\", \"a2\"]}");
+            .isEqualTo("{\"name1\": [\"a2\", \"a3\"]}");
     }
 
     @Test
     void jsonaWithNullSize() {
         assertThat(fakeValuesService.jsona(null, "name", "a")).isEqualTo("{\"name\": \"a\"}");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{options.option ''a#{b''}'}; {\"name\": \"a#{b\"}",
+        "#{jsona '-1','name','#{options.option ''a#{b''}'}; {\"name\": \"a#{b\"}",
+        "#{csv ',','\"','false','1','name','#{options.option ''a#{b''}','brace','}'}; \"a#{b\",\"}\""
+    })
+    void generatedValueIsNotEvaluatedAgain(String expression, String expected) {
+        assertThat(faker.expression(expression)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{firstName}'}; {\"name\": \"John\"}",
+        "#{jsona '-1','name','#{firstName}'}; {\"name\": \"John\"}",
+        "#{csv ',','\"','false','1','name','#{firstName}'}; \"John\""
+    })
+    void nestedExpressionUsesCurrentObject(String expression, String expected) {
+        assertThat(fakeValuesService.resolveExpression(expression, new DummyService(), faker, context)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{property.simple}'}; {\"name\": \"hello\"}",
+        "#{jsona '-1','name','#{property.simple}'}; {\"name\": \"hello\"}",
+        "#{csv ',','\"','false','1','name','#{property.simple}'}; \"hello\""
+    })
+    void nestedExpressionUsesGivenContext(String expression, String expected) {
+        // property.simple exists only in the locale of the given context, not in the locale of the faker
+        assertThat(fakeValuesService.expression(expression, new BaseFaker(), context)).isEqualTo(expected);
     }
 
     @Test
