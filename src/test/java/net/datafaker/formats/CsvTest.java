@@ -4,6 +4,7 @@ import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.Name;
 import net.datafaker.sequence.FakeSequence;
 import net.datafaker.transformations.CsvTransformer;
+import net.datafaker.transformations.Field;
 import net.datafaker.transformations.Schema;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.StringJoiner;
 
+import static net.datafaker.transformations.Field.compositeField;
 import static net.datafaker.transformations.Field.field;
 import static net.datafaker.transformations.Transformer.LINE_SEPARATOR;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -344,5 +346,14 @@ class CsvTest {
                 .generate(schema, 1))
             .isInstanceOf(NullPointerException.class)
             .hasMessageContaining("Input could be null only if suppliers are defined");
+    }
+
+    @Test
+    void rejectsNestedFields() {
+        Schema<Object, ?> schema = Schema.of(compositeField("address", new Field[]{field("city", () -> "Berlin")}));
+
+        assertThatThrownBy(() -> CsvTransformer.builder().build().generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("CSV does not support nested fields: address");
     }
 }
