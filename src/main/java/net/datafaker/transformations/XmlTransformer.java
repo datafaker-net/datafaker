@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
+import java.util.stream.BaseStream;
 
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
@@ -125,10 +126,12 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         Object xmlNodeValue = valueOrNull(input, field);
         if (xmlNodeValue instanceof Map<?, ?> map) {
             applyChildren(input, sb, toFields(map), tag, depth);
-        } else if (xmlNodeValue instanceof Collection<?> values && values.stream().anyMatch(Map.class::isInstance)) {
-            applyMaps(input, sb, values, tag, depth);
-        } else if (xmlNodeValue instanceof Collection<?> children) {
-            applyChildren(input, sb, children, tag, depth);
+        } else if (xmlNodeValue instanceof Collection<?> values) {
+            if (values.stream().allMatch(Field.class::isInstance)) {
+                applyChildren(input, sb, values, tag, depth);
+            } else {
+                applyItems(input, sb, values, tag, depth);
+            }
         } else {
             applyValue(sb, tag, xmlNodeValue == null ? null : xmlNodeValue.toString());
         }
@@ -141,33 +144,39 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
         sb.append(">");
         for (Object xmlNodeElem : children) {
-            if (!(xmlNodeElem instanceof Field<?, ?> child)) {
-                throw new IllegalArgumentException("XML tag <" + tag + "> must contain only fields, but got: "
-                    + (xmlNodeElem == null ? "null" : xmlNodeElem.getClass().getName()));
-            }
-            apply(input, sb, (Field<IN, ?>) child, depth + 1);
+            apply(input, sb, (Field<IN, ?>) xmlNodeElem, depth + 1);
         }
         newLine(sb, depth);
         sb.append("</").append(tag).append(">");
     }
 
     /**
-     * Repeats the tag, with its attributes, for each map.
+     * Repeats the tag, with its attributes, for each map or plain value.
      */
-    private void applyMaps(@Nullable IN input, StringBuilder sb, Collection<?> maps, String tag, int depth) {
+    private void applyItems(@Nullable IN input, StringBuilder sb, Collection<?> items, String tag, int depth) {
+        if (!items.stream().allMatch(Map.class::isInstance) && !items.stream().allMatch(XmlTransformer::isPlainValue)) {
+            throw new IllegalArgumentException("XML tag <" + tag + "> must contain only fields, only maps or only plain values");
+        }
         String openTag = sb.substring(sb.lastIndexOf("<"));
         boolean first = true;
-        for (Object element : maps) {
-            if (!(element instanceof Map<?, ?> map)) {
-                throw new IllegalArgumentException("XML tag <" + tag + "> must not mix maps with other values");
-            }
+        for (Object item : items) {
             if (!first) {
                 newLine(sb, depth);
                 sb.append(openTag);
             }
             first = false;
-            applyChildren(input, sb, toFields(map), tag, depth);
+            if (item instanceof Map<?, ?> map) {
+                applyChildren(input, sb, toFields(map), tag, depth);
+            } else {
+                applyValue(sb, tag, item.toString());
+            }
         }
+    }
+
+    private static boolean isPlainValue(@Nullable Object value) {
+        return value != null && !value.getClass().isArray()
+            && !(value instanceof Map || value instanceof Iterable || value instanceof BaseStream
+                || value instanceof Field || value instanceof Schema);
     }
 
     private static List<Field<?, ?>> toFields(Map<?, ?> map) {
