@@ -395,7 +395,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         if (withBatchMode) {
             return
                 Stream
-                    .iterate(new Interval(0, batchSize), interval -> interval.start() <= limit, i -> i.add(batchSize))
+                    .iterate(new Interval(0, batchSize), interval -> interval.start() < limit, i -> i.add(batchSize))
                     .map(interval -> {
                         StringBuilder sb = new StringBuilder();
 
