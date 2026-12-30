@@ -135,9 +135,10 @@ class HostnameHelperTest {
     void testToAsciiHostnameTooLongKeepsTld() {
         String longHostname = "a".repeat(63) + "." + "b".repeat(63) + "."
             + "c".repeat(63) + "." + "d".repeat(63) + ".com";
-        String result = HostnameHelper.toAsciiHostname(longHostname, Locale.ROOT);
-        assertThat(result).hasSizeLessThanOrEqualTo(253).endsWith(".com");
-        assertThat(result).matches(RFC_1123_HOSTNAME_PATTERN);
+        String expected = "b".repeat(63) + "." + "c".repeat(63) + "."
+            + "d".repeat(63) + ".com";
+        assertThat(HostnameHelper.toAsciiHostname(longHostname, Locale.ROOT))
+            .isEqualTo(expected);
     }
 
     @Test
