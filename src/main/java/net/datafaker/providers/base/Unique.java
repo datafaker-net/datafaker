@@ -3,7 +3,6 @@ package net.datafaker.providers.base;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.IntToLongFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -85,7 +84,21 @@ public class Unique extends AbstractProvider<BaseProviders> {
      * @since 3.1.0
      */
     public Supplier<String> of(Supplier<String> generator) {
-        return uniqueSupplier(generator, returned -> Math.max(MIN_RETRIES, 10L * (returned + 1)));
+        return of(generator, List.of());
+    }
+
+    /**
+     * Same as {@link #of(Supplier)}, but never returns the {@code excluded} values, e.g. the ones already in a database.
+     * <p>
+     * Values added to {@code excluded} later are not taken into account.
+     *
+     * @param generator generates the values
+     * @param excluded  the values that must not be returned
+     * @return a supplier of unique values
+     * @since 3.1.0
+     */
+    public Supplier<String> of(Supplier<String> generator, Collection<String> excluded) {
+        return uniqueSupplier(generator, excluded, 0);
     }
 
     /**
@@ -103,22 +116,25 @@ public class Unique extends AbstractProvider<BaseProviders> {
         if (maxRetries <= 0) {
             throw new IllegalArgumentException("maxRetries must be positive: " + maxRetries);
         }
-        return uniqueSupplier(generator, returned -> maxRetries);
+        return uniqueSupplier(generator, List.of(), maxRetries);
     }
 
-    private static Supplier<String> uniqueSupplier(Supplier<String> generator, IntToLongFunction maxRetriesByReturned) {
+    // maxRetries 0: grows with the number of returned values
+    private static Supplier<String> uniqueSupplier(Supplier<String> generator, Collection<String> excluded, int maxRetries) {
         HashSet64 seen = new HashSet64();
+        excluded.forEach(value -> seen.add(hash(value)));
+        final int excludedCount = seen.size();
         return () -> {
-            final long maxRetries = maxRetriesByReturned.applyAsLong(seen.size());
-            for (long i = 0; i < maxRetries; i++) {
+            final long retries = maxRetries > 0 ? maxRetries : Math.max(MIN_RETRIES, 10L * (seen.size() + 1));
+            for (long i = 0; i < retries; i++) {
                 final String value = generator.get();
                 if (seen.add(hash(value))) {
                     return value;
                 }
             }
             throw new NoSuchElementException("No new value after %s retries, unique values generated: %s".formatted(
-                maxRetries,
-                seen.size()));
+                retries,
+                seen.size() - excludedCount));
         };
     }
 
