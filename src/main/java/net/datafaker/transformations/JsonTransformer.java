@@ -21,7 +21,7 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
     private static final int MAX_STREAM_ELEMENTS = 100_000;
     private final boolean commaBetweenObjects;
 
-    private JsonTransformer(boolean commaBetweenObjects) {
+    JsonTransformer(boolean commaBetweenObjects) {
         this.commaBetweenObjects = commaBetweenObjects;
     }
 

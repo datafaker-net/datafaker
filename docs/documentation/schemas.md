@@ -5,7 +5,7 @@ Since version 1.7.0 of Datafaker it's possible to specify transformation schema.
 It also provides a set of ready to use transformers:
 
 * CSV
-* JSON
+* JSON and JSON Lines
 * SQL
 * YAML
 * XML
@@ -221,6 +221,53 @@ Example of JSON generation:
     ```
 
 To use composite fields it should be defined on `Schema` level and nothing more.
+
+### JSON Lines
+
+`JsonLinesTransformer` writes one JSON object per line, without an enclosing array. For example:
+
+=== "Java"
+
+    ```java
+    Schema<Object, ?> schema = Schema.of(
+        field("Text", () -> faker.name().firstName()),
+        field("Bool", () -> faker.bool().bool())
+    );
+
+    JsonLinesTransformer<Object> transformer = new JsonLinesTransformer<>();
+    String jsonLines = transformer.generate(schema, 2);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val schema: Schema<String, *> = Schema.of(
+        field("Text", Supplier { faker.name().firstName() }),
+        field("Bool", Supplier { faker.bool().bool() })
+    )
+
+    val transformer = JsonLinesTransformer<String>()
+    val jsonLines = transformer.generate(schema, 2)
+    ```
+
+=== "Groovy"
+
+    ```groovy
+    def schema = Schema.of(
+        field("Text", { -> faker.name().firstName() }),
+        field("Bool", { -> faker.bool().bool() })
+    )
+
+    def transformer = new JsonLinesTransformer()
+    def jsonLines = transformer.generate(schema, 2)
+    ```
+
+will generate
+
+```
+{"Text": "Willis", "Bool": false}
+{"Text": "Carlena", "Bool": true}
+```
 
 ## SQL transformation
 

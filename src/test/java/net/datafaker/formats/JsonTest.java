@@ -4,6 +4,7 @@ import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.Name;
 import net.datafaker.sequence.FakeSequence;
 import net.datafaker.transformations.Field;
+import net.datafaker.transformations.JsonLinesTransformer;
 import net.datafaker.transformations.JsonTransformer;
 import net.datafaker.transformations.Schema;
 import org.jspecify.annotations.Nullable;
@@ -55,6 +56,30 @@ class JsonTest {
             {"Text": "Louisa", "Bool": true},
             {"Text": "Caryn", "Bool": false}
             ]"""));
+    }
+
+    @Test
+    void jsonLinesHaveOneObjectPerLine() {
+        Schema<Integer, ?> schema = Schema.of(
+            field("text", () -> "a\nb"),
+            field("list", () -> List.of(1, 2)));
+        JsonLinesTransformer<Integer> transformer = new JsonLinesTransformer<>();
+        String line = "{\"text\": \"a\\nb\", \"list\": [1, 2]}";
+        String twoLines = line + LINE_SEPARATOR + line;
+
+        assertThat(transformer.generate(schema, 0)).isEmpty();
+        assertThat(transformer.generate(schema, 1)).isEqualTo(line);
+        assertThat(transformer.generate(schema, 2)).isEqualTo(twoLines);
+        assertThat(transformer.generate(List.of(), schema)).isEmpty();
+        assertThat(transformer.generateStream(schema, 2)).containsExactly(line, line);
+    }
+
+    @Test
+    void jsonLinesUseInput() {
+        Schema<Integer, ?> schema = Schema.of(field("number", (Integer input) -> input));
+
+        assertThat(new JsonLinesTransformer<Integer>().generate(List.of(1, 2), schema))
+            .isEqualTo("{\"number\": 1}" + LINE_SEPARATOR + "{\"number\": 2}");
     }
 
     @Test
@@ -157,15 +182,19 @@ class JsonTest {
         assertThat(json).isEqualTo(expected);
     }
 
-    @Test
-    void testGenerateFromInfiniteFakeSequence() {
+    static Stream<JsonTransformer<Integer>> transformers() {
+        return Stream.of(JsonTransformer.<Integer>builder().build(), new JsonLinesTransformer<>());
+    }
+
+    @ParameterizedTest
+    @MethodSource("transformers")
+    void testGenerateFromInfiniteFakeSequence(JsonTransformer<Integer> transformer) {
         BaseFaker faker = new BaseFaker(new Random(10L));
         Schema<Integer, ?> schema = Schema.of(
             field("Number", integer -> integer),
             field("Password", integer -> faker.credentials().password(integer, integer))
         );
 
-        JsonTransformer<Integer> transformer = JsonTransformer.<Integer>builder().build();
         FakeSequence<Integer> fakeSequence = faker.<Integer>stream()
             .suppliers(() -> faker.number().randomDigit())
             .build();
