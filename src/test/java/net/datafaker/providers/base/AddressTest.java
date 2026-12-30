@@ -443,12 +443,16 @@ class AddressTest {
 
     @Nested
     class VietnameseAddress {
+        private static final BaseFaker EN_FAKER = new BaseFaker(Locale.ENGLISH);
+        private static final List<String> ENGLISH_STREET_SUFFIXES = EN_FAKER.fakeValuesService()
+            .fetchObject("address.street_suffix", EN_FAKER.getContext());
+
         private final BaseFaker viFaker = new BaseFaker(new Locale("vi"));
 
         // the 34 provincial-level units in place since the 2025 reorganization
         private static final Set<String> PROVINCES = Set.of(
             "An Giang", "Bắc Ninh", "Cà Mau", "Cao Bằng", "Cần Thơ", "Đà Nẵng", "Đắk Lắk", "Điện Biên",
-            "Đồng Nai", "Đồng Tháp", "Gia Lai", "Hà Nội", "Hà Tĩnh", "Hải Phòng", "Thành phố Hồ Chí Minh", "Huế",
+            "Đồng Nai", "Đồng Tháp", "Gia Lai", "Hà Nội", "Hà Tĩnh", "Hải Phòng", "Hồ Chí Minh", "Huế",
             "Hưng Yên", "Khánh Hòa", "Lai Châu", "Lạng Sơn", "Lào Cai", "Lâm Đồng", "Nghệ An", "Ninh Bình",
             "Phú Thọ", "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sơn La", "Tây Ninh", "Thái Nguyên",
             "Thanh Hóa", "Tuyên Quang", "Vĩnh Long");
@@ -459,20 +463,37 @@ class AddressTest {
             assertThat(states).hasSize(34).containsExactlyInAnyOrderElementsOf(PROVINCES);
         }
 
+        @Test
+        void everyProvincialUnitHasItsOwnCode() {
+            List<String> codes = viFaker.fakeValuesService().fetchObject("address.state_abbr", viFaker.getContext());
+            assertThat(codes).hasSameSizeAs(PROVINCES).doesNotHaveDuplicates().allMatch(code -> code.matches("[0-9]{2}"));
+
+            List<String> states = viFaker.fakeValuesService().fetchObject("address.state", viFaker.getContext());
+            assertThat(codes.get(states.indexOf("Hà Nội"))).isEqualTo("01");
+            assertThat(codes.get(states.indexOf("Tuyên Quang"))).isEqualTo("08");
+            assertThat(codes.get(states.indexOf("Hồ Chí Minh"))).isEqualTo("79");
+            assertThat(codes.get(states.indexOf("Cà Mau"))).isEqualTo("96");
+        }
+
+        @Test
+        void citiesAreNotProvincialUnits() {
+            List<String> cities = viFaker.fakeValuesService().fetchObject("address.city_name", viFaker.getContext());
+            assertThat(cities).isNotEmpty().doesNotHaveDuplicates().doesNotContainAnyElementsOf(PROVINCES);
+        }
+
         @RepeatedTest(20)
-        void cityAndStateAreProvincialUnits() {
+        void cityAndStateAreVietnamese() {
+            List<String> cities = viFaker.fakeValuesService().fetchObject("address.city_name", viFaker.getContext());
             assertThat(viFaker.address().state()).isIn(PROVINCES);
-            assertThat(viFaker.address().city()).isIn(PROVINCES);
-            assertThat(viFaker.address().cityName()).isIn(PROVINCES);
+            assertThat(viFaker.address().city()).isIn(cities);
+            assertThat(viFaker.address().cityName()).isIn(cities);
         }
 
         @RepeatedTest(20)
         void streetNameHasNoEnglishSuffix() {
-            List<String> englishSuffixes = new BaseFaker(Locale.ENGLISH).fakeValuesService()
-                .fetchObject("address.street_suffix", new BaseFaker(Locale.ENGLISH).getContext());
             String streetName = viFaker.address().streetName();
             assertThat(streetName).matches("(?:(?:Đường|Phố) )?[\\p{Lu}0-9][\\p{L}0-9 ]+");
-            assertThat(streetName.split(" ")).doesNotContainAnyElementsOf(englishSuffixes);
+            assertThat(streetName.split(" ")).doesNotContainAnyElementsOf(ENGLISH_STREET_SUFFIXES);
         }
 
         @RepeatedTest(20)

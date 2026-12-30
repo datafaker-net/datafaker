@@ -4,15 +4,33 @@ vi:
   faker:
     address:
       state: ["An Giang", "Bắc Ninh", "Cà Mau", "Cao Bằng", "Cần Thơ", "Đà Nẵng", "Đắk Lắk", "Điện Biên", "Đồng Nai",
-              "Đồng Tháp", "Gia Lai", "Hà Nội", "Hà Tĩnh", "Hải Phòng", "Thành phố Hồ Chí Minh", "Huế", "Hưng Yên",
+              "Đồng Tháp", "Gia Lai", "Hà Nội", "Hà Tĩnh", "Hải Phòng", "Hồ Chí Minh", "Huế", "Hưng Yên",
               "Khánh Hòa", "Lai Châu", "Lạng Sơn", "Lào Cai", "Lâm Đồng", "Nghệ An", "Ninh Bình", "Phú Thọ",
               "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sơn La", "Tây Ninh", "Thái Nguyên", "Thanh Hóa", "Tuyên Quang",
               "Vĩnh Long"]
+      # Official province codes, in the same order as the states above.
+      state_abbr: ["91", "24", "96", "04", "92", "48", "66", "11", "75",
+                   "82", "52", "01", "42", "31", "79", "46", "33",
+                   "56", "12", "20", "15", "68", "40", "37", "25",
+                   "51", "22", "44", "14", "80", "19", "38", "08",
+                   "86"]
+      # Well-known cities. They were provincial cities until the district level was abolished in July 2025.
+      # Names shared with a province are left out, so "city, state" never repeats a name.
+      city_name: ["Bà Rịa", "Bạc Liêu", "Bảo Lộc", "Bắc Giang", "Bắc Kạn", "Bến Cát", "Bến Tre", "Biên Hòa",
+                  "Buôn Ma Thuột", "Cam Ranh", "Cao Lãnh", "Cẩm Phả", "Châu Đốc", "Chí Linh", "Dĩ An", "Đà Lạt",
+                  "Điện Biên Phủ", "Đông Hà", "Đồng Hới", "Đồng Xoài", "Gia Nghĩa", "Hà Giang", "Hà Tiên", "Hạ Long",
+                  "Hải Dương", "Hòa Bình", "Hội An", "Hồng Ngự", "Kon Tum", "Long Khánh", "Long Xuyên", "Móng Cái",
+                  "Mỹ Tho", "Nam Định", "Ngã Bảy", "Nha Trang", "Phan Thiết", "Phổ Yên", "Phủ Lý", "Phú Quốc",
+                  "Phúc Yên", "Pleiku", "Quy Nhơn", "Rạch Giá", "Sa Đéc", "Sầm Sơn", "Sóc Trăng", "Sông Công",
+                  "Tam Điệp", "Tam Kỳ", "Tân An", "Tân Uyên", "Thái Bình", "Thủ Dầu Một", "Thuận An", "Trà Vinh",
+                  "Tuy Hòa", "Từ Sơn", "Uông Bí", "Vị Thanh", "Việt Trì", "Vinh", "Vĩnh Yên", "Vũng Tàu", "Yên Bái"]
       city:
-        - "#{state}"
-      city_name:
-        - "#{state}"
+        - "#{city_name}"
+      city_prefix: ["Thành phố", "Thị xã", "Thị trấn"]
+      city_suffix: ["Đông", "Tây", "Nam", "Bắc", "Trung", "Thượng", "Hạ"]
       street_prefix: ["Đường", "Phố"]
+      # The street type comes first in Vietnamese; these two mark the extension of a street.
+      street_suffix: ["nối dài", "kéo dài"]
       street_root: ["Lê Lợi", "Trần Hưng Đạo", "Nguyễn Huệ", "Hai Bà Trưng", "Lý Thường Kiệt", "Lê Duẩn", "Hùng Vương",
                     "Quang Trung", "Nguyễn Trãi", "Lê Lai", "Phan Chu Trinh", "Phan Bội Châu", "Nguyễn Du", "Trần Phú",
                     "Điện Biên Phủ", "Lý Thái Tổ", "Ngô Quyền", "Đinh Tiên Hoàng", "Lê Thánh Tông", "Trần Quốc Toản",
@@ -33,8 +51,8 @@ vi:
         - "#{building_number} #{street_name}"
       secondary_address: ["Phòng Ø##", "Căn hộ Ø##"]
       full_address:
-        - "#{street_address}, #{city}"
-        - "#{secondary_address}, #{street_address}, #{city}"
+        - "#{street_address}, #{state}"
+        - "#{secondary_address}, #{street_address}, #{state}"
       mail_box: ["Hộp thư Ø#", "Hộp thư Ø##"]
       default_country: ["Việt Nam"]
     name:
@@ -185,6 +203,8 @@ vi:
     gender:
       types: ["Nữ", "Nam", "Phi nhị nguyên giới", "Vô giới", "Giới tính linh hoạt", "Song giới", "Đa giới"]
       binary_types: ["Nữ", "Nam"]
+      # Both words start with "N", so they are not shortened to one letter.
+      short_binary_types: ["Nữ", "Nam"]
 
     weather:
       description: ["Trời quang", "Nắng", "Trời trong", "Có lúc có mây", "Mây rải rác", "Nhiều mây", "Âm u", "Mưa rào",
@@ -201,15 +221,25 @@ vi:
         word: ["bắc đông bắc", "đông đông bắc", "đông đông nam", "nam đông nam", "nam tây nam", "tây tây nam",
                "tây tây bắc", "bắc tây bắc"]
         abbreviation: ["BĐB", "ĐĐB", "ĐĐN", "NĐN", "NTN", "TTN", "TTB", "BTB"]
+      quarter-wind:
+        word: ["bắc chếch đông", "đông bắc chếch bắc", "đông bắc chếch đông", "đông chếch bắc", "đông chếch nam",
+               "đông nam chếch đông", "đông nam chếch nam", "nam chếch đông", "nam chếch tây", "tây nam chếch nam",
+               "tây nam chếch tây", "tây chếch nam", "tây chếch bắc", "tây bắc chếch tây", "tây bắc chếch bắc",
+               "bắc chếch tây"]
+        abbreviation: ["BcĐ", "ĐBcB", "ĐBcĐ", "ĐcB", "ĐcN", "ĐNcĐ", "ĐNcN", "NcĐ", "NcT", "TNcN", "TNcT", "TcN",
+                       "TcB", "TBcT", "TBcB", "BcT"]
       direction:
         - "#{Compass.cardinal.word}"
         - "#{Compass.ordinal.word}"
         - "#{Compass.half-wind.word}"
+        - "#{Compass.quarter-wind.word}"
       abbreviation:
         - "#{Compass.cardinal.abbreviation}"
         - "#{Compass.ordinal.abbreviation}"
         - "#{Compass.half-wind.abbreviation}"
+        - "#{Compass.quarter-wind.abbreviation}"
       azimuth:
         - "#{Compass.cardinal.azimuth}"
         - "#{Compass.ordinal.azimuth}"
         - "#{Compass.half-wind.azimuth}"
+        - "#{Compass.quarter-wind.azimuth}"
