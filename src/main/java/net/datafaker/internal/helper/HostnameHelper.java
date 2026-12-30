@@ -123,11 +123,14 @@ public class HostnameHelper {
 
         String hostname = result.toString();
 
-        // Enforce total length
-        if (hostname.length() > MAX_HOSTNAME_LENGTH) {
-            // Truncate from the end, preserving the TLD
-            hostname = hostname.substring(0, MAX_HOSTNAME_LENGTH);
-            hostname = hostname.replaceAll("\\.$", "");
+        // Enforce total length by dropping leftmost labels, preserving the TLD.
+        // Cutting the string at 253 chars would cut the TLD itself.
+        while (hostname.length() > MAX_HOSTNAME_LENGTH) {
+            int firstDot = hostname.indexOf('.');
+            if (firstDot < 0) {
+                break;
+            }
+            hostname = hostname.substring(firstDot + 1);
         }
 
         if (hostname.isEmpty()) {
