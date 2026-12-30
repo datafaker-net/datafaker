@@ -200,8 +200,8 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static boolean isPlainValue(@Nullable Object value) {
         return value != null && !value.getClass().isArray()
-            && !(value instanceof Map || value instanceof Iterable || value instanceof BaseStream
-                || value instanceof Field || value instanceof Schema);
+            && !(value instanceof Map || value instanceof Collection || value instanceof FakeSequence
+                || value instanceof BaseStream || value instanceof Field || value instanceof Schema);
     }
 
     /**
@@ -275,6 +275,9 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
                 }
                 Object value = attr.transform(input);
                 if (value != null) {
+                    if (!isPlainValue(value)) {
+                        throw new IllegalArgumentException("XML attribute '" + name + "' must be a plain value");
+                    }
                     sb.append(" ").append(checkedName(name)).append("=\"").append(escape(value.toString())).append("\"");
                 }
             }
