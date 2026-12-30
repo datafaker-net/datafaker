@@ -1,5 +1,6 @@
 package net.datafaker.transformations;
 
+import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -10,6 +11,10 @@ import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 import java.util.stream.BaseStream;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +23,7 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static final Map<Integer, String> ESCAPING_MAP = createEscapeMap();
     private static final int INDENTATION_STEP = 4;
+    private static final int MAX_STREAM_ELEMENTS = 100_000;
     // see https://www.w3.org/TR/xml/#NT-Name
     private static final String ALLOWED_FIRST_CHARS = ":A-Z_a-z\\xC0-\\xD6\\xD8-\\xF6\\xF8-\\x{2FF}\\x{370}-\\x{37D}\\x{37F}-\\x{1FFF}"
         + "\\x{200C}\\x{200D}\\x{2070}-\\x{218F}\\x{2C00}-\\x{2FEF}\\x{3001}-\\x{D7FF}\\x{F900}-\\x{FDCF}\\x{FDF0}-\\x{FFFD}"
@@ -124,16 +130,15 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
 
         Object xmlNodeValue = valueOrNull(input, field);
+        Collection<?> values = toCollection(xmlNodeValue);
         if (xmlNodeValue instanceof Map<?, ?> map) {
             applyChildren(input, sb, toFields(map), tag, depth);
-        } else if (xmlNodeValue instanceof Collection<?> values) {
-            if (values.stream().allMatch(Field.class::isInstance)) {
-                applyChildren(input, sb, values, tag, depth);
-            } else {
-                applyItems(input, sb, values, tag, depth);
-            }
-        } else {
+        } else if (values == null) {
             applyValue(sb, tag, xmlNodeValue == null ? null : xmlNodeValue.toString());
+        } else if (values.stream().allMatch(Field.class::isInstance)) {
+            applyChildren(input, sb, values, tag, depth);
+        } else {
+            applyItems(input, sb, values, tag, depth);
         }
     }
 
@@ -161,7 +166,9 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         boolean first = true;
         for (Object item : items) {
             if (!first) {
-                newLine(sb, depth);
+                if (depth > 0) {
+                    newLine(sb, depth);
+                }
                 sb.append(openTag);
             }
             first = false;
@@ -177,6 +184,52 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         return value != null && !value.getClass().isArray()
             && !(value instanceof Map || value instanceof Iterable || value instanceof BaseStream
                 || value instanceof Field || value instanceof Schema);
+    }
+
+    /**
+     * Returns the elements of a collection, array, stream or {@link FakeSequence}, or null for any other value.
+     */
+    @Nullable
+    private static Collection<?> toCollection(@Nullable Object value) {
+        if (value instanceof Collection<?> collection) {
+            return collection;
+        }
+        if (value instanceof FakeSequence<?> sequence) {
+            if (sequence.isInfinite()) {
+                throw new IllegalArgumentException("The sequence should be finite of size: " + sequence);
+            }
+            return toCollection(sequence.get());
+        }
+        if (value instanceof BaseStream<?, ?> stream) {
+            return toList(stream);
+        }
+        if (value != null && value.getClass().isArray()) {
+            return IntStream.range(0, Array.getLength(value)).mapToObj(i -> Array.get(value, i)).toList();
+        }
+        return null;
+    }
+
+    private static List<?> toList(BaseStream<?, ?> values) {
+        try (Stream<?> stream = boxed(values)) {
+            List<?> list = stream.limit(MAX_STREAM_ELEMENTS + 1).toList();
+            if (list.size() > MAX_STREAM_ELEMENTS) {
+                throw new IllegalArgumentException("XML stream exceeds " + MAX_STREAM_ELEMENTS + " elements");
+            }
+            return list;
+        }
+    }
+
+    private static Stream<?> boxed(BaseStream<?, ?> stream) {
+        if (stream instanceof IntStream ints) {
+            return ints.boxed();
+        }
+        if (stream instanceof LongStream longs) {
+            return longs.boxed();
+        }
+        if (stream instanceof DoubleStream doubles) {
+            return doubles.boxed();
+        }
+        return (Stream<?>) stream;
     }
 
     private static List<Field<?, ?>> toFields(Map<?, ?> map) {
