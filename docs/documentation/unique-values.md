@@ -135,3 +135,4 @@ Values that already exist, for example in a database, can be excluded: `faker.un
 
 If no new value can be found, a `NoSuchElementException` will be thrown. By default, this takes at least 10,000 tries.
 For generators with few values, the number of tries can be limited, for example to 100: `faker.unique().of(generator, 100)`.
+Both can be combined: `faker.unique().of(generator, existingEmails, 100)`.
