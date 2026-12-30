@@ -2,7 +2,8 @@
 
 ## Values from YAML files
 
-Unique values can be retrieved from the YAML files by key, if the key references a hard-coded list of values.
+Unique values can be retrieved from the YAML files by key, if the key references a list of values.
+If the list contains expressions such as `#{Name.first_name}`, they are evaluated.
 
 === "Java"
 
@@ -66,6 +67,10 @@ If all possible values have been returned, an exception will be thrown.
     ```
 
 Call `faker.unique().reset()` to start again with all values, for example before each test.
+This affects everyone using the same faker, so tests running in parallel need their own one.
+
+If YAML with new values for the key is added after the first call, the remaining values of the old list are returned first.
+Lists with expressions use the new values right away.
 
 Any non-string values will be converted.
 
