@@ -656,6 +656,15 @@ class SqlTest {
     }
 
     @Test
+    void streamsOneStatementForBatchWithoutSize() {
+        Schema<Integer, ?> schema = Schema.of(field("Number", () -> 1));
+        SqlTransformer<Integer> transformer = SqlTransformer.<Integer>builder().batch().build();
+
+        // limit(2) keeps the test from running forever if the stream does not end
+        assertThat(transformer.generateStream(schema, 3).limit(2)).containsExactly(transformer.generate(schema, 3));
+    }
+
+    @Test
     void testWordTruncated() {
         BaseFaker faker = new BaseFaker(new Locale("test"),new Random(10L));
         Schema<Integer, ?> schema = Schema.of(
