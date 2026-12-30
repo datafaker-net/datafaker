@@ -16,10 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.file.Files;
@@ -29,6 +33,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -38,6 +43,8 @@ import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -111,6 +118,21 @@ class FakeValuesServiceTest {
         verify(faker).regexify("[45]{2}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/it's [a-z]/"})
+    void customYamlWithSlashFormat(String value, @TempDir Path tempDir) throws IOException {
+        Path values = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                custom_values:
+                  value: "%s"
+            """.formatted(value));
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, values);
+
+        assertThat(custom.expression("#{custom_values.value}")).matches("/|it's [a-z]");
+    }
+
     @Test
     void regexifyDirective2() {
         DummyService dummy = new DummyService();
@@ -175,6 +197,63 @@ class FakeValuesServiceTest {
         assertThat(custom.expression("#{numeric_values.enabled}")).isEqualTo("true");
         assertThat(custom.expression("#{numeric_values.several}")).isEqualTo("7");
         assertThat(custom.fakeValuesService().fetchString("numeric_values.several", custom.getContext())).isEqualTo("7");
+    }
+
+    @Test
+    void customYamlExtendsSection(@TempDir Path tempDir) throws IOException {
+        Path addition = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                commerce:
+                  product_name:
+                    adjective: [Custom]
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, addition);
+
+        // material and product are not in the custom file, so they come from the bundled one
+        assertThat(custom.commerce().productName()).startsWith("Custom ");
+        // other fakers still see the bundled adjectives
+        assertThat(new Faker(Locale.ENGLISH).commerce().productName()).doesNotStartWith("Custom ");
+    }
+
+    @Test
+    void customYamlWithNumericKeys(@TempDir Path tempDir) throws IOException {
+        Path first = Files.writeString(tempDir.resolve("first.yml"), """
+            en:
+              faker:
+                custom_values:
+                  numbers:
+                    1: one
+            """);
+        Path second = Files.writeString(tempDir.resolve("second.yml"), """
+            en:
+              faker:
+                custom_values:
+                  numbers:
+                    2: two
+            """);
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, first);
+        custom.addPath(Locale.ENGLISH, second);
+
+        Object numbers = custom.fakeValuesService().fetchObject("custom_values.numbers", custom.getContext());
+        assertThat(numbers).isEqualTo(Map.of(1, "one", 2, "two"));
+    }
+
+    @Test
+    void customYamlWithEmptySection(@TempDir Path tempDir) throws IOException {
+        String yaml = """
+            en:
+              faker:
+                custom_values: {}
+            """;
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.ENGLISH, Files.writeString(tempDir.resolve("first.yml"), yaml));
+        custom.addPath(Locale.ENGLISH, Files.writeString(tempDir.resolve("second.yml"), yaml));
+
+        Object section = custom.fakeValuesService().fetchObject("custom_values", custom.getContext());
+        assertThat(section).isEqualTo(Map.of());
     }
 
     @Test
@@ -677,6 +756,60 @@ class FakeValuesServiceTest {
             "Unable to resolve #{Name.nonExistentMethod} directive");
     }
 
+    @Test
+    void expressionWithTooDeepPath() {
+        expressionShouldFailWithContaining("#{name.first_name.foo}",
+            "Unable to resolve #{name.first_name.foo} directive");
+    }
+
+    @Test
+    void expressionWithNonProviderClass() {
+        expressionShouldFailWithContaining("#{RandomService.nextInt}", "Unable to resolve #{RandomService.nextInt} directive");
+    }
+
+    @Test
+    void expressionWithSectionName() {
+        assertThatThrownBy(() -> fail("Returned " + faker.expression("#{address.postcode_by_state}")))
+            .hasMessageContaining("Unable to resolve #{address.postcode_by_state} directive");
+    }
+
+    @Test
+    void expressionWithProviderName() {
+        expressionShouldFailWithContaining("#{name}", "Unable to resolve #{name} directive");
+    }
+
+    @Test
+    void expressionWithForbiddenProvider() {
+        Faker withoutName = new Faker(fakeValuesService, context, c -> c != Name.class);
+
+        assertThatThrownBy(() -> withoutName.expression("#{name}"))
+            .hasMessageContaining("Unable to resolve #{name} directive");
+        // faker.resolve(key) passes the faker as the current object too
+        assertThatThrownBy(() -> fakeValuesService.resolveExpression("#{name}", withoutName, withoutName, context))
+            .hasMessageContaining("Unable to resolve #{name} directive");
+    }
+
+    @Test
+    void expressionReturningProvider() {
+        assertThat(faker.expression("#{compass.compassPoint 'CARDINAL'}")).startsWith("Compass(");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{displayName}", "#{display_name}"})
+    void currentProviderMethodReturningProvider(String expression) {
+        class Custom extends AbstractProvider<BaseProviders> {
+            private Custom(BaseProviders faker) {
+                super(faker);
+            }
+
+            public Name displayName() {
+                return faker.name();
+            }
+        }
+
+        assertThat(fakeValuesService.resolveExpression(expression, new Custom(faker), faker, context)).startsWith("Name(");
+    }
+
     // equals, hashCode and toString are not listed: BaseFaker/AbstractProvider override them, so they stay resolvable
     @ParameterizedTest
     @ValueSource(strings = {
@@ -704,6 +837,128 @@ class FakeValuesServiceTest {
     void expressionWithValidFakerObjectValidMethodInvalidArgs() {
         expressionShouldFailWithContaining("#{Number.number_between 'x','y'}",
             "Unable to resolve #{Number.number_between 'x','y'} directive");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"5", "5,8", "5,8,true", "'5'x,'8'", "'5' '8'", "'5',,'8'", ",'5'", "'5',"})
+    void expressionWithMalformedArgs(String args) {
+        String expression = "#{credentials.password " + args + "}";
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes and separated by a comma: " + expression);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{numerify '###' }", "#{ numerify '###'}"})
+    void expressionWithSpaceInsideBraces(String expression) {
+        assertThat(faker.expression(expression)).matches("[0-9]{3}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{}", "#{ }", "a#{}b"})
+    void emptyExpression(String expression) {
+        expressionShouldFailWithContaining(expression, "Unable to resolve #{} directive");
+    }
+
+    @Test
+    void emptyExpressionWithDeletedYaml(@TempDir Path tempDir) throws IOException {
+        Path values = Files.writeString(tempDir.resolve("custom.yml"), "fr: {faker: {}}");
+        Faker custom = new Faker(Locale.ENGLISH);
+        custom.addPath(Locale.FRENCH, values);
+        Files.delete(values);
+
+        assertThatThrownBy(() -> custom.doWith(() -> custom.expression("#{}"), Locale.FRENCH))
+            .hasMessageContaining("Unable to resolve #{} directive");
+    }
+
+    @Test
+    void expressionWithEmptyResult() {
+        assertThat(faker.expression("#{numerify ''}")).isEmpty();
+    }
+
+    @Test
+    void expressionWithMissingClosingQuote() {
+        String expression = "#{letterify '???','true}";
+        expressionShouldFailWithContaining(expression, "Arguments must be in single quotes and separated by a comma: " + expression);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{numerify '###'} #{numerify '###'", "#{numerify '###'} #{", "#{first_name", "#{letterify '???",
+        "#{numerify '###'} #{letterify '???"})
+    void expressionWithMissingClosingBrace(String expression) {
+        assertThatThrownBy(() -> faker.expression(expression))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Missing closing brace: " + expression);
+    }
+
+    @Test
+    void generatedValueWithMissingClosingBraceIsKept() {
+        assertThat(faker.expression("#{options.option 'a#{b'}")).isEqualTo("a#{b");
+    }
+
+    @Test
+    void expressionWithInvalidBooleanArg() {
+        // The second parameter of letterify is a boolean, so 'yes' must be rejected instead of being read as false.
+        String expression = "#{letterify '???','yes'}";
+        expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
+    }
+
+    @Test
+    void expressionWithTooLongCharArg() {
+        // The second parameter of templatify is a char, so '?!' must be rejected instead of being cut to '?'.
+        String expression = "#{templatify '????','?!','1','2'}";
+        expressionShouldFailWithContaining(expression, "Unable to resolve " + expression + " directive");
+    }
+
+    @Test
+    void jsonaEvaluatesEachArrayElement() {
+        AtomicInteger counter = new AtomicInteger();
+
+        assertThat(fakeValuesService.jsona(new String[]{"2", "name", "a"}, value -> value + counter.incrementAndGet()))
+            .isEqualTo("{\"name1\": [\"a2\", \"a3\"]}");
+    }
+
+    @Test
+    void jsonaWithNullSize() {
+        assertThat(fakeValuesService.jsona(null, "name", "a")).isEqualTo("{\"name\": \"a\"}");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{options.option ''a#{b''}'}; {\"name\": \"a#{b\"}",
+        "#{jsona '-1','name','#{options.option ''a#{b''}'}; {\"name\": \"a#{b\"}",
+        "#{csv ',','\"','false','1','name','#{options.option ''a#{b''}','brace','}'}; \"a#{b\",\"}\""
+    })
+    void generatedValueIsNotEvaluatedAgain(String expression, String expected) {
+        assertThat(faker.expression(expression)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{firstName}'}; {\"name\": \"John\"}",
+        "#{jsona '-1','name','#{firstName}'}; {\"name\": \"John\"}",
+        "#{csv ',','\"','false','1','name','#{firstName}'}; \"John\""
+    })
+    void nestedExpressionUsesCurrentObject(String expression, String expected) {
+        DummyService current = new DummyService();
+        for (int i = 0; i < 2; i++) { // the second call uses the cached resolver
+            assertThat(fakeValuesService.resolveExpression(expression, current, faker, context)).isEqualTo(expected);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{property.simple}'}; {\"name\": \"hello\"}",
+        "#{jsona '-1','name','#{property.simple}'}; {\"name\": \"hello\"}",
+        "#{csv ',','\"','false','1','name','#{property.simple}'}; \"hello\""
+    })
+    void nestedExpressionUsesGivenContext(String expression, String expected) {
+        // property.simple exists only in the locale of the given context, not in the locale of the faker
+        assertThat(fakeValuesService.expression(expression, new BaseFaker(), context)).isEqualTo(expected);
+    }
+
+    @Test
+    void csvWithoutFakerKeepsExpressions() {
+        assertThat(fakeValuesService.csv(1, "name", "#{Name.first_name}"))
+            .isEqualTo("\"name\"" + System.lineSeparator() + "\"#{Name.first_name}\"");
     }
 
     @RepeatedTest(10)
@@ -851,6 +1106,149 @@ class FakeValuesServiceTest {
         for (int i = 0; i < 1000; i++) {
             assertThat(direct.name().firstName()).isEqualTo(resolving.name().firstName());
             assertThat(direct.expression("#{name.first_name}")).isEqualTo(resolving.expression("#{name.first_name}"));
+        }
+    }
+
+    @Test
+    void sharedServiceDoesNotKeepLastFaker() {
+        FakeValuesService service = new FakeValuesService();
+        WeakReference<Faker> faker = useFaker(service);
+
+        collect(faker);
+        // the caches now hold cleared references
+        useFaker(service);
+    }
+
+    private static void collect(WeakReference<?> reference) {
+        assumeFalse(ManagementFactory.getRuntimeMXBean().getInputArguments().contains("-XX:+DisableExplicitGC"),
+            "System.gc() is disabled");
+        for (int i = 0; i < 10 && !reference.refersTo(null); i++) {
+            System.gc();
+        }
+        assertThat(reference.refersTo(null)).as("object is collected").isTrue();
+    }
+
+    private static WeakReference<Faker> useFaker(FakeValuesService service) {
+        Faker faker = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        // the provider call fills the alias check, the expressions fill the resolver cache with
+        // a SafeFetchResolver, MethodAndCoercedArgsResolvers on root's Name and on root, and FormatResolvers
+        assertThat(faker.name().firstName()).isNotEmpty();
+        assertThat(faker.expression("#{name.first_name}")).isNotEmpty();
+        assertThat(faker.expression("#{Name.firstName}")).isNotEmpty();
+        assertThat(faker.expression("#{regexify '[a-z]'}")).matches("[a-z]");
+        assertThat(faker.expression("#{json 'a','b'}")).isEqualTo("{\"a\": \"b\"}");
+        assertThat(faker.expression("#{jsona '-1','a','b'}")).isEqualTo("{\"a\": \"b\"}");
+        assertThat(faker.expression("#{csv '1','a','b'}")).isNotEmpty();
+        return new WeakReference<>(faker);
+    }
+
+    @Test
+    void sharedServiceRechecksAliasForAnotherFaker() {
+        FakeValuesService service = new FakeValuesService();
+        Faker first = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        assertThat(first.expression("#{name.first_name}")).isNotEmpty();
+
+        // reusing the check of the first faker would skip the methods of ConstantName
+        Faker second = new NameFaker<>(service, ConstantName.class, ConstantName::new);
+        assertThat(second.expression("#{name.first_name}")).isIn("Female", "Male");
+        // otherwise the check could be redone because first was collected, not because second is another faker
+        Reference.reachabilityFence(first);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{FreshProvider.value}", "#{FreshProvider.echo 'ok'}"})
+    void rebuildsCachedResolverOfCollectedProvider(String expression) {
+        FreshProviderFaker faker = new FreshProviderFaker();
+        assertThat(faker.expression(expression)).isEqualTo("ok");
+        int calls = faker.calls;
+
+        collect(faker.last);
+        assertThat(faker.expression(expression)).isEqualTo("ok");
+        assertThat(faker.calls).isGreaterThan(calls);
+    }
+
+    public static class FreshProvider extends AbstractProvider<BaseProviders> {
+        FreshProvider(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String value() {
+            return "ok";
+        }
+
+        public String echo(String value) {
+            return value;
+        }
+    }
+
+    public static class FreshProviderFaker extends BaseFaker {
+        private int calls;
+        private WeakReference<FreshProvider> last;
+
+        public FreshProvider freshProvider() {
+            calls++;
+            FreshProvider provider = new FreshProvider(this);
+            last = new WeakReference<>(provider);
+            return provider;
+        }
+    }
+
+    @Test
+    void doesNotCacheResolverOfTemporaryObject() {
+        TempFaker faker = new TempFaker(new FakeValuesService());
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("1");
+        // a cached resolver would return 1 until GC
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("2");
+    }
+
+    @Test
+    void uncacheableResultKeepsEntryOfAnotherFaker() {
+        FakeValuesService service = new FakeValuesService();
+        TempProviderFaker first = new TempProviderFaker(service);
+        TempFaker second = new TempFaker(service);
+        assertThat(first.expression("#{temp.length}")).isEqualTo("5");
+        int calls = first.calls;
+
+        // the String from temp() is not cached
+        assertThat(second.expression("#{temp.length}")).isEqualTo("1");
+        assertThat(first.expression("#{temp.length}")).isEqualTo("5");
+        // temp() is called again only when the entry is gone
+        assertThat(first.calls).isEqualTo(calls);
+    }
+
+    public static class TempProvider extends AbstractProvider<BaseProviders> {
+        TempProvider(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String length() {
+            return "5";
+        }
+    }
+
+    public static class TempProviderFaker extends BaseFaker {
+        private final TempProvider provider = new TempProvider(this);
+        private int calls;
+
+        TempProviderFaker(FakeValuesService service) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        }
+
+        public TempProvider temp() {
+            calls++;
+            return provider;
+        }
+    }
+
+    public static class TempFaker extends BaseFaker {
+        private int calls;
+
+        TempFaker(FakeValuesService service) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        }
+
+        public String temp() {
+            return "a".repeat(++calls);
         }
     }
 
@@ -1068,6 +1466,12 @@ class FakeValuesServiceTest {
 
         NameFaker(Random random, Class<N> type, Function<BaseProviders, N> constructor) {
             super(random);
+            this.type = type;
+            this.constructor = constructor;
+        }
+
+        NameFaker(FakeValuesService service, Class<N> type, Function<BaseProviders, N> constructor) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
             this.type = type;
             this.constructor = constructor;
         }

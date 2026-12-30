@@ -114,8 +114,8 @@ faker.expression("#{regexify '[a-z]{4,10}'}"); // wbevoa
 faker.expression("#{options.option '23','2','5','$','%','*'}"); // *
 faker.expression("#{timeAndDate.birthday 'uuuu-MM-dd'}"); // 1961-11-23
 faker.expression("#{csv '1','name_column','#{Name.first_name}','last_name_column','#{Name.last_name}'}");
-// "name_column","last_name_column"
-// "Sabrina","Kihn"
+// "name_column";"last_name_column"
+// "Sabrina";"Kihn"
 faker.expression("#{json 'person','#{json ''first_name'',''#{Name.first_name}'',''last_name'',''#{Name.last_name}''}','address','#{json ''country'',''#{Address.country}'',''city'',''#{Address.city}''}'}");
 // {"person": {"first_name": "Barbie", "last_name": "Durgan"}, "address": {"country": "Albania", "city": "East Catarinahaven"}}
 ```

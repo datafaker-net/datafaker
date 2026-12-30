@@ -5,6 +5,10 @@ name: Java CI with Maven
 
 on:
   push:
+    paths-ignore:
+      - 'material/**'
+      - 'docs/**'
+      - '**.md'
     branches: [ main, 1.x ]
   pull_request:
     paths-ignore:
@@ -13,9 +17,12 @@ on:
       - '**.md'
     branches: [ main, 1.x ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
-  # Quotes are here since Windows has issues with parsing of maven args with dots
-  mvn_options: --batch-mode -q "-Dstyle.color=always" "-Dorg.slf4j.simpleLogger.showDateTime=true" "-Dorg.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss.SSS"
+  mvn_options: --batch-mode -q -Dstyle.color=always -Dorg.slf4j.simpleLogger.showDateTime=true -Dorg.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss.SSS
   jdk_for_downstream: 17
   os_for_downstream: ubuntu-latest
 
@@ -25,8 +32,15 @@ jobs:
       matrix:
         java-version: [ 17, 21, 25, 27 ]
         runs-on: [ ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest ]
+        # PRs run macOS only for jdk_for_downstream (env is not available in matrix)
+        exclude:
+          - runs-on: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'none' }}
+        include:
+          - java-version: 17
+            runs-on: macos-latest
     name: Jdk ${{ matrix.java-version }}, os ${{ matrix.runs-on }}
     runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,14 +61,15 @@ jobs:
             ref="${{ github.event.before }}"
             [ "$ref" = "0000000000000000000000000000000000000000" ] && ref=""
           fi
-          [ -n "$ref" ] && echo "RATCHET=-DratchetFrom=$ref" >> "$GITHUB_ENV"
+          [ -n "$ref" ] && echo "RATCHET=-Dspotless.ratchetFrom=$ref" >> "$GITHUB_ENV"
       - name: Build with Maven
-        run: ./mvnw $mvn_options install $RATCHET -PnoGpg --file pom.xml
+        shell: bash
+        run: ./mvnw $mvn_options install $RATCHET -PnoGpg -Dmaven.javadoc.skip=${{ matrix.runs-on != env.os_for_downstream }} --file pom.xml
       - name: Run ProvidersDocsGenerator
         if: ${{ matrix.java-version == env.jdk_for_downstream && matrix.runs-on == env.os_for_downstream }}
         run: ./mvnw $mvn_options exec:java -Dexec.mainClass="net.datafaker.script.ProvidersDocsGenerator" -Dexec.classpathScope=test -PnoGpg --file pom.xml
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         if: ${{ matrix.java-version == env.jdk_for_downstream && matrix.runs-on == env.os_for_downstream}}
         with:
           token: ${{ secrets.CODECOV_TOKEN }}

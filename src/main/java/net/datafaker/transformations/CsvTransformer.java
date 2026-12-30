@@ -1,5 +1,6 @@
 package net.datafaker.transformations;
 
+import net.datafaker.internal.helper.WordUtils;
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
 
@@ -31,9 +32,10 @@ public class CsvTransformer<IN> implements Transformer<IN, CharSequence> {
     private void appendRow(StringBuilder sb, @Nullable IN input, Schema<IN, ?> schema) {
         Field<IN, ?>[] fields = schema.getFields();
         for (int i = 0; i < fields.length; i++) {
-            //noinspection unchecked
-            SimpleField<Object, ?> f = (SimpleField<Object, ?>) fields[i];
-            addLine(sb, f.transform(input));
+            if (fields[i].asSchema() != null) {
+                throw new IllegalArgumentException("CSV does not support nested fields: " + fields[i].getName());
+            }
+            addLine(sb, fields[i].transform(input));
             if (i < fields.length - 1) {
                 sb.append(separator);
             }
@@ -64,11 +66,19 @@ public class CsvTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void addLine(StringBuilder sb, @Nullable Object transform) {
-        if (transform instanceof CharSequence charSequence) {
-            addCharSequence(sb, charSequence);
+        String value = WordUtils.asText(transform);
+        if (transform instanceof CharSequence || needsQuotes(value)) {
+            addCharSequence(sb, value);
         } else {
-            sb.append(transform);
+            sb.append(value);
         }
+    }
+
+    private boolean needsQuotes(String value) {
+        return value.contains(separator)
+            || value.indexOf(quote) >= 0
+            || value.indexOf('\n') >= 0
+            || value.indexOf('\r') >= 0;
     }
 
     private void addCharSequence(StringBuilder sb, CharSequence charSequence) {

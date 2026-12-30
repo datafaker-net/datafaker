@@ -240,6 +240,107 @@ class FakerTest {
         assertThat(numberOfLinesShort).isEqualTo(limit + 1); // + header
     }
 
+    @Test
+    void csvExpressionWithSingleQuoteAsQuote() {
+        // The csv quotes must not change the quotes around the arguments of the nested expression.
+        assertThat(faker.expression("#{csv ',','''','false','1','code','#{numerify ''###''}'}"))
+            .matches("'[0-9]{3}'");
+    }
+
+    @Test
+    void csvExpressionEscapesQuoteInGeneratedValue() {
+        assertThat(faker.expression("#{csv ',','''','false','1','name','#{regexify ''O''''Brien''}'}"))
+            .isEqualTo("'O''Brien'");
+    }
+
+    @Test
+    void shortCsvExpressionWithNestedArguments() {
+        assertThat(faker.expression("#{csv '1','code','#{numerify ''###''}'}"))
+            .matches("\"code\"\\R\"[0-9]{3}\"");
+    }
+
+    @Test
+    void csvExpressionGeneratesNewValuePerRow() {
+        String csv = faker.expression("#{csv ',','\"','false','10','code','#{numerify ''######''}'}");
+
+        assertThat(csv.lines().distinct()).hasSizeGreaterThan(1);
+    }
+
+    @Test
+    void csvExpressionWithSeveralColumnsWithArguments() {
+        assertThat(faker.expression("#{csv ',','''','false','1','code','#{numerify ''###''}','letters','#{letterify ''???''}'}"))
+            .matches("'[0-9]{3}','[a-z]{3}'");
+    }
+
+    @Test
+    void csvExpressionIsSameForSameSeed() {
+        String expression = "#{csv '10','code','#{numerify ''######''}','name','#{Name.first_name}'}";
+
+        assertThat(new Faker(new Random(1)).expression(expression))
+            .isEqualTo(new Faker(new Random(1)).expression(expression));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name','#{regexify ''a\"b''}'}; {\"name\": \"a\\\"b\"}",
+        "#{json 'name','#{regexify ''a\\.b''}'}; {\"name\": \"a.b\"}",
+        "#{json 'user','#{json ''name'',''#{regexify ''''a\"b''''}''}'}; {\"user\": {\"name\": \"a\\\"b\"}}",
+        "#{jsona '-1','name','#{regexify ''a\"b''}'}; {\"name\": \"a\\\"b\"}",
+        "#{jsona '2','name','#{regexify ''a\"b''}'}; {\"name\": [\"a\\\"b\", \"a\\\"b\"]}"
+    })
+    void jsonExpressionEscapesGeneratedValue(String expression, String expected) {
+        assertThat(faker.expression(expression)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json '#{regexify ''a\"b''}','x'}; {\"a\\\"b\": \"x\"}",
+        "#{jsona '-1','#{regexify ''a\"b''}','x'}; {\"a\\\"b\": \"x\"}"
+    })
+    void jsonExpressionEscapesGeneratedName(String expression, String expected) {
+        assertThat(faker.expression(expression)).isEqualTo(expected);
+    }
+
+    @Test
+    void csvExpressionEscapesGeneratedColumnName() {
+        assertThat(faker.expression("#{csv '1','#{regexify ''a\"b''}','x'}"))
+            .isEqualTo("\"a\"\"b\"" + System.lineSeparator() + "\"x\"");
+    }
+
+    @Test
+    void csvExpressionEvaluatesSeparator() {
+        assertThat(faker.expression("#{csv '#{options.option ''|''}','\"','false','1','a','x','b','y'}"))
+            .isEqualTo("\"x\"|\"y\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{json 'name'}; Total number of field names and field values should be even",
+        "#{jsona '-1','name'}; Total number of field names and field values should be dividable by 3",
+        "#{jsona 'x','name','a'}; For input string: \"x\"",
+        "#{json 'name','#{x}'}; Unable to resolve #{x} directive"
+    })
+    void invalidJsonExpression(String expression, String message) {
+        assertThatThrownBy(() -> faker.expression(expression))
+            .hasMessageContaining(message);
+    }
+
+    @Test
+    void csvEvaluatesColumnExpressions() {
+        assertThat(faker.csv(1, "code", "#{numerify '###'}")).matches("\"code\"\\R\"[0-9]{3}\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', quoteCharacter = '`', value = {
+        "#{number.random_digits '3'}; \\[[0-9], [0-9], [0-9]]",
+        "#{number.random_digits '0'}; \\[]",
+        "#{sip.body_bytes}; \\[118, 61, 48, 10, .+]",
+        "#{json 'digits','#{number.random_digits ''3''}'}; \\{\"digits\": \"\\[[0-9], [0-9], [0-9]]\"}"
+    })
+    void arrayIsPrintedLikeList(String expression, String pattern) {
+        assertThat(faker.expression(expression)).matches(pattern);
+    }
+
     @RepeatedTest(100)
     void numberBetweenRepeated() {
         assertThat(faker.expression("#{number.number_between '1','10'}")).matches("[1-9](\\.[0-9]+)?");
@@ -377,7 +478,8 @@ class FakerTest {
         final Set<Class<?>> classes = reflections.get(SubTypes.of(AbstractProvider.class).asClass());
         for (var clazz : classes) {
             final Collection<Method> methods = Arrays.stream(clazz.getDeclaredMethods())
-                .filter(m -> Modifier.isPublic(m.getModifiers()) && m.getParameterCount() == 0).collect(Collectors.toSet());
+                .filter(m -> Modifier.isPublic(m.getModifiers()) && m.getParameterCount() == 0 && m.getReturnType() != void.class)
+                .collect(Collectors.toSet());
             if (methods.isEmpty()) continue;
             Constructor<AbstractProvider<?>> constructor = null;
             final AbstractProvider<?> ap;

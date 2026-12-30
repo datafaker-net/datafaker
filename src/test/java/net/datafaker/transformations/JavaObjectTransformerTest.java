@@ -3,13 +3,20 @@ package net.datafaker.transformations;
 import net.datafaker.Faker;
 import net.datafaker.sequence.FakeSequence;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.awt.geom.Point2D;
+import java.lang.reflect.InaccessibleObjectException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
+import static net.datafaker.transformations.Field.compositeField;
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,6 +46,15 @@ public class JavaObjectTransformerTest {
     public record Client(String firstName, String lastName, String phoneNumber, Instant registrationDate, int id) { }
 
     public record User(String firstName, String lastName) { }
+
+    public record AccountRecord(User owner) { }
+
+    public record ContactRecord(Contact contact) { }
+
+    public static class Account {
+        private User owner;
+        private Contact contact;
+    }
 
     private final Faker faker = new Faker();
 
@@ -169,8 +185,8 @@ public class JavaObjectTransformerTest {
     void batchTransformsRecordsFromFiniteFakeStream() {
         JavaObjectTransformer transformer = new JavaObjectTransformer();
         Schema<Object, ?> schema = Schema.of(
-            field("firstName", () -> "Alice"),
-            field("lastName", () -> "Smith"));
+            field("lastName", () -> "Smith"),
+            field("firstName", () -> "Alice"));
         FakeSequence<Object> input = faker.<Object>stream(() -> new User("OLD_FIRST", "OLD_LAST"))
             .len(2)
             .build();
@@ -255,5 +271,134 @@ public class JavaObjectTransformerTest {
             });
 
         assertThat(persons).hasSize(10);
+    }
+
+    @Test
+    void publicFieldOfJdkClass() {
+        Schema<Object, ?> schema = Schema.of(field("x", () -> 42.0));
+
+        Point2D.Double point = (Point2D.Double) new JavaObjectTransformer().apply(Point2D.Double.class, schema);
+
+        assertThat(point.x).isEqualTo(42.0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {AccountRecord.class, Account.class})
+    void fillsNestedObjects(Class<?> type) {
+        Schema<Object, ?> schema = Schema.of(compositeField("owner", new Field[]{
+            field("firstName", () -> "Alice"),
+            field("lastName", () -> "Smith")}));
+
+        assertThat(new JavaObjectTransformer().apply(type, schema))
+            .extracting("owner")
+            .isEqualTo(new User("Alice", "Smith"));
+    }
+
+    @Test
+    void nestedFunctionsGetOuterObject() {
+        Account account = new Account();
+        account.owner = new User("Alice", "Smith");
+        Schema<Object, ?> schema = Schema.of(compositeField("contact", new Field[]{
+            field("firstName", (Object input) -> ((Account) input).owner.firstName())}));
+
+        new JavaObjectTransformer().apply(account, schema);
+
+        assertThat(account.contact.firstName).isEqualTo("Alice");
+    }
+
+    @Test
+    void nestedFunctionsNeedOuterObject() {
+        Schema<Object, ?> schema = Schema.of(compositeField("contact", new Field[]{
+            field("firstName", (Object input) -> input.toString())}));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(ContactRecord.class, schema))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessage("Input could be null only if suppliers are defined");
+    }
+
+    @Test
+    void unknownFieldNameIsReported() {
+        Schema<Object, ?> schema = Schema.of(field("firstNam", () -> faker.name().firstName()));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(Person.class, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Field 'firstNam' not found in class " + Person.class.getName());
+    }
+
+    @Test
+    void missingRecordFieldIsReported() {
+        Schema<Object, ?> schema = Schema.of(
+            field("firstName", () -> "Alice"),
+            field("lastNam", () -> "Smith"));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(User.class, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Schema has no field 'lastName' of " + User.class.getName());
+    }
+
+    @Test
+    void extraNestedFieldIsReported() {
+        Schema<Object, ?> schema = Schema.of(
+            field("owner", () -> new User("Alice", "Smith")),
+            compositeField("extra", new Field[]{field("name", () -> "x")}));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(AccountRecord.class, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(AccountRecord.class.getName() + " expects 1 fields, but schema has 2");
+    }
+
+    @Test
+    void unknownFieldNameLeavesObjectUnchanged() {
+        Person person = new Person();
+        person.firstName = "Ann";
+        Schema<Object, ?> schema = Schema.of(
+            field("firstName", () -> "Bob"),
+            field("lastNam", () -> "Smith"));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(person, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Field 'lastNam' not found in class " + Person.class.getName());
+        assertThat(person.firstName).isEqualTo("Ann");
+    }
+
+    @Test
+    void inaccessibleFieldLeavesObjectUnchanged() {
+        Point2D.Double point = new Point2D.Double(1.0, 2.0);
+        Schema<Object, ?> schema = Schema.of(
+            field("x", () -> 42.0),
+            field("serialVersionUID", () -> 1L));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(point, schema))
+            .isInstanceOf(InaccessibleObjectException.class)
+            .hasMessageContaining("java.awt.geom.Point2D$Double.serialVersionUID");
+        assertThat(point.x).isEqualTo(1.0);
+    }
+
+    @Test
+    void newSchemaPerCallDoesNotExhaustMemory() throws Exception {
+        // A separate JVM allows a small heap and keeps an OutOfMemoryError away from other tests.
+        Process process = new ProcessBuilder(
+            Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            "-Xmx64m", "-cp", System.getProperty("java.class.path"), NewSchemaPerCall.class.getName())
+            .redirectErrorStream(true)
+            .start();
+        try {
+            assertThat(process.waitFor(60, TimeUnit.SECONDS)).as("finished in time").isTrue();
+            String output = new String(process.getInputStream().readAllBytes());
+            assertThat(process.exitValue()).as(output).isZero();
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
+    /** The payloads take about 500 MB in total. */
+    public static class NewSchemaPerCall {
+        public static void main(String[] args) {
+            JavaObjectTransformer transformer = new JavaObjectTransformer();
+            for (int i = 0; i < 5000; i++) {
+                byte[] payload = new byte[100_000];
+                transformer.apply(Contact.class, Schema.of(field("firstName", () -> "x" + payload.length)));
+            }
+        }
     }
 }

@@ -18,8 +18,10 @@ public interface ProviderRegistration {
     FakerContext getContext();
 
     @Nullable
+    @SuppressWarnings("unchecked")
     default <PR extends ProviderRegistration, AP extends AbstractProvider<PR>> AP getProvider(String simpleClassName) {
-        return ObjectMethods.executeMethodByReturnType(this, simpleClassName);
+        Object result = ObjectMethods.executeMethodByReturnType(this, simpleClassName);
+        return result instanceof AbstractProvider ? (AP) result : null;
     }
 
     <PR extends ProviderRegistration, AP extends AbstractProvider<PR>> AP getProvider(

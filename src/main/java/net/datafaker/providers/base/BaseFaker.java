@@ -8,6 +8,7 @@ import net.datafaker.sequence.FakeStream;
 import net.datafaker.service.FakeValuesService;
 import net.datafaker.service.FakerContext;
 import net.datafaker.service.RandomService;
+import net.datafaker.transformations.CsvTransformer;
 import net.datafaker.transformations.Schema;
 import org.jspecify.annotations.Nullable;
 
@@ -277,7 +278,7 @@ public class BaseFaker implements BaseProviders {
      */
     @Override
     public String csv(int limit, String... columnExpressions) {
-        return fakeValuesService().csv(limit, columnExpressions);
+        return csv(CsvTransformer.DEFAULT_SEPARATOR, CsvTransformer.DEFAULT_QUOTE, true, limit, columnExpressions);
     }
 
     /**
@@ -301,17 +302,17 @@ public class BaseFaker implements BaseProviders {
      */
     @Override
     public String csv(String separator, char quote, boolean withHeader, int limit, String... columnExpressions) {
-        return fakeValuesService().csv(separator, quote, withHeader, limit, columnExpressions);
+        return fakeValuesService().csv(separator, quote, withHeader, limit, this::expression, columnExpressions);
     }
 
     @Override
     public String json(String... fieldExpressions) {
-        return fakeValuesService().json(fieldExpressions);
+        return fakeValuesService().json(fieldExpressions, this::expression);
     }
 
     @Override
     public String jsona(String... fieldExpressions) {
-        return fakeValuesService().jsona(fieldExpressions);
+        return fakeValuesService().jsona(fieldExpressions, this::expression);
     }
 
     @Override

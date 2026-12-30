@@ -2,13 +2,24 @@ package net.datafaker.transformations;
 
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import net.datafaker.Faker;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class JsonTransformerTest{
 
@@ -147,5 +158,115 @@ class JsonTransformerTest{
         JsonTransformer<Object> transformer = JsonTransformer.builder().build();
 
         assertThat(transformer.generate(schema, 1)).isEqualTo("{\"value\": \"#{json\\\"broken\"}");
+    }
+
+    @Test
+    void rejectsNullFieldName() {
+        Schema<Object, ?> schema = Schema.of(field(null, () -> 1));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void writesMapsAsJsonObjects() {
+        Map<Object, Object> map = new LinkedHashMap<>();
+        map.put("text", "a\"b");
+        map.put("none", null);
+        map.put("list", List.of(1, Map.of("x", true)));
+        map.put("nested", Map.of("y", 2.5));
+        map.put("empty", Map.of());
+        Schema<Object, ?> schema = Schema.of(field("value", () -> map));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo(
+            "{\"value\": {\"text\": \"a\\\"b\", \"none\": null, \"list\": [1, {\"x\": true}], \"nested\": {\"y\": 2.5}, \"empty\": {}}}");
+    }
+
+    @Test
+    void writesSchemaValueAsJsonObject() {
+        Schema<Object, ?> address = Schema.of(field("city", () -> "Paris"));
+        Schema<Object, ?> schema = Schema.of(field("address", () -> address));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"address\": {\"city\": \"Paris\"}}");
+    }
+
+    @Test
+    void writesStreamsAsJsonArrays() {
+        Schema<Object, ?> schema = Schema.of(
+            field("values", () -> Stream.of(1, "a", Map.of("x", true))),
+            field("empty", () -> Stream.empty()));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"values\": [1, \"a\", {\"x\": true}], \"empty\": []}");
+    }
+
+    @Test
+    void closesStreamsAfterWritingTheirElements() {
+        List<String> events = new ArrayList<>();
+        Schema<Object, ?> schema = Schema.of(field("values", () -> Stream.of(1, 2).map(i -> {
+            events.add("open " + i);
+            return Stream.of(i).onClose(() -> events.add("close " + i));
+        }).onClose(() -> events.add("close outer"))));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo("{\"values\": [[1], [2]]}");
+        assertThat(events).containsExactly("open 1", "close 1", "open 2", "close 2", "close outer");
+    }
+
+    @Test
+    void acceptsStreamsUpToTheLimit() {
+        Schema<Object, ?> schema = Schema.of(field("values", () -> Stream.generate(() -> 1).limit(100_000)));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThat(transformer.generate(schema, 1))
+            .isEqualTo("{\"values\": [" + String.join(", ", Collections.nCopies(100_000, "1")) + "]}");
+    }
+
+    @Test
+    void rejectsEndlessStreams() {
+        AtomicBoolean closed = new AtomicBoolean();
+        Schema<Object, ?> schema = Schema.of(field("values",
+            () -> Stream.generate(() -> 1).onClose(() -> closed.set(true))));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("JSON stream exceeds 100000 elements");
+        assertThat(closed).isTrue();
+    }
+
+    @Test
+    void stopsReadingFlatMappedStreamsAtTheLimit() {
+        AtomicInteger read = new AtomicInteger();
+        Schema<Object, ?> schema = Schema.of(field("values",
+            () -> Stream.of(0).flatMap(x -> Stream.generate(read::incrementAndGet).limit(200_000))));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(read).hasValueLessThan(200_000);
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidMapKeys")
+    void rejectsInvalidMapKeys(List<?> keys) {
+        Map<Object, Object> map = new LinkedHashMap<>();
+        keys.forEach(key -> map.put(key, "x"));
+        Schema<Object, ?> schema = Schema.of(field("value", () -> map));
+        JsonTransformer<Object> transformer = JsonTransformer.builder().build();
+
+        assertThatThrownBy(() -> transformer.generate(schema, 1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Stream<List<?>> invalidMapKeys() {
+        return Stream.of(
+            Collections.singletonList(null),
+            Arrays.asList(null, "null"),
+            Arrays.asList("null", null),
+            List.of(1, "1"),
+            List.of(1),
+            List.of(1.5),
+            List.of(true));
     }
 }

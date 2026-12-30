@@ -11,26 +11,23 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import static java.util.Collections.synchronizedMap;
 
 public class JavaObjectTransformer implements Transformer<Object, Object> {
     private static final ClassValue<ConstructionPlan> PLANS = new ClassValue<>() {
         @Override
         protected ConstructionPlan computeValue(Class<?> type) {
             if (type.isRecord()) {
-                Class<?>[] componentTypes = Arrays.stream(type.getRecordComponents())
+                RecordComponent[] components = type.getRecordComponents();
+                Class<?>[] componentTypes = Arrays.stream(components)
                     .map(RecordComponent::getType)
                     .toArray(Class<?>[]::new);
                 try {
-                    return new ConstructionPlan(type.getDeclaredConstructor(componentTypes), null);
+                    return new ConstructionPlan(type.getDeclaredConstructor(componentTypes), null, components);
                 } catch (NoSuchMethodException e) {
                     throw new RuntimeException("Failed to initialize class " + type.getName(), e);
                 }
@@ -39,13 +36,13 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
             Constructor<?>[] constructors = type.getConstructors();
             for (Constructor<?> constructor : constructors) {
                 if (constructor.getParameterCount() == 0) {
-                    return new ConstructionPlan(constructor, synchronizedMap(new IdentityHashMap<>()));
+                    return new ConstructionPlan(constructor, declaredFields(type), null);
                 }
             }
             if (constructors.length == 0) {
                 throw new RuntimeException("Failed to initialize class " + type.getName() + ", no appropriate public constructor found");
             }
-            return new ConstructionPlan(constructors[0], null);
+            return new ConstructionPlan(constructors[0], null, null);
         }
     };
 
@@ -53,49 +50,62 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
 
     @Override
     public Object apply(Object input, Schema<Object, ?> schema) {
-        Class<?> clazz;
-        Object result = null;
-        if (input instanceof Class<?> inputClass) {
-            clazz = inputClass;
-        } else {
-            clazz = input.getClass();
-            result = input;
-        }
-
-        ConstructionPlan plan = PLANS.get(clazz);
-        Map<Schema<Object, ?>, Consumer<Object>> fieldWriters = plan.fieldWriters();
-        if (fieldWriters == null) {
-            return getObject(schema, result, plan.constructor());
-        }
-        if (result == null) {
-            try {
-                result = plan.constructor().newInstance();
-            } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        fieldWriters.computeIfAbsent(schema, key -> fieldWriter(clazz, key)).accept(result);
-        return result;
+        Class<?> clazz = input instanceof Class<?> inputClass ? inputClass : input.getClass();
+        Object target = input == clazz ? newInstance(clazz) : input;
+        return fill(clazz, target, target, schema);
     }
 
-    private static Consumer<Object> fieldWriter(Class<?> type, Schema<Object, ?> schema) {
-        net.datafaker.transformations.Field<Object, ?>[] fields = schema.getFields();
-        Map<String, Field> declaredFields = Stream.of(type.getDeclaredFields())
-            .collect(Collectors.toMap(Field::getName, Function.identity()));
-        Field[] targets = new Field[fields.length];
-        for (int i = 0; i < fields.length; i++) {
-            targets[i] = declaredFields.get(fields[i].getName());
-            targets[i].setAccessible(true);
+    // null if the object can only be filled by its constructor
+    @Nullable
+    private static Object newInstance(Class<?> clazz) {
+        ConstructionPlan plan = PLANS.get(clazz);
+        if (plan.declaredFields() == null) {
+            return null;
         }
-        return target -> {
-            for (int i = 0; i < fields.length; i++) {
-                try {
-                    targets[i].set(target, fields[i].transform(target));
-                } catch (IllegalAccessException e) {
-                    throw new RuntimeException("Failed to transform field " + fields[i], e);
-                }
+        try {
+            return plan.constructor().newInstance();
+        } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private Object fill(Class<?> clazz, @Nullable Object target, @Nullable Object input, Schema<Object, ?> schema) {
+        ConstructionPlan plan = PLANS.get(clazz);
+        Map<String, Field> declaredFields = plan.declaredFields();
+        if (declaredFields == null) {
+            return getObject(schema, input, plan);
+        }
+        setFields(target, input, declaredFields, schema);
+        return target;
+    }
+
+    @Nullable
+    private Object valueOf(net.datafaker.transformations.Field<Object, ?> field, @Nullable Object input, Class<?> type) {
+        Schema<Object, ?> nested = field.asSchema();
+        return nested == null ? field.transform(input) : fill(type, newInstance(type), input, nested);
+    }
+
+    private static Map<String, Field> declaredFields(Class<?> type) {
+        return Stream.of(type.getDeclaredFields()).collect(Collectors.toMap(Field::getName, Function.identity()));
+    }
+
+    private void setFields(Object target, @Nullable Object input, Map<String, Field> declaredFields, Schema<Object, ?> schema) {
+        for (net.datafaker.transformations.Field<Object, ?> field : schema.getFields()) {
+            Field declaredField = declaredFields.get(field.getName());
+            if (declaredField == null) {
+                throw new IllegalArgumentException(
+                    "Field '%s' not found in class %s".formatted(field.getName(), target.getClass().getName()));
             }
-        };
+            declaredField.setAccessible(true);
+        }
+        for (net.datafaker.transformations.Field<Object, ?> field : schema.getFields()) {
+            try {
+                Field declaredField = declaredFields.get(field.getName());
+                declaredField.set(target, valueOf(field, input, declaredField.getType()));
+            } catch (IllegalAccessException e) {
+                throw new RuntimeException("Failed to transform field " + field, e);
+            }
+        }
     }
 
     @Override
@@ -153,11 +163,21 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         throw new UnsupportedOperationException();
     }
 
-    private Object getObject(Schema<Object, ?> schema, Object result, Constructor<?> recordConstructor) {
+    private Object getObject(Schema<Object, ?> schema, Object result, ConstructionPlan plan) {
+        final Constructor<?> recordConstructor = plan.constructor();
         final net.datafaker.transformations.Field<Object, ?>[] fields = schema.getFields();
+        final Class<?>[] types = recordConstructor.getParameterTypes();
+        if (fields.length != types.length) {
+            throw new IllegalArgumentException("%s expects %s fields, but schema has %s"
+                .formatted(recordConstructor.getDeclaringClass().getName(), types.length, fields.length));
+        }
         final @Nullable Object[] values = new Object[fields.length];
         for (int i = 0; i < fields.length; i++) {
-            values[i] = fields[i].transform(result);
+            // only records keep the names of their constructor parameters
+            var field = plan.components() == null
+                ? fields[i]
+                : findField(fields, plan.components()[i].getName(), recordConstructor.getDeclaringClass());
+            values[i] = valueOf(field, result, types[i]);
         }
 
         try {
@@ -167,7 +187,18 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         }
     }
 
+    private static net.datafaker.transformations.Field<Object, ?> findField(
+        net.datafaker.transformations.Field<Object, ?>[] fields, String name, Class<?> type) {
+        for (net.datafaker.transformations.Field<Object, ?> field : fields) {
+            if (name.equals(field.getName())) {
+                return field;
+            }
+        }
+        throw new IllegalArgumentException("Schema has no field '%s' of %s".formatted(name, type.getName()));
+    }
+
     private record ConstructionPlan(Constructor<?> constructor,
-                                    @Nullable Map<Schema<Object, ?>, Consumer<Object>> fieldWriters) {
+                                    @Nullable Map<String, Field> declaredFields,
+                                    RecordComponent @Nullable [] components) {
     }
 }
