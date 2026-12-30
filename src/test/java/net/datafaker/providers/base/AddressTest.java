@@ -410,6 +410,23 @@ class AddressTest {
         assertThat(AU_FAKER.address().fullAddress()).matches("(Unit|[0-9]).+, [A-Z].+, [A-Z]{2,3} [0-9]{4}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"fr-FR", "fr-CA", "fr-CH"})
+    void frenchStreetName(String locale) {
+        Faker frenchFaker = new Faker(Locale.forLanguageTag(locale));
+        List<String> prefixes = frenchFaker.fakeValuesService().fetchObject("address.street_prefix", frenchFaker.getContext());
+
+        assertThat(prefixes).containsExactlyInAnyOrder(
+            "Allée", "Voie", "Rue", "Avenue", "Boulevard", "Quai", "Passage", "Impasse", "Place");
+        assertThat(frenchFaker.address().streetName()).matches("(" + String.join("|", prefixes) + ") .+");
+    }
+
+    @RepeatedTest(100)
+    void canadianFrenchStreetAddress() {
+        Faker canadianFaker = new Faker(Locale.CANADA_FRENCH);
+        assertThat(canadianFaker.address().streetAddress()).matches("\\d+ \\p{Lu}.+");
+    }
+
     @Test
     void dublinPostalDistricts() {
         List<String> districts = IE_FAKER.fakeValuesService().fetchObject("address.dublin-postcode", IE_FAKER.getContext());

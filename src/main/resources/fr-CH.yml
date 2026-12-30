@@ -2,7 +2,7 @@
 fr-CH:
   faker:
     address:
-      street_prefix: ["Allée, Voie", "Rue", "Avenue", "Boulevard", "Quai", "Passage", "Impasse", "Place"]
+      street_prefix: ["Allée", "Voie", "Rue", "Avenue", "Boulevard", "Quai", "Passage", "Impasse", "Place"]
       secondary_address: ['Apt. ###', '# étage']
       state: [Zürich, Bern, Luzern, Uri, Schwyz, Obwalden, Nidwalden, Glarus, Zug, Fribourg, Solothurn, Basel, Schaffhausen, Appenzell, St, Graubünden, Aargau, Thurgau, Ticino, Vaud, Valais, Neuchâtel, Geneva, Jura]
       city_name: ["Zürich","Bern","Luzern","Schwyz","Obwalden","Nidwalden","Glarus","Zug","Freiburg","Solothurn","Basel-Stadt","Basel-Landschaft","Schaffhausen","Appenzell Ausserrhoden","Appenzell Innerrhoden","St. Gallen","Graubünden, Grischun, Grigioni","Aargau","Thurgau","Ticino","Waadt","Wallis","Neuenburg","Genf"]
