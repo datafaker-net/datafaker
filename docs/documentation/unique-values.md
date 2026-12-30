@@ -65,6 +65,8 @@ If all possible values have been returned, an exception will be thrown.
     def nthUniqueInstrument = faker.unique().fetchFromYaml("music.instruments") // throws NoSuchElementException
     ```
 
+Call `faker.unique().reset()` to start again with all values, for example before each test.
+
 Any non-string values will be converted.
 
 === "Java"

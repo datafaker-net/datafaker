@@ -57,6 +57,17 @@ public class Unique extends AbstractProvider<BaseProviders> {
         return fetchFromYaml(key);
     }
 
+    /**
+     * Allows {@link #fetchFromYaml(String)} to return all values again, for all keys and locales.
+     * <p>
+     * Suppliers returned by {@link #of(Supplier)} are not affected.
+     *
+     * @since 3.1.0
+     */
+    public void reset() {
+        valuesByKeyAndLocale.clear();
+    }
+
     // returns the same object if the YAML has no new values
     private YamlValues reload(String key, YamlValues usedUp) {
         return usedUp.known().containsAll(fetchValues(key)) ? usedUp : yamlValues(key, usedUp.known());
