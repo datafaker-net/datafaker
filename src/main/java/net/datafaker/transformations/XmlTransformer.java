@@ -111,30 +111,52 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         final String tag = checkedName(name.trim());
         sb.append("<").append(tag);
         Schema<IN, ?> nested = xmlNode.asSchema();
-        if (nested != null) {
-            Field<IN, ?>[] attrs = nested.getFields();
-            applyAttributes(input, sb, attrs);
-
-            xmlNode = Arrays.stream(attrs)
-                .filter(inField -> !isAttribute(inField.getName())).findFirst()
-                .orElse(null);
+        Object value;
+        if (nested == null) {
+            value = xmlNode.transform(input);
+        } else {
+            applyAttributes(input, sb, nested.getFields());
+            value = content(input, nested.getFields(), tag);
         }
-
-        applyTag(input, sb, xmlNode, tag, depth);
+        applyTag(input, sb, value, tag, depth);
     }
 
-    private void applyTag(@Nullable IN input, StringBuilder sb, @Nullable Field<IN, ?> field, String tag, int depth) {
-        if (field == null ) {
-            applyValue(sb, tag, null);
-            return;
+    /**
+     * Returns the value of the field without a name, together with the nested fields that become child tags,
+     * in the order of the given fields.
+     */
+    @Nullable
+    private Object content(@Nullable IN input, Field<IN, ?>[] fields, String tag) {
+        Field<IN, ?> unnamed = Arrays.stream(fields)
+            .filter(field -> field.getName() == null).findFirst()
+            .orElse(null);
+        Object value = unnamed == null || unnamed.asSchema() != null ? null : unnamed.transform(input);
+        if (Arrays.stream(fields).noneMatch(XmlTransformer::isChildTag)) {
+            return value;
         }
+        Collection<?> values = value == null ? List.of() : toCollection(value);
+        if (values == null || !values.stream().allMatch(Field.class::isInstance)) {
+            throw new IllegalArgumentException("XML tag <" + tag + "> with nested fields must contain only fields or a map");
+        }
+        List<Object> children = new ArrayList<>();
+        for (Field<IN, ?> field : fields) {
+            if (field == unnamed) {
+                children.addAll(values);
+            } else if (isChildTag(field)) {
+                children.add(field);
+            }
+        }
+        return children;
+    }
 
-        Object xmlNodeValue = valueOrNull(input, field);
-        Collection<?> values = toCollection(xmlNodeValue);
-        if (xmlNodeValue instanceof Map<?, ?> map) {
-            applyChildren(input, sb, toFields(map), tag, depth);
-        } else if (values == null) {
-            applyValue(sb, tag, xmlNodeValue == null ? null : xmlNodeValue.toString());
+    private static boolean isChildTag(Field<?, ?> field) {
+        return field.getName() != null && field.asSchema() != null;
+    }
+
+    private void applyTag(@Nullable IN input, StringBuilder sb, @Nullable Object value, String tag, int depth) {
+        Collection<?> values = toCollection(value);
+        if (values == null) {
+            applyValue(sb, tag, value == null ? null : value.toString());
         } else if (values.stream().allMatch(Field.class::isInstance)) {
             applyChildren(input, sb, values, tag, depth);
         } else {
@@ -172,11 +194,7 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
                 sb.append(openTag);
             }
             first = false;
-            if (item instanceof Map<?, ?> map) {
-                applyChildren(input, sb, toFields(map), tag, depth);
-            } else {
-                applyValue(sb, tag, item.toString());
-            }
+            applyTag(input, sb, item, tag, depth);
         }
     }
 
@@ -187,12 +205,16 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     /**
-     * Returns the elements of a collection, array, stream or {@link FakeSequence}, or null for any other value.
+     * Returns the elements of a collection, array, stream or {@link FakeSequence}, the entries of a map as fields,
+     * or null for any other value.
      */
     @Nullable
     private static Collection<?> toCollection(@Nullable Object value) {
         if (value instanceof Collection<?> collection) {
             return collection;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return toFields(map);
         }
         if (value instanceof FakeSequence<?> sequence) {
             if (sequence.isInfinite()) {
@@ -243,27 +265,15 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         return fields;
     }
 
-    /**
-     * An attribute or a text value can't hold a nested schema, so a field that has one gives no value here.
-     */
-    @Nullable
-    private Object valueOrNull(@Nullable IN input, Field<IN, ?> field) {
-        return field.asSchema() == null ? field.transform(input) : null;
-    }
-
-    private boolean isAttribute(@Nullable String name) {
-        return name != null;
-    }
-
     private void applyAttributes(IN input, StringBuilder sb, Field<IN, ?>[] attrs) {
         Set<String> names = new HashSet<>();
         for (Field<IN, ?> attr : attrs) {
             String name = attr.getName();
-            if (isAttribute(name)) {
+            if (name != null && attr.asSchema() == null) {
                 if (!names.add(name)) {
                     throw new IllegalArgumentException("Duplicate XML attribute: '" + name + "'");
                 }
-                Object value = valueOrNull(input, attr);
+                Object value = attr.transform(input);
                 if (value != null) {
                     sb.append(" ").append(checkedName(name)).append("=\"").append(escape(value.toString())).append("\"");
                 }
