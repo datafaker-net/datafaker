@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -223,9 +224,10 @@ class XmlTest {
             compositeField("person", new Field[]{
                 field("id", () -> 7),
                 field("active", () -> true),
+                field("photo", () -> Path.of("ann.jpg")),
                 field(null, () -> 42)}));
 
-        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person id=\"7\" active=\"true\">42</person>");
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person id=\"7\" active=\"true\" photo=\"ann.jpg\">42</person>");
     }
 
     @Test
@@ -480,6 +482,25 @@ class XmlTest {
         Schema<Object, Object> schema = Schema.of(field("phone", values));
 
         assertThat(xmlTransformer.generate(schema, 1)).hasToString("<phone>1</phone><phone>2</phone>");
+    }
+
+    @ParameterizedTest
+    @MethodSource({"arraysStreamsAndCollections", "nestedValues"})
+    void rejectsNestedValueInAttribute(Supplier<Object> value) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(compositeField("person", new Field[]{field("phone", value)}));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML attribute 'phone' must be a plain value");
+    }
+
+    private static Stream<Supplier<Object>> nestedValues() {
+        return Stream.of(
+            () -> List.of("1", "2"),
+            () -> Map.of("type", "home"),
+            () -> field("type", () -> "home"),
+            () -> Schema.of(field("type", () -> "home")));
     }
 
     private static Stream<Supplier<Object>> arraysStreamsAndCollections() {
