@@ -60,6 +60,10 @@ class XmlTest {
                         new Field[]{field("attribute1", () -> "value1"), field("attribute2", () -> "value2"),
                             field(null, () -> List.of(field("child", () -> "value")))})),
                 "<root attribute1=\"value1\" attribute2=\"value2\"><child>value</child></root>"),
+            of(Schema.of(
+                    compositeField("root",
+                        new Field[]{field("type", () -> "value1"), field("Type", () -> "value2")})),
+                "<root type=\"value1\" Type=\"value2\"/>"),
             of(Schema.of(field("root", () -> "<> value\"")), "<root>&lt;&gt; value&quot;</root>")
         );
     }
@@ -295,6 +299,20 @@ class XmlTest {
         Schema<Object, Object> schema = Schema.of(compositeField(name, new Field[]{field(name, () -> "x")}));
 
         assertThat(xmlTransformer.generate(schema, 1)).hasToString("<" + name + " " + name + "=\"x\"/>");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "home")
+    void rejectsDuplicateAttributeNames(String firstValue) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(compositeField("phone", new Field[]{
+            field("type", () -> firstValue),
+            field("type", () -> "work")}));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Duplicate XML attribute: 'type'");
     }
 
     @Test

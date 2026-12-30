@@ -3,8 +3,10 @@ package net.datafaker.transformations;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
@@ -192,9 +194,13 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void applyAttributes(IN input, StringBuilder sb, Field<IN, ?>[] attrs) {
+        Set<String> names = new HashSet<>();
         for (Field<IN, ?> attr : attrs) {
             String name = attr.getName();
             if (isAttribute(name)) {
+                if (!names.add(name)) {
+                    throw new IllegalArgumentException("Duplicate XML attribute: '" + name + "'");
+                }
                 Object value = valueOrNull(input, attr);
                 if (value != null) {
                     sb.append(" ").append(checkedName(name)).append("=\"").append(escape(value.toString())).append("\"");
