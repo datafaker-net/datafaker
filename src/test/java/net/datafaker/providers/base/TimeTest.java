@@ -4,14 +4,18 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import net.datafaker.Faker;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAccessor;
+import java.time.temporal.UnsupportedTemporalTypeException;
 import java.util.regex.Pattern;
 
 import static java.util.concurrent.TimeUnit.DAYS;
+import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.MINUTES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -64,6 +68,33 @@ public class TimeTest {
         LocalTime now = LocalTime.now();
         long past = faker.time().past(100, ChronoUnit.SECONDS);
         assertThat(LocalTime.ofNanoOfDay(past)).isBefore(now);
+    }
+
+    // Each window is 23 hours long. Whatever time it is now, a future window and the past window
+    // with the same arguments can't both miss midnight.
+    // hoursBetween counts forward from now, so 1 hour ago is 23.
+    @RepeatedTest(100)
+    void futureAndPastStayInWindowAcrossMidnight() {
+        LocalTime now = LocalTime.now();
+
+        assertThat(hoursBetween(now, faker.time().future(24, 1, ChronoUnit.HOURS))).isBetween(1.0, 24.0);
+        assertThat(hoursBetween(now, faker.time().future(23, ChronoUnit.HOURS))).isBetween(0.0, 23.01);
+        assertThat(hoursBetween(now, faker.time().past(24, 1, ChronoUnit.HOURS))).isBetween(0.0, 23.01);
+        assertThat(hoursBetween(now, faker.time().past(23, ChronoUnit.HOURS))).isBetween(1.0, 24.0);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChronoUnit.class, names = {"DAYS", "WEEKS", "MONTHS", "YEARS", "FOREVER"})
+    void futureAndPastRejectDateUnits(ChronoUnit unit) {
+        assertThatThrownBy(() -> faker.time().future(2, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
+        assertThatThrownBy(() -> faker.time().future(2, 1, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
+        assertThatThrownBy(() -> faker.time().past(2, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
+        assertThatThrownBy(() -> faker.time().past(2, 1, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
+    }
+
+    private static double hoursBetween(LocalTime from, long toNanoOfDay) {
+        long nanos = toNanoOfDay - from.toNanoOfDay();
+        return Math.floorMod(nanos, DAYS.toNanos(1)) / (double) HOURS.toNanos(1);
     }
 
     @Test
