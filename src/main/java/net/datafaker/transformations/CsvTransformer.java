@@ -1,5 +1,6 @@
 package net.datafaker.transformations;
 
+import net.datafaker.internal.helper.WordUtils;
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
 
@@ -65,7 +66,7 @@ public class CsvTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void addLine(StringBuilder sb, @Nullable Object transform) {
-        String value = String.valueOf(transform);
+        String value = WordUtils.asText(transform);
         if (transform instanceof CharSequence || needsQuotes(value)) {
             addCharSequence(sb, value);
         } else {

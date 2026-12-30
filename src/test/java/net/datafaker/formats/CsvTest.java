@@ -356,4 +356,15 @@ class CsvTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("CSV does not support nested fields: address");
     }
+
+    @Test
+    void writesArraysLikeLists() {
+        Schema<Object, ?> schema = Schema.of(
+            field("list", () -> List.of("a", "b")),
+            field("array", () -> new String[]{"a", "b"}),
+            field("numbers", () -> new int[]{1, 2}));
+
+        assertThat(CsvTransformer.builder().header(false).build().generate(schema, 1))
+            .isEqualTo("[a, b];[a, b];[1, 2]");
+    }
 }
