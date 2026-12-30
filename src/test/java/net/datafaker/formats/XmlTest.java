@@ -71,6 +71,18 @@ class XmlTest {
                     compositeField("root",
                         new Field[]{field("type", () -> "value1"), field("Type", () -> "value2")})),
                 "<root type=\"value1\" Type=\"value2\"/>"),
+            of(Schema.of(
+                    compositeField("root",
+                        new Field[]{field("name", () -> "Ann"),
+                            compositeField("phone", new Field[]{field("type", () -> "home")}),
+                            compositeField("phone", new Field[]{field("type", () -> "work")})})),
+                "<root name=\"Ann\"><phone type=\"home\"/><phone type=\"work\"/></root>"),
+            of(Schema.of(
+                    compositeField("root",
+                        new Field[]{compositeField("phone", new Field[]{field("type", () -> "home")}),
+                            field(null, () -> Map.of("city", "Berlin")),
+                            compositeField("phone", new Field[]{field("type", () -> "work")})})),
+                "<root><phone type=\"home\"/><city>Berlin</city><phone type=\"work\"/></root>"),
             of(Schema.of(field("root", () -> "<> value\"")), "<root>&lt;&gt; value&quot;</root>")
         );
     }
@@ -112,6 +124,13 @@ class XmlTest {
                         <phone>home</phone>
                         <phone>work</phone>
                     </person>""")),
+            of(Schema.of(
+                    compositeField("root",
+                        new Field[]{compositeField("phone", new Field[]{field("type", () -> "home")})})),
+                lines("""
+                    <root>
+                        <phone type="home"/>
+                    </root>""")),
             of(Schema.of(field("root", () -> "<> value\"")), "<root>&lt;&gt; value&quot;</root>")
         );
     }
@@ -218,6 +237,18 @@ class XmlTest {
                 field(null, () -> "Ann")}));
 
         assertThat(xmlTransformer.generate(schema, 1)).hasToString("<person>Ann</person>");
+    }
+
+    @Test
+    void rejectsTextNextToNestedCompositeField() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(compositeField("person", new Field[]{
+            compositeField("address", new Field[]{field("city", () -> "Berlin")}),
+            field(null, () -> "Ann")}));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML tag <person> with nested fields must contain only fields or a map");
     }
 
     @Test
