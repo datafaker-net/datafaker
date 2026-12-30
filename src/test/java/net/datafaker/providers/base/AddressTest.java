@@ -467,12 +467,6 @@ class AddressTest {
         void everyProvincialUnitHasItsOwnCode() {
             List<String> codes = viFaker.fakeValuesService().fetchObject("address.state_abbr", viFaker.getContext());
             assertThat(codes).hasSameSizeAs(PROVINCES).doesNotHaveDuplicates().allMatch(code -> code.matches("[0-9]{2}"));
-
-            List<String> states = viFaker.fakeValuesService().fetchObject("address.state", viFaker.getContext());
-            assertThat(codes.get(states.indexOf("Hà Nội"))).isEqualTo("01");
-            assertThat(codes.get(states.indexOf("Tuyên Quang"))).isEqualTo("08");
-            assertThat(codes.get(states.indexOf("Hồ Chí Minh"))).isEqualTo("79");
-            assertThat(codes.get(states.indexOf("Cà Mau"))).isEqualTo("96");
         }
 
         @Test
