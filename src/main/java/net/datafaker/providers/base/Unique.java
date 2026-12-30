@@ -3,6 +3,7 @@ package net.datafaker.providers.base;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.IntToLongFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -84,9 +85,31 @@ public class Unique extends AbstractProvider<BaseProviders> {
      * @since 3.1.0
      */
     public Supplier<String> of(Supplier<String> generator) {
+        return uniqueSupplier(generator, returned -> Math.max(MIN_RETRIES, 10L * (returned + 1)));
+    }
+
+    /**
+     * Same as {@link #of(Supplier)}, but gives up after {@code maxRetries} tries to find a new value.
+     * <p>
+     * With a low number, it can give up although there are values left.
+     *
+     * @param generator  generates the values
+     * @param maxRetries the maximum number of tries per value
+     * @return a supplier of unique values
+     * @throws IllegalArgumentException if {@code maxRetries} is not positive
+     * @since 3.1.0
+     */
+    public Supplier<String> of(Supplier<String> generator, int maxRetries) {
+        if (maxRetries <= 0) {
+            throw new IllegalArgumentException("maxRetries must be positive: " + maxRetries);
+        }
+        return uniqueSupplier(generator, returned -> maxRetries);
+    }
+
+    private static Supplier<String> uniqueSupplier(Supplier<String> generator, IntToLongFunction maxRetriesByReturned) {
         HashSet64 seen = new HashSet64();
         return () -> {
-            final long maxRetries = Math.max(MIN_RETRIES, 10L * (seen.size() + 1));
+            final long maxRetries = maxRetriesByReturned.applyAsLong(seen.size());
             for (long i = 0; i < maxRetries; i++) {
                 final String value = generator.get();
                 if (seen.add(hash(value))) {

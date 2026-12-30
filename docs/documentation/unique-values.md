@@ -127,4 +127,5 @@ Any generator of strings can be wrapped into a supplier that never returns the s
 
 > **Note**: Keep the supplier and reuse it: each call to `of` starts over, so two suppliers can return the same value.
 
-If no new value can be found, a `NoSuchElementException` will be thrown.
+If no new value can be found, a `NoSuchElementException` will be thrown. By default, this takes at least 10,000 tries.
+For generators with few values, the number of tries can be limited, for example to 100: `faker.unique().of(generator, 100)`.
