@@ -66,7 +66,8 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
             return true;
         }
         for (int i = 0; i < name.length(); i++) {
-            if (casing == Casing.TO_UPPER && Character.isLowerCase(name.charAt(i))
+            if (!isAllowedInUnquotedIdentifier(name.charAt(i))
+                || casing == Casing.TO_UPPER && Character.isLowerCase(name.charAt(i))
                 || casing == Casing.TO_LOWER && Character.isUpperCase(name.charAt(i))
                 || name.charAt(i) == openSqlIdentifier
                 || name.charAt(i) == closeSqlIdentifier
@@ -75,6 +76,11 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
             }
         }
         return false;
+    }
+
+    // '@' starts the name of a table variable in SQL Server, which must not be quoted
+    private static boolean isAllowedInUnquotedIdentifier(char c) {
+        return Character.isLetterOrDigit(c) || c == '_' || c == '$' || c == '@';
     }
 
     @Override

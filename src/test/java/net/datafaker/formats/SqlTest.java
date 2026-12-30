@@ -292,6 +292,33 @@ class SqlTest {
         );
     }
 
+    @ParameterizedTest
+    @MethodSource("identifiersWithSpecialCharacters")
+    void quotesIdentifiersWithSpecialCharacters(SqlDialect dialect, String schemaName, String tableName, String fieldName, String expected) {
+        Schema<String, String> schema = Schema.of(field(fieldName, () -> "x"));
+        SqlTransformer<String> transformer = SqlTransformer.<String>builder()
+            .schemaName(schemaName).tableName(tableName).dialect(dialect).build();
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo(expected);
+    }
+
+    private static Stream<Arguments> identifiersWithSpecialCharacters() {
+        return Stream.of(
+            of(SqlDialect.MYSQL, "my schema", "my-table", "first name", "INSERT INTO `my schema`.`my-table` (`first name`) VALUES ('x');"),
+            of(SqlDialect.MYSQL, "s", "t", "item#", "INSERT INTO s.t (`item#`) VALUES ('x');"),
+            of(SqlDialect.MARIADB, "s", "t", "first-name", "INSERT INTO s.t (`first-name`) VALUES ('x');"),
+            of(SqlDialect.BIGQUERY, "s", "t", "first name", "INSERT INTO s.t (`first name`) VALUES ('x');"),
+            of(SqlDialect.REDSHIFT, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
+            of(SqlDialect.PRESTO, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
+            of(SqlDialect.VERTICA, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
+            of(SqlDialect.POSTGRES, "S", "T", "FIRST NAME", "INSERT INTO S.T (\"FIRST NAME\") VALUES ('x');"),
+            // these stay unquoted
+            of(SqlDialect.MYSQL, "my_schema", "table1", "firstName$", "INSERT INTO my_schema.table1 (firstName$) VALUES ('x');"),
+            of(SqlDialect.MYSQL, "s", "t", "größe", "INSERT INTO s.t (größe) VALUES ('x');"),
+            of(SqlDialect.MSSQL, "", "@T", "ID", "INSERT INTO @T (ID) VALUES ('x');")
+        );
+    }
+
     @Test
     void escapesClosingQuoteInIdentifiersWithoutDialectBrackets() {
         Schema<String, String> schema = Schema.of(field("f", () -> "x"));
