@@ -19,6 +19,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -475,38 +476,47 @@ class AddressTest {
             assertThat(cities).isNotEmpty().doesNotHaveDuplicates().doesNotContainAnyElementsOf(PROVINCES);
         }
 
-        @RepeatedTest(20)
+        @Test
         void cityAndStateAreVietnamese() {
             List<String> cities = viFaker.fakeValuesService().fetchObject("address.city_name", viFaker.getContext());
-            assertThat(viFaker.address().state()).isIn(PROVINCES);
-            assertThat(viFaker.address().city()).isIn(cities);
-            assertThat(viFaker.address().cityName()).isIn(cities);
+            assertThat(uniqueValues(() -> viFaker.address().state(), PROVINCES.size())).containsExactlyInAnyOrderElementsOf(PROVINCES);
+            assertThat(uniqueValues(() -> viFaker.address().city(), cities.size())).containsExactlyInAnyOrderElementsOf(cities);
+            assertThat(uniqueValues(() -> viFaker.address().cityName(), cities.size())).containsExactlyInAnyOrderElementsOf(cities);
         }
 
-        @RepeatedTest(20)
+        @Test
         void streetNameHasNoEnglishSuffix() {
-            String streetName = viFaker.address().streetName();
-            assertThat(streetName).matches("(?:(?:Đường|Phố) )?[\\p{Lu}0-9][\\p{L}0-9 ]+");
-            assertThat(streetName.split(" ")).doesNotContainAnyElementsOf(ENGLISH_STREET_SUFFIXES);
+            assertThat(uniqueValues(() -> viFaker.address().streetName(), 20)).allSatisfy(streetName -> {
+                assertThat(streetName).matches("(?:(?:Đường|Phố) )?[\\p{Lu}0-9][\\p{L}0-9 ]+");
+                assertThat(streetName.split(" ")).doesNotContainAnyElementsOf(ENGLISH_STREET_SUFFIXES);
+            });
         }
 
-        @RepeatedTest(20)
+        @Test
         void streetAddressStartsWithAHouseNumber() {
-            assertThat(viFaker.address().streetAddress())
-                .matches("[1-9][0-9]{0,2}(?:/[1-9][0-9]?)? (?:(?:Đường|Phố) )?[\\p{Lu}0-9][\\p{L}0-9 ]+");
+            assertThat(uniqueValues(() -> viFaker.address().streetAddress(), 20)).allSatisfy(streetAddress ->
+                assertThat(streetAddress)
+                    .matches("[1-9][0-9]{0,2}(?:/[1-9][0-9]?)? (?:(?:Đường|Phố) )?[\\p{Lu}0-9][\\p{L}0-9 ]+"));
         }
 
-        @RepeatedTest(20)
+        @Test
         void fullAddressEndsWithAProvincialUnit() {
-            String fullAddress = viFaker.address().fullAddress();
-            assertThat(fullAddress).matches("(?:(?:Phòng|Căn hộ) [1-9][0-9]{2}, )?[1-9][0-9/]* [^,]+, [^,]+");
-            assertThat(fullAddress.substring(fullAddress.lastIndexOf(", ") + 2)).isIn(PROVINCES);
+            assertThat(uniqueValues(() -> viFaker.address().fullAddress(), 20)).allSatisfy(fullAddress -> {
+                assertThat(fullAddress).matches("(?:(?:Phòng|Căn hộ) [1-9][0-9]{2}, )?[1-9][0-9/]* [^,]+, [^,]+");
+                assertThat(fullAddress.substring(fullAddress.lastIndexOf(", ") + 2)).isIn(PROVINCES);
+            });
         }
 
-        @RepeatedTest(10)
+        @Test
         void secondaryAddressAndMailBoxAreVietnamese() {
-            assertThat(viFaker.address().secondaryAddress()).matches("(?:Phòng|Căn hộ) [1-9][0-9]{2}");
-            assertThat(viFaker.address().mailBox()).matches("Hộp thư [1-9][0-9]{1,2}");
+            assertThat(uniqueValues(() -> viFaker.address().secondaryAddress(), 10)).allSatisfy(secondaryAddress ->
+                assertThat(secondaryAddress).matches("(?:Phòng|Căn hộ) [1-9][0-9]{2}"));
+            assertThat(uniqueValues(() -> viFaker.address().mailBox(), 10)).allSatisfy(mailBox ->
+                assertThat(mailBox).matches("Hộp thư [1-9][0-9]{1,2}"));
+        }
+
+        private List<String> uniqueValues(Supplier<String> generator, int count) {
+            return Stream.generate(viFaker.unique().of(generator)).limit(count).toList();
         }
     }
 

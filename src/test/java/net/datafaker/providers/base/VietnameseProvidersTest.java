@@ -1,7 +1,7 @@
 package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
-import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -9,6 +9,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,20 +66,28 @@ class VietnameseProvidersTest {
         assertThat(list(vi, "compass." + key)).hasSameSizeAs(list(en, "compass." + key));
     }
 
-    @RepeatedTest(10)
+    @Test
     void providersReturnVietnameseValues() {
-        assertThat(list(vi, "color.name")).contains(vi.color().name());
-        assertThat(list(vi, "food.dish")).contains(vi.food().dish());
-        assertThat(list(vi, "book.title")).contains(vi.book().title());
-        assertThat(list(vi, "weather.description")).contains(vi.weather().description());
-        assertThat(list(vi, "gender.binary_types")).contains(vi.gender().binaryTypes());
-        assertThat(list(vi, "gender.short_binary_types")).contains(vi.gender().shortBinaryTypes());
-        assertThat(vi.university().name()).matches("(Trường Đại học|Học viện|Trường Cao đẳng) .+");
-        String title = vi.job().title();
-        assertThat(list(vi, "job.position")).anyMatch(title::startsWith);
-        assertThat(vi.compass().word())
-            .isIn(concat(list(vi, "compass.cardinal.word"), list(vi, "compass.ordinal.word"),
-                list(vi, "compass.half-wind.word"), list(vi, "compass.quarter-wind.word")));
+        assertReturnsAll(list(vi, "color.name"), () -> vi.color().name());
+        assertReturnsAll(list(vi, "food.dish"), () -> vi.food().dish());
+        assertReturnsAll(list(vi, "book.title"), () -> vi.book().title());
+        assertReturnsAll(list(vi, "weather.description"), () -> vi.weather().description());
+        assertReturnsAll(list(vi, "gender.binary_types"), () -> vi.gender().binaryTypes());
+        assertReturnsAll(list(vi, "gender.short_binary_types"), () -> vi.gender().shortBinaryTypes());
+        assertReturnsAll(concat(list(vi, "compass.cardinal.word"), list(vi, "compass.ordinal.word"),
+            list(vi, "compass.half-wind.word"), list(vi, "compass.quarter-wind.word")), () -> vi.compass().word());
+        assertThat(uniqueValues(() -> vi.university().name(), 10))
+            .allSatisfy(name -> assertThat(name).matches("(Trường Đại học|Học viện|Trường Cao đẳng) .+"));
+        assertThat(uniqueValues(() -> vi.job().title(), 10))
+            .allSatisfy(title -> assertThat(list(vi, "job.position")).anyMatch(title::startsWith));
+    }
+
+    private void assertReturnsAll(List<String> values, Supplier<String> generator) {
+        assertThat(uniqueValues(generator, values.size())).containsExactlyInAnyOrderElementsOf(values);
+    }
+
+    private List<String> uniqueValues(Supplier<String> generator, int count) {
+        return Stream.generate(vi.unique().of(generator)).limit(count).toList();
     }
 
     @SuppressWarnings("unchecked")
