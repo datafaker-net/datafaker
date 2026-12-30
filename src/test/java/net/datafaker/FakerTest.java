@@ -478,7 +478,8 @@ class FakerTest {
         final Set<Class<?>> classes = reflections.get(SubTypes.of(AbstractProvider.class).asClass());
         for (var clazz : classes) {
             final Collection<Method> methods = Arrays.stream(clazz.getDeclaredMethods())
-                .filter(m -> Modifier.isPublic(m.getModifiers()) && m.getParameterCount() == 0).collect(Collectors.toSet());
+                .filter(m -> Modifier.isPublic(m.getModifiers()) && m.getParameterCount() == 0 && m.getReturnType() != void.class)
+                .collect(Collectors.toSet());
             if (methods.isEmpty()) continue;
             Constructor<AbstractProvider<?>> constructor = null;
             final AbstractProvider<?> ap;

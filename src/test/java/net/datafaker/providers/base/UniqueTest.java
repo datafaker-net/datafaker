@@ -78,6 +78,16 @@ class UniqueTest {
     }
 
     @Test
+    void returnsValuesAgainAfterReset() {
+        String key = "unique.single-value";
+        assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("theOnlyValue");
+
+        faker.unique().reset();
+
+        assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("theOnlyValue");
+    }
+
+    @Test
     void returnsDuplicateValueOnce(@TempDir Path tempDir) throws IOException {
         faker = new BaseFaker(Locale.ENGLISH);
         addYamlValues(tempDir, "[theSameValue, theSameValue]");
