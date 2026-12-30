@@ -134,13 +134,10 @@ class HostnameHelperTest {
 
     @Test
     void testToAsciiHostnameTooLongKeepsTld() {
-        String a = "a".repeat(MAX_LABEL_LENGTH);
-        String b = "b".repeat(MAX_LABEL_LENGTH);
-        String c = "c".repeat(MAX_LABEL_LENGTH);
-        String d = "d".repeat(MAX_LABEL_LENGTH);
-        String longHostname = String.join(".", a, b, c, d, "com");
+        String label = "a".repeat(MAX_LABEL_LENGTH);
+        String longHostname = String.join(".", label, label, label, label, "com");
         assertThat(HostnameHelper.toAsciiHostname(longHostname, Locale.ROOT))
-            .isEqualTo(String.join(".", b, c, d, "com"));
+            .isEqualTo(String.join(".", label, label, label, "com"));
     }
 
     @Test
