@@ -17,7 +17,7 @@ public class Unique extends AbstractProvider<BaseProviders> {
 
     private static final int MIN_RETRIES = 10_000;
 
-    private final Map<Locale, Map<String, Queue<String>>> valuesByKeyAndLocale = new ConcurrentHashMap<>();
+    private final Map<Locale, Map<String, Supplier<String>>> valuesByKeyAndLocale = new ConcurrentHashMap<>();
 
     public Unique(BaseProviders faker) {
         super(faker);
@@ -31,6 +31,8 @@ public class Unique extends AbstractProvider<BaseProviders> {
      * this method to return the same value for a given key if there is not a separate locale for the given key.
      * <p>
      * This method is thread-safe: threads sharing a faker instance never get the same value for a key and locale.
+     * <p>
+     * If the list contains expressions, they are evaluated and values are generated as in {@link #of(Supplier)}.
      *
      * @param key the key of the values to fetch from the YAML files
      * @return a unique random value based on {@code key} and the current locale
@@ -43,8 +45,8 @@ public class Unique extends AbstractProvider<BaseProviders> {
 
         String value = valuesByKeyAndLocale
             .computeIfAbsent(locale, l -> new ConcurrentHashMap<>())
-            .computeIfAbsent(key, this::shuffledValues)
-            .poll();
+            .computeIfAbsent(key, this::uniqueValues)
+            .get();
 
         if (value == null) {
             throw new NoSuchElementException("All possible values have been generated for key %s under locale %s".formatted(
@@ -55,14 +57,17 @@ public class Unique extends AbstractProvider<BaseProviders> {
         return value;
     }
 
-    private Queue<String> shuffledValues(String key) {
+    private Supplier<String> uniqueValues(String key) {
         List<String> values = fetchValues(key);
+        if (values.stream().anyMatch(value -> value.contains("#{"))) {
+            return of(() -> resolve(key));
+        }
         // same order as picking the values one by one
         for (int i = values.size() - 1; i >= 0; i--) {
             Collections.swap(values, i, faker.random().nextInt(0, i));
         }
         Collections.reverse(values);
-        return new ConcurrentLinkedQueue<>(values);
+        return new ConcurrentLinkedQueue<>(values)::poll;
     }
 
     /**
