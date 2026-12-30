@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.MINUTES;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,44 +31,40 @@ public class TimeTest {
 
     @Test
     void testFutureTime() {
-        LocalTime now = LocalTime.now();
         for (int i = 0; i < 1000; i++) {
+            long before = LocalTime.now().toNanoOfDay();
             long future = faker.time().future(1, ChronoUnit.SECONDS);
-            assertThat(LocalTime.ofNanoOfDay(future))
-                .isAfter(now)
-                .isBefore(now.plusSeconds(10));
+            long after = LocalTime.now().toNanoOfDay();
+            assertThat(secondsBetween(before, future)).isBetween(0.0, 1.0 + secondsBetween(before, after));
         }
     }
 
     @Test
     void testFutureTimeWithMinimum() {
-        LocalTime now = LocalTime.now();
         for (int i = 0; i < 1000; i++) {
+            long before = LocalTime.now().toNanoOfDay();
             long future = faker.time().future(5, 4, ChronoUnit.SECONDS);
-            assertThat(LocalTime.ofNanoOfDay(future))
-                .isAfter(now)
-                .isBefore(now.plusSeconds(10))
-                .isAfter(now.plusSeconds(1));
+            long after = LocalTime.now().toNanoOfDay();
+            assertThat(secondsBetween(before, future)).isBetween(4.0, 5.0 + secondsBetween(before, after));
         }
     }
 
     @Test
     void testPastTimeWithMinimum() {
-        LocalTime now = LocalTime.now();
         for (int i = 0; i < 1000; i++) {
+            long before = LocalTime.now().toNanoOfDay();
             long past = faker.time().past(5, 4, ChronoUnit.SECONDS);
-            assertThat(LocalTime.ofNanoOfDay(past))
-                .isBefore(now)
-                .isAfter(now.minusSeconds(6))
-                .isBefore(now.minusSeconds(2));
+            long after = LocalTime.now().toNanoOfDay();
+            assertThat(secondsBetween(past, after)).isBetween(4.0, 5.0 + secondsBetween(before, after));
         }
     }
 
     @Test
     void testPastTime() {
-        LocalTime now = LocalTime.now();
+        long before = LocalTime.now().toNanoOfDay();
         long past = faker.time().past(100, ChronoUnit.SECONDS);
-        assertThat(LocalTime.ofNanoOfDay(past)).isBefore(now);
+        long after = LocalTime.now().toNanoOfDay();
+        assertThat(secondsBetween(past, after)).isBetween(0.0, 100.0 + secondsBetween(before, after));
     }
 
     // Each window is 23 hours long. Whatever time it is now, a future window and the past window
@@ -93,13 +90,18 @@ public class TimeTest {
     }
 
     private static double hoursBetween(LocalTime from, long toNanoOfDay) {
-        long nanos = toNanoOfDay - from.toNanoOfDay();
-        return Math.floorMod(nanos, DAYS.toNanos(1)) / (double) HOURS.toNanos(1);
+        return secondsBetween(from.toNanoOfDay(), toNanoOfDay) / HOURS.toSeconds(1);
+    }
+
+    // counts forward, also across midnight
+    private static double secondsBetween(long fromNanoOfDay, long toNanoOfDay) {
+        long nanos = LocalTime.ofNanoOfDay(fromNanoOfDay).until(LocalTime.ofNanoOfDay(toNanoOfDay), ChronoUnit.NANOS);
+        return Math.floorMod(nanos, DAYS.toNanos(1)) / (double) SECONDS.toNanos(1);
     }
 
     @Test
     void testBetween() {
-        LocalTime now = LocalTime.now();
+        LocalTime now = LocalTime.NOON;
         LocalTime then = now.plusSeconds(1);
 
         for (int i = 0; i < 1000; i++) {
@@ -120,7 +122,7 @@ public class TimeTest {
 
     @Test
     void testBetweenThenLargerThanNow() {
-        LocalTime now = LocalTime.now();
+        LocalTime now = LocalTime.NOON;
         LocalTime then = now.plusSeconds(1);
         assertThatThrownBy(() -> faker.time().between(then, now))
             .isInstanceOf(IllegalArgumentException.class)
