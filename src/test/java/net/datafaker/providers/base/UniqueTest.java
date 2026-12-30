@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -173,6 +174,16 @@ class UniqueTest {
     void fetchFromYaml_shouldConvertBooleansToStrings() {
         assertThat(faker.unique().fetchFromYaml("unique.valid-boolean"))
             .isEqualTo("true");
+    }
+
+    @Test
+    void evaluatesExpressionsFromYaml() {
+        faker = new BaseFaker(Locale.ENGLISH);
+
+        // the list contains only expressions for female and male first names
+        List<String> names = Stream.generate(() -> faker.unique().fetchFromYaml("name.first_name")).limit(1000).toList();
+
+        assertThat(names).doesNotHaveDuplicates().noneMatch(name -> name.contains("#{"));
     }
 
     @Test
