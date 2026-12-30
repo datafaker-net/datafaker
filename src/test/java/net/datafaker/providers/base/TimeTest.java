@@ -4,11 +4,14 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import net.datafaker.Faker;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAccessor;
+import java.time.temporal.UnsupportedTemporalTypeException;
 import java.util.regex.Pattern;
 
 import static java.util.concurrent.TimeUnit.DAYS;
@@ -76,6 +79,15 @@ public class TimeTest {
         assertThat(hoursBetween(now, faker.time().future(23, ChronoUnit.HOURS))).isBetween(0.0, 23.01);
         assertThat(hoursBetween(now, faker.time().past(23, 22, ChronoUnit.HOURS))).isBetween(1.0, 2.01);
         assertThat(hoursBetween(now, faker.time().past(23, ChronoUnit.HOURS))).isBetween(1.0, 24.0);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChronoUnit.class, names = {"DAYS", "WEEKS", "MONTHS", "YEARS", "FOREVER"})
+    void futureAndPastRejectDateUnits(ChronoUnit unit) {
+        assertThatThrownBy(() -> faker.time().future(2, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
+        assertThatThrownBy(() -> faker.time().future(2, 1, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
+        assertThatThrownBy(() -> faker.time().past(2, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
+        assertThatThrownBy(() -> faker.time().past(2, 1, unit)).isInstanceOf(UnsupportedTemporalTypeException.class);
     }
 
     private static double hoursBetween(LocalTime from, long toNanoOfDay) {

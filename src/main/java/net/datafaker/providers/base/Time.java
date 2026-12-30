@@ -3,6 +3,7 @@ package net.datafaker.providers.base;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.UnsupportedTemporalTypeException;
 
 /**
  * @since 1.4.0
@@ -144,6 +145,9 @@ public class Time extends AbstractProvider<BaseProviders> {
     }
 
     private long fromNow(long from, long to, ChronoUnit unit) {
+        if (!unit.isTimeBased()) {
+            throw new UnsupportedTemporalTypeException("Unsupported unit: " + unit);
+        }
         final long unitNanos = unit.getDuration().toNanos();
         final long offset = faker.number().numberBetween(
             Math.multiplyExact(from, unitNanos), Math.multiplyExact(to, unitNanos));
