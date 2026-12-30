@@ -414,10 +414,11 @@ class AddressTest {
     @ValueSource(strings = {"fr-FR", "fr-CA", "fr-CH"})
     void frenchStreetName(String locale) {
         Faker frenchFaker = new Faker(Locale.forLanguageTag(locale));
-        for (int i = 0; i < 100; i++) {
-            assertThat(frenchFaker.address().streetName())
-                .matches("(Allée|Voie|Rue|Avenue|Boulevard|Quai|Passage|Impasse|Place) .+");
-        }
+        List<String> prefixes = frenchFaker.fakeValuesService().fetchObject("address.street_prefix", frenchFaker.getContext());
+
+        assertThat(prefixes).containsExactlyInAnyOrder(
+            "Allée", "Voie", "Rue", "Avenue", "Boulevard", "Quai", "Passage", "Impasse", "Place");
+        assertThat(frenchFaker.address().streetName()).matches("(" + String.join("|", prefixes) + ") .+");
     }
 
     @RepeatedTest(100)
