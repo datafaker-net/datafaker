@@ -90,7 +90,9 @@ Any non-string values will be converted.
 
 ## Values from any generator
 
-Any generator of strings can be wrapped into a supplier that never returns the same value twice.
+Any generator can be wrapped into a supplier that never returns the same value twice.
+Values are compared with `equals()`, so it does not work for arrays and classes without their own `equals()`.
+Do not change returned objects, otherwise an equal one can be returned again.
 
 === "Java"
 
