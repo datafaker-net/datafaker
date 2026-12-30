@@ -11,11 +11,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -275,13 +278,12 @@ class XmlTest {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
         Schema<Object, Object> tag = Schema.of(field(name, () -> "x"));
         Schema<Object, Object> attribute = Schema.of(compositeField("root", new Field[]{field(name, () -> "x")}));
+        Schema<Object, Object> mapKey = Schema.of(field("root", () -> Map.of(name, "x")));
 
-        assertThatThrownBy(() -> xmlTransformer.generate(tag, 1))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("Invalid XML name: '" + name + "'");
-        assertThatThrownBy(() -> xmlTransformer.generate(attribute, 1))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("Invalid XML name: '" + name + "'");
+        assertThat(List.of(tag, attribute, mapKey)).allSatisfy(schema ->
+            assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid XML name: '" + name + "'"));
     }
 
     @ParameterizedTest
@@ -311,6 +313,32 @@ class XmlTest {
         Schema<Object, Object> schema = Schema.of(field("root", () -> value));
 
         assertThat(xmlTransformer.generate(schema, 1)).hasToString("<root>" + value + "</root>");
+    }
+
+    @Test
+    void writesMapEntriesAsChildTags() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Map<String, Object> address = new LinkedHashMap<>();
+        address.put("street", "Main & 1st");
+        address.put("zip", 10115);
+        address.put("geo", Map.of("lat", 52.5));
+        Schema<Object, Object> schema = Schema.of(field("address", () -> address));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString(
+            "<address><street>Main &amp; 1st</street><zip>10115</zip><geo><lat>52.5</lat></geo></address>");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(ints = 1)
+    @ValueSource(booleans = true)
+    void rejectsNonStringMapKeys(Object key) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("root", () -> Collections.singletonMap(key, "x")));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML map key must be a string, but got: " + key);
     }
 
     @Test
