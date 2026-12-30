@@ -95,8 +95,8 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
             throw new IllegalArgumentException("XML tag name must not be null");
         }
 
-        if (pretty && depth > 0) {
-            sb.append(System.lineSeparator()).append(offset(depth));
+        if (depth > 0) {
+            newLine(sb, depth);
         }
 
         final String tag = checkedName(name.trim());
@@ -122,28 +122,49 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
 
         Object xmlNodeValue = valueOrNull(input, field);
         if (xmlNodeValue instanceof Map<?, ?> map) {
-            xmlNodeValue = toFields(map);
-        }
-        if (xmlNodeValue instanceof Collection<?> children) {
-            if (children.isEmpty()) {
-                applyValue(sb, tag, null);
-            } else {
-                sb.append(">");
-                for (Object xmlNodeElem : children) {
-                    if (!(xmlNodeElem instanceof Field<?, ?> child)) {
-                        throw new IllegalArgumentException("XML tag <" + tag + "> must contain only fields, but got: "
-                            + (xmlNodeElem == null ? "null" : xmlNodeElem.getClass().getName()));
-                    }
-                    apply(input, sb, (Field<IN, ?>) child, depth + 1);
-                }
-                if (pretty) {
-                    sb.append(System.lineSeparator()).append(offset(depth));
-                }
-                sb.append("</").append(tag).append(">");
-            }
-
+            applyChildren(input, sb, toFields(map), tag, depth);
+        } else if (xmlNodeValue instanceof Collection<?> values && values.stream().anyMatch(Map.class::isInstance)) {
+            applyMaps(input, sb, values, tag, depth);
+        } else if (xmlNodeValue instanceof Collection<?> children) {
+            applyChildren(input, sb, children, tag, depth);
         } else {
             applyValue(sb, tag, xmlNodeValue == null ? null : xmlNodeValue.toString());
+        }
+    }
+
+    private void applyChildren(@Nullable IN input, StringBuilder sb, Collection<?> children, String tag, int depth) {
+        if (children.isEmpty()) {
+            applyValue(sb, tag, null);
+            return;
+        }
+        sb.append(">");
+        for (Object xmlNodeElem : children) {
+            if (!(xmlNodeElem instanceof Field<?, ?> child)) {
+                throw new IllegalArgumentException("XML tag <" + tag + "> must contain only fields, but got: "
+                    + (xmlNodeElem == null ? "null" : xmlNodeElem.getClass().getName()));
+            }
+            apply(input, sb, (Field<IN, ?>) child, depth + 1);
+        }
+        newLine(sb, depth);
+        sb.append("</").append(tag).append(">");
+    }
+
+    /**
+     * Repeats the tag, with its attributes, for each map.
+     */
+    private void applyMaps(@Nullable IN input, StringBuilder sb, Collection<?> maps, String tag, int depth) {
+        String openTag = sb.substring(sb.lastIndexOf("<"));
+        boolean first = true;
+        for (Object element : maps) {
+            if (!(element instanceof Map<?, ?> map)) {
+                throw new IllegalArgumentException("XML tag <" + tag + "> must not mix maps with other values");
+            }
+            if (!first) {
+                newLine(sb, depth);
+                sb.append(openTag);
+            }
+            first = false;
+            applyChildren(input, sb, toFields(map), tag, depth);
         }
     }
 
@@ -199,8 +220,10 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         return name;
     }
 
-    private String offset(int length) {
-        return " ".repeat(Math.max(0, length * INDENTATION_STEP));
+    private void newLine(StringBuilder sb, int depth) {
+        if (pretty) {
+            sb.append(System.lineSeparator()).append(" ".repeat(depth * INDENTATION_STEP));
+        }
     }
 
     private String escape(String str) {

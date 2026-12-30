@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -279,8 +280,9 @@ class XmlTest {
         Schema<Object, Object> tag = Schema.of(field(name, () -> "x"));
         Schema<Object, Object> attribute = Schema.of(compositeField("root", new Field[]{field(name, () -> "x")}));
         Schema<Object, Object> mapKey = Schema.of(field("root", () -> Map.of(name, "x")));
+        Schema<Object, Object> mapKeyInList = Schema.of(field("root", () -> List.of(Map.of(name, "x"))));
 
-        assertThat(List.of(tag, attribute, mapKey)).allSatisfy(schema ->
+        assertThat(List.of(tag, attribute, mapKey, mapKeyInList)).allSatisfy(schema ->
             assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Invalid XML name: '" + name + "'"));
@@ -339,6 +341,52 @@ class XmlTest {
         assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("XML map key must be a string, but got: " + key);
+    }
+
+    @Test
+    void repeatsTagForEachMapInList() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("person", () -> Map.of(
+            "phone", List.of(Map.of("type", "home"), Map.of("type", "work")))));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString(
+            "<person><phone><type>home</type></phone><phone><type>work</type></phone></person>");
+    }
+
+    @Test
+    void repeatsAttributesForEachMapInList() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().pretty(true).build();
+        Schema<Object, Object> schema = Schema.of(compositeField("phone", new Field[]{
+            field("lang", () -> "en"),
+            field(null, () -> List.of(Map.of("type", "home"), Map.of("type", "work")))}));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString(lines("""
+            <phone lang="en">
+                <type>home</type>
+            </phone>
+            <phone lang="en">
+                <type>work</type>
+            </phone>"""));
+    }
+
+    @ParameterizedTest
+    @MethodSource("mapsMixedWithOtherValues")
+    void rejectsMapsMixedWithOtherValues(List<Object> values) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("phone", () -> values));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML tag <phone> must not mix maps with other values");
+    }
+
+    private static Stream<List<Object>> mapsMixedWithOtherValues() {
+        Map<String, String> map = Map.of("type", "home");
+        return Stream.of(
+            List.of(map, "x"),
+            List.of("x", map),
+            List.of(map, field("type", () -> "work")),
+            Arrays.asList(map, null));
     }
 
     @Test
