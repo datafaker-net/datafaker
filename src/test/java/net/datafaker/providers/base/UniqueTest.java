@@ -3,6 +3,8 @@ package net.datafaker.providers.base;
 import net.datafaker.service.RandomService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 import java.io.IOException;
@@ -232,5 +234,28 @@ class UniqueTest {
         assertThatThrownBy(unique::get)
             .isInstanceOf(NoSuchElementException.class)
             .hasMessage("No new value after 10000 retries, unique values generated: 1");
+    }
+
+    @Test
+    void givesUpAfterMaxRetries() {
+        AtomicInteger calls = new AtomicInteger();
+        Supplier<String> unique = faker.unique().of(() -> {
+            calls.incrementAndGet();
+            return "same";
+        }, 5);
+
+        assertThat(unique.get()).isEqualTo("same");
+        assertThatThrownBy(unique::get)
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessage("No new value after 5 retries, unique values generated: 1");
+        assertThat(calls).hasValue(6);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void rejectsNonPositiveMaxRetries(int maxRetries) {
+        assertThatThrownBy(() -> faker.unique().of(() -> "same", maxRetries))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("maxRetries must be positive: " + maxRetries);
     }
 }
