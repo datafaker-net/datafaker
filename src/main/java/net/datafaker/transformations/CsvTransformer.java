@@ -31,9 +31,10 @@ public class CsvTransformer<IN> implements Transformer<IN, CharSequence> {
     private void appendRow(StringBuilder sb, @Nullable IN input, Schema<IN, ?> schema) {
         Field<IN, ?>[] fields = schema.getFields();
         for (int i = 0; i < fields.length; i++) {
-            //noinspection unchecked
-            SimpleField<Object, ?> f = (SimpleField<Object, ?>) fields[i];
-            addLine(sb, f.transform(input));
+            if (fields[i].asSchema() != null) {
+                throw new IllegalArgumentException("CSV does not support nested fields: " + fields[i].getName());
+            }
+            addLine(sb, fields[i].transform(input));
             if (i < fields.length - 1) {
                 sb.append(separator);
             }
