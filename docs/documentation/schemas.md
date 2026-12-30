@@ -686,7 +686,7 @@ will generate object with fields populated with random values based on specified
 
 ### Java records
 
-Use a public record and provide a field for each component in the canonical constructor's order. To transform existing records in Datafaker 3.0, pass them to `generate(inputs, schema)`. Each field function receives the input record, and the transformer returns a new record for each input in the same order.
+Use a public record and provide a field with the same name for each component. The order of the fields doesn't matter. To transform existing records in Datafaker 3.0, pass them to `generate(inputs, schema)`. Each field function receives the input record, and the transformer returns a new record for each input in the same order.
 
 === "Java"
 
