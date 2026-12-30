@@ -21,10 +21,7 @@ public class Time extends AbstractProvider<BaseProviders> {
      * @return a future time from now.
      */
     public long future(int atMost, ChronoUnit unit) {
-        final LocalTime now = LocalTime.now();
-        final long atMostTime = now.plus(atMost, unit).toNanoOfDay();
-        final long time = now.toNanoOfDay();
-        return faker.number().numberBetween(time, atMostTime);
+        return fromNow(0, atMost, unit);
     }
 
     /**
@@ -48,10 +45,7 @@ public class Time extends AbstractProvider<BaseProviders> {
      * @return a future time from now, with a minimum time.
      */
     public long future(int atMost, int minimum, ChronoUnit unit) {
-        final LocalTime now = LocalTime.now();
-        final long atMostTime = now.plus(atMost, unit).toNanoOfDay();
-        final long time = now.plus(minimum, unit).toNanoOfDay();
-        return faker.number().numberBetween(time, atMostTime);
+        return fromNow(minimum, atMost, unit);
     }
 
     /**
@@ -76,10 +70,7 @@ public class Time extends AbstractProvider<BaseProviders> {
      * @return a past time from now.
      */
     public long past(int atLeast, ChronoUnit unit) {
-        final LocalTime now = LocalTime.now();
-        final long atLeastTime = now.minus(atLeast, unit).toNanoOfDay();
-        final long time = now.toNanoOfDay();
-        return faker.number().numberBetween(atLeastTime, time);
+        return fromNow(-(long) atLeast, 0, unit);
     }
 
     /**
@@ -103,10 +94,7 @@ public class Time extends AbstractProvider<BaseProviders> {
      * @return a past time from now.
      */
     public long past(int atMost, int minimum, ChronoUnit unit) {
-        final LocalTime now = LocalTime.now();
-        final long atMostTime = now.minus(atMost, unit).toNanoOfDay();
-        final long time = now.minus(minimum, unit).toNanoOfDay();
-        return faker.number().numberBetween(atMostTime, time);
+        return fromNow(-(long) atMost, -(long) minimum, unit);
     }
 
     /**
@@ -153,5 +141,12 @@ public class Time extends AbstractProvider<BaseProviders> {
      */
     public String between(LocalTime from, LocalTime to, String pattern) throws IllegalArgumentException {
         return LocalTime.ofNanoOfDay(between(from, to)).format(DateTimeFormatter.ofPattern(pattern));
+    }
+
+    private long fromNow(long from, long to, ChronoUnit unit) {
+        final long unitNanos = unit.getDuration().toNanos();
+        final long offset = faker.number().numberBetween(
+            Math.multiplyExact(from, unitNanos), Math.multiplyExact(to, unitNanos));
+        return LocalTime.now().plusNanos(offset).toNanoOfDay();
     }
 }

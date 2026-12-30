@@ -12,6 +12,7 @@ import java.time.temporal.TemporalAccessor;
 import java.util.regex.Pattern;
 
 import static java.util.concurrent.TimeUnit.DAYS;
+import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.MINUTES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -64,6 +65,22 @@ public class TimeTest {
         LocalTime now = LocalTime.now();
         long past = faker.time().past(100, ChronoUnit.SECONDS);
         assertThat(LocalTime.ofNanoOfDay(past)).isBefore(now);
+    }
+
+    // One of the two 22-23 hour windows always crosses midnight.
+    @RepeatedTest(100)
+    void futureAndPastStayInWindowAcrossMidnight() {
+        LocalTime now = LocalTime.now();
+
+        assertThat(hoursBetween(now, faker.time().future(23, 22, ChronoUnit.HOURS))).isBetween(22.0, 23.01);
+        assertThat(hoursBetween(now, faker.time().future(23, ChronoUnit.HOURS))).isBetween(0.0, 23.01);
+        assertThat(hoursBetween(now, faker.time().past(23, 22, ChronoUnit.HOURS))).isBetween(1.0, 2.01);
+        assertThat(hoursBetween(now, faker.time().past(23, ChronoUnit.HOURS))).isBetween(1.0, 24.0);
+    }
+
+    private static double hoursBetween(LocalTime from, long toNanoOfDay) {
+        long nanos = toNanoOfDay - from.toNanoOfDay();
+        return Math.floorMod(nanos, DAYS.toNanos(1)) / (double) HOURS.toNanos(1);
     }
 
     @Test
