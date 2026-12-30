@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static net.datafaker.TestStrings.lines;
@@ -95,6 +96,12 @@ class XmlTest {
                     <root attribute1="value1" attribute2="value2">
                         <child>value</child>
                     </root>""")),
+            of(Schema.of(
+                    compositeField("phone",
+                        new Field[]{field("lang", () -> "en"), field(null, () -> List.of("home", "work"))})),
+                lines("""
+                    <phone lang="en">home</phone>
+                    <phone lang="en">work</phone>""")),
             of(Schema.of(field("root", () -> "<> value\"")), "<root>&lt;&gt; value&quot;</root>")
         );
     }
@@ -388,43 +395,42 @@ class XmlTest {
     }
 
     @ParameterizedTest
-    @MethodSource("mapsMixedWithOtherValues")
-    void rejectsMapsMixedWithOtherValues(List<Object> values) {
+    @MethodSource("mixedOrUnsupportedLists")
+    void rejectsMixedOrUnsupportedLists(List<Object> values) {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
         Schema<Object, Object> schema = Schema.of(field("phone", () -> values));
 
         assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("XML tag <phone> must not mix maps with other values");
+            .hasMessage("XML tag <phone> must contain only fields, only maps or only plain values");
     }
 
-    private static Stream<List<Object>> mapsMixedWithOtherValues() {
+    private static Stream<List<Object>> mixedOrUnsupportedLists() {
         Map<String, String> map = Map.of("type", "home");
+        Field<Object, String> field = field("type", () -> "work");
         return Stream.of(
             List.of(map, "x"),
             List.of("x", map),
-            List.of(map, field("type", () -> "work")),
-            Arrays.asList(map, null));
+            List.of(map, field),
+            List.of("x", field),
+            List.of(field, "x"),
+            Arrays.asList(map, null),
+            Arrays.asList("x", null),
+            Collections.singletonList(null),
+            List.of(List.of("a", "b")),
+            List.of(new int[]{1, 2}),
+            List.of(Stream.of("a", "b")),
+            List.of(IntStream.of(1, 2)),
+            List.of(Schema.of(field)));
     }
 
     @Test
-    void rejectsCollectionOfNonFieldValues() {
+    void repeatsTagForEachPlainValueInList() {
         XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
-        Schema<Object, Object> schema = Schema.of(field("tags", () -> List.of("x", "y")));
+        Schema<Object, Object> schema = Schema.of(field("person", () -> Map.of("tag", List.of("x", 1, true))));
 
-        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("XML tag <tags> must contain only fields, but got: java.lang.String");
-    }
-
-    @Test
-    void rejectsCollectionWithNullElement() {
-        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
-        Schema<Object, Object> schema = Schema.of(field("tags", () -> Collections.singletonList(null)));
-
-        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("XML tag <tags> must contain only fields, but got: null");
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString(
+            "<person><tag>x</tag><tag>1</tag><tag>true</tag></person>");
     }
 
     private static Field<Object, Object> nestedField(String name, int depth, int width) {
