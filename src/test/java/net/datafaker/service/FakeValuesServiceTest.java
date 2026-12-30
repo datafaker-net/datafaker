@@ -21,6 +21,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.file.Files;
@@ -41,6 +44,7 @@ import static java.time.temporal.ChronoUnit.HOURS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
@@ -934,7 +938,10 @@ class FakeValuesServiceTest {
         "#{csv ',','\"','false','1','name','#{firstName}'}; \"John\""
     })
     void nestedExpressionUsesCurrentObject(String expression, String expected) {
-        assertThat(fakeValuesService.resolveExpression(expression, new DummyService(), faker, context)).isEqualTo(expected);
+        DummyService current = new DummyService();
+        for (int i = 0; i < 2; i++) { // the second call uses the cached resolver
+            assertThat(fakeValuesService.resolveExpression(expression, current, faker, context)).isEqualTo(expected);
+        }
     }
 
     @ParameterizedTest
@@ -1099,6 +1106,149 @@ class FakeValuesServiceTest {
         for (int i = 0; i < 1000; i++) {
             assertThat(direct.name().firstName()).isEqualTo(resolving.name().firstName());
             assertThat(direct.expression("#{name.first_name}")).isEqualTo(resolving.expression("#{name.first_name}"));
+        }
+    }
+
+    @Test
+    void sharedServiceDoesNotKeepLastFaker() {
+        FakeValuesService service = new FakeValuesService();
+        WeakReference<Faker> faker = useFaker(service);
+
+        collect(faker);
+        // the caches now hold cleared references
+        useFaker(service);
+    }
+
+    private static void collect(WeakReference<?> reference) {
+        assumeFalse(ManagementFactory.getRuntimeMXBean().getInputArguments().contains("-XX:+DisableExplicitGC"),
+            "System.gc() is disabled");
+        for (int i = 0; i < 10 && !reference.refersTo(null); i++) {
+            System.gc();
+        }
+        assertThat(reference.refersTo(null)).as("object is collected").isTrue();
+    }
+
+    private static WeakReference<Faker> useFaker(FakeValuesService service) {
+        Faker faker = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        // the provider call fills the alias check, the expressions fill the resolver cache with
+        // a SafeFetchResolver, MethodAndCoercedArgsResolvers on root's Name and on root, and FormatResolvers
+        assertThat(faker.name().firstName()).isNotEmpty();
+        assertThat(faker.expression("#{name.first_name}")).isNotEmpty();
+        assertThat(faker.expression("#{Name.firstName}")).isNotEmpty();
+        assertThat(faker.expression("#{regexify '[a-z]'}")).matches("[a-z]");
+        assertThat(faker.expression("#{json 'a','b'}")).isEqualTo("{\"a\": \"b\"}");
+        assertThat(faker.expression("#{jsona '-1','a','b'}")).isEqualTo("{\"a\": \"b\"}");
+        assertThat(faker.expression("#{csv '1','a','b'}")).isNotEmpty();
+        return new WeakReference<>(faker);
+    }
+
+    @Test
+    void sharedServiceRechecksAliasForAnotherFaker() {
+        FakeValuesService service = new FakeValuesService();
+        Faker first = new Faker(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        assertThat(first.expression("#{name.first_name}")).isNotEmpty();
+
+        // reusing the check of the first faker would skip the methods of ConstantName
+        Faker second = new NameFaker<>(service, ConstantName.class, ConstantName::new);
+        assertThat(second.expression("#{name.first_name}")).isIn("Female", "Male");
+        // otherwise the check could be redone because first was collected, not because second is another faker
+        Reference.reachabilityFence(first);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"#{FreshProvider.value}", "#{FreshProvider.echo 'ok'}"})
+    void rebuildsCachedResolverOfCollectedProvider(String expression) {
+        FreshProviderFaker faker = new FreshProviderFaker();
+        assertThat(faker.expression(expression)).isEqualTo("ok");
+        int calls = faker.calls;
+
+        collect(faker.last);
+        assertThat(faker.expression(expression)).isEqualTo("ok");
+        assertThat(faker.calls).isGreaterThan(calls);
+    }
+
+    public static class FreshProvider extends AbstractProvider<BaseProviders> {
+        FreshProvider(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String value() {
+            return "ok";
+        }
+
+        public String echo(String value) {
+            return value;
+        }
+    }
+
+    public static class FreshProviderFaker extends BaseFaker {
+        private int calls;
+        private WeakReference<FreshProvider> last;
+
+        public FreshProvider freshProvider() {
+            calls++;
+            FreshProvider provider = new FreshProvider(this);
+            last = new WeakReference<>(provider);
+            return provider;
+        }
+    }
+
+    @Test
+    void doesNotCacheResolverOfTemporaryObject() {
+        TempFaker faker = new TempFaker(new FakeValuesService());
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("1");
+        // a cached resolver would return 1 until GC
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("2");
+    }
+
+    @Test
+    void uncacheableResultKeepsEntryOfAnotherFaker() {
+        FakeValuesService service = new FakeValuesService();
+        TempProviderFaker first = new TempProviderFaker(service);
+        TempFaker second = new TempFaker(service);
+        assertThat(first.expression("#{temp.length}")).isEqualTo("5");
+        int calls = first.calls;
+
+        // the String from temp() is not cached
+        assertThat(second.expression("#{temp.length}")).isEqualTo("1");
+        assertThat(first.expression("#{temp.length}")).isEqualTo("5");
+        // temp() is called again only when the entry is gone
+        assertThat(first.calls).isEqualTo(calls);
+    }
+
+    public static class TempProvider extends AbstractProvider<BaseProviders> {
+        TempProvider(BaseProviders faker) {
+            super(faker);
+        }
+
+        public String length() {
+            return "5";
+        }
+    }
+
+    public static class TempProviderFaker extends BaseFaker {
+        private final TempProvider provider = new TempProvider(this);
+        private int calls;
+
+        TempProviderFaker(FakeValuesService service) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        }
+
+        public TempProvider temp() {
+            calls++;
+            return provider;
+        }
+    }
+
+    public static class TempFaker extends BaseFaker {
+        private int calls;
+
+        TempFaker(FakeValuesService service) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
+        }
+
+        public String temp() {
+            return "a".repeat(++calls);
         }
     }
 
@@ -1316,6 +1466,12 @@ class FakeValuesServiceTest {
 
         NameFaker(Random random, Class<N> type, Function<BaseProviders, N> constructor) {
             super(random);
+            this.type = type;
+            this.constructor = constructor;
+        }
+
+        NameFaker(FakeValuesService service, Class<N> type, Function<BaseProviders, N> constructor) {
+            super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
             this.type = type;
             this.constructor = constructor;
         }
