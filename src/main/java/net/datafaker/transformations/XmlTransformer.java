@@ -1,7 +1,9 @@
 package net.datafaker.transformations;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
@@ -119,6 +121,9 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
 
         Object xmlNodeValue = valueOrNull(input, field);
+        if (xmlNodeValue instanceof Map<?, ?> map) {
+            xmlNodeValue = toFields(map);
+        }
         if (xmlNodeValue instanceof Collection<?> children) {
             if (children.isEmpty()) {
                 applyValue(sb, tag, null);
@@ -140,6 +145,17 @@ public class XmlTransformer<IN> implements Transformer<IN, CharSequence> {
         } else {
             applyValue(sb, tag, xmlNodeValue == null ? null : xmlNodeValue.toString());
         }
+    }
+
+    private static List<Field<?, ?>> toFields(Map<?, ?> map) {
+        List<Field<?, ?>> fields = new ArrayList<>(map.size());
+        map.forEach((key, value) -> {
+            if (!(key instanceof String name)) {
+                throw new IllegalArgumentException("XML map key must be a string, but got: " + key);
+            }
+            fields.add(Field.field(name, () -> value));
+        });
+        return fields;
     }
 
     /**
