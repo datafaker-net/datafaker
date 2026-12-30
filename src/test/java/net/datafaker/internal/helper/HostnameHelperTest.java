@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
  * Tests for HostnameHelper RFC 1123 LDH compliance.
  */
 class HostnameHelperTest {
+    private static final int MAX_LABEL_LENGTH = 63;
     private static final Pattern RFC_1123_LABEL_PATTERN = Pattern.compile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$");
     private static final Pattern RFC_1123_HOSTNAME_PATTERN = Pattern.compile("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$");
 
@@ -58,7 +59,7 @@ class HostnameHelperTest {
     void testToAsciiHostnameLabelMaxLength() {
         String longInput = "a".repeat(100);
         String result = HostnameHelper.toAsciiHostnameLabel(longInput, Locale.ROOT);
-        assertThat(result).hasSizeLessThanOrEqualTo(63);
+        assertThat(result).hasSizeLessThanOrEqualTo(MAX_LABEL_LENGTH);
         assertThat(result).matches(RFC_1123_LABEL_PATTERN);
     }
 
@@ -133,12 +134,13 @@ class HostnameHelperTest {
 
     @Test
     void testToAsciiHostnameTooLongKeepsTld() {
-        String longHostname = "a".repeat(63) + "." + "b".repeat(63) + "."
-            + "c".repeat(63) + "." + "d".repeat(63) + ".com";
-        String expected = "b".repeat(63) + "." + "c".repeat(63) + "."
-            + "d".repeat(63) + ".com";
+        String a = "a".repeat(MAX_LABEL_LENGTH);
+        String b = "b".repeat(MAX_LABEL_LENGTH);
+        String c = "c".repeat(MAX_LABEL_LENGTH);
+        String d = "d".repeat(MAX_LABEL_LENGTH);
+        String longHostname = String.join(".", a, b, c, d, "com");
         assertThat(HostnameHelper.toAsciiHostname(longHostname, Locale.ROOT))
-            .isEqualTo(expected);
+            .isEqualTo(String.join(".", b, c, d, "com"));
     }
 
     @Test
