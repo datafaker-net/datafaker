@@ -49,36 +49,46 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
 
     @Override
     public Object apply(Object input, Schema<Object, ?> schema) {
-        Class<?> clazz;
-        Object result = null;
-        if (input instanceof Class<?> inputClass) {
-            clazz = inputClass;
-        } else {
-            clazz = input.getClass();
-            result = input;
-        }
+        Class<?> clazz = input instanceof Class<?> inputClass ? inputClass : input.getClass();
+        Object target = input == clazz ? newInstance(clazz) : input;
+        return fill(clazz, target, target, schema);
+    }
 
+    // null if the object can only be filled by its constructor
+    @Nullable
+    private static Object newInstance(Class<?> clazz) {
+        ConstructionPlan plan = PLANS.get(clazz);
+        if (plan.declaredFields() == null) {
+            return null;
+        }
+        try {
+            return plan.constructor().newInstance();
+        } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private Object fill(Class<?> clazz, @Nullable Object target, @Nullable Object input, Schema<Object, ?> schema) {
         ConstructionPlan plan = PLANS.get(clazz);
         Map<String, Field> declaredFields = plan.declaredFields();
         if (declaredFields == null) {
-            return getObject(schema, result, plan.constructor());
+            return getObject(schema, input, plan.constructor());
         }
-        if (result == null) {
-            try {
-                result = plan.constructor().newInstance();
-            } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        setFields(result, declaredFields, schema);
-        return result;
+        setFields(target, input, declaredFields, schema);
+        return target;
+    }
+
+    @Nullable
+    private Object valueOf(net.datafaker.transformations.Field<Object, ?> field, @Nullable Object input, Class<?> type) {
+        Schema<Object, ?> nested = field.asSchema();
+        return nested == null ? field.transform(input) : fill(type, newInstance(type), input, nested);
     }
 
     private static Map<String, Field> declaredFields(Class<?> type) {
         return Stream.of(type.getDeclaredFields()).collect(Collectors.toMap(Field::getName, Function.identity()));
     }
 
-    private static void setFields(Object target, Map<String, Field> declaredFields, Schema<Object, ?> schema) {
+    private void setFields(Object target, @Nullable Object input, Map<String, Field> declaredFields, Schema<Object, ?> schema) {
         for (net.datafaker.transformations.Field<Object, ?> field : schema.getFields()) {
             Field declaredField = declaredFields.get(field.getName());
             if (declaredField == null) {
@@ -89,7 +99,8 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         }
         for (net.datafaker.transformations.Field<Object, ?> field : schema.getFields()) {
             try {
-                declaredFields.get(field.getName()).set(target, field.transform(target));
+                Field declaredField = declaredFields.get(field.getName());
+                declaredField.set(target, valueOf(field, input, declaredField.getType()));
             } catch (IllegalAccessException e) {
                 throw new RuntimeException("Failed to transform field " + field, e);
             }
@@ -153,9 +164,14 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
 
     private Object getObject(Schema<Object, ?> schema, Object result, Constructor<?> recordConstructor) {
         final net.datafaker.transformations.Field<Object, ?>[] fields = schema.getFields();
+        final Class<?>[] types = recordConstructor.getParameterTypes();
+        if (fields.length != types.length) {
+            throw new IllegalArgumentException("%s expects %s fields, but schema has %s"
+                .formatted(recordConstructor.getDeclaringClass().getName(), types.length, fields.length));
+        }
         final @Nullable Object[] values = new Object[fields.length];
         for (int i = 0; i < fields.length; i++) {
-            values[i] = fields[i].transform(result);
+            values[i] = valueOf(fields[i], result, types[i]);
         }
 
         try {

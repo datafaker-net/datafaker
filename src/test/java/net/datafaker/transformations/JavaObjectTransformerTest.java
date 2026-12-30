@@ -3,6 +3,8 @@ package net.datafaker.transformations;
 import net.datafaker.Faker;
 import net.datafaker.sequence.FakeSequence;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.geom.Point2D;
 import java.lang.reflect.InaccessibleObjectException;
@@ -14,6 +16,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static net.datafaker.transformations.Field.compositeField;
 import static net.datafaker.transformations.Field.field;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,6 +46,15 @@ public class JavaObjectTransformerTest {
     public record Client(String firstName, String lastName, String phoneNumber, Instant registrationDate, int id) { }
 
     public record User(String firstName, String lastName) { }
+
+    public record AccountRecord(User owner) { }
+
+    public record ContactRecord(Contact contact) { }
+
+    public static class Account {
+        private User owner;
+        private Contact contact;
+    }
 
     private final Faker faker = new Faker();
 
@@ -270,6 +282,40 @@ public class JavaObjectTransformerTest {
         assertThat(point.x).isEqualTo(42.0);
     }
 
+    @ParameterizedTest
+    @ValueSource(classes = {AccountRecord.class, Account.class})
+    void fillsNestedObjects(Class<?> type) {
+        Schema<Object, ?> schema = Schema.of(compositeField("owner", new Field[]{
+            field("firstName", () -> "Alice"),
+            field("lastName", () -> "Smith")}));
+
+        assertThat(new JavaObjectTransformer().apply(type, schema))
+            .extracting("owner")
+            .isEqualTo(new User("Alice", "Smith"));
+    }
+
+    @Test
+    void nestedFunctionsGetOuterObject() {
+        Account account = new Account();
+        account.owner = new User("Alice", "Smith");
+        Schema<Object, ?> schema = Schema.of(compositeField("contact", new Field[]{
+            field("firstName", (Object input) -> ((Account) input).owner.firstName())}));
+
+        new JavaObjectTransformer().apply(account, schema);
+
+        assertThat(account.contact.firstName).isEqualTo("Alice");
+    }
+
+    @Test
+    void nestedFunctionsNeedOuterObject() {
+        Schema<Object, ?> schema = Schema.of(compositeField("contact", new Field[]{
+            field("firstName", (Object input) -> input.toString())}));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(ContactRecord.class, schema))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessage("Input could be null only if suppliers are defined");
+    }
+
     @Test
     void unknownFieldNameIsReported() {
         Schema<Object, ?> schema = Schema.of(field("firstNam", () -> faker.name().firstName()));
@@ -277,6 +323,17 @@ public class JavaObjectTransformerTest {
         assertThatThrownBy(() -> new JavaObjectTransformer().apply(Person.class, schema))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Field 'firstNam' not found in class " + Person.class.getName());
+    }
+
+    @Test
+    void extraNestedFieldIsReported() {
+        Schema<Object, ?> schema = Schema.of(
+            field("owner", () -> new User("Alice", "Smith")),
+            compositeField("extra", new Field[]{field("name", () -> "x")}));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(AccountRecord.class, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(AccountRecord.class.getName() + " expects 1 fields, but schema has 2");
     }
 
     @Test
