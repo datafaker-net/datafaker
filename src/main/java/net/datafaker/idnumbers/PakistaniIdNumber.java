@@ -16,7 +16,8 @@ import static net.datafaker.providers.base.PersonIdNumber.Gender.MALE;
  * <p>
  * A CNIC number has 13 digits, written as {@code 12345-1234567-1}. The first five digits give the area where the
  * cardholder is registered, the middle seven are random, and the last digit is odd for men and even for women.
- * The first digit is the province or region, from 1 to 8, where 8 is Azad Jammu and Kashmir.
+ * The first digit is the province or region, from 1 to 8, where 8 is Azad Jammu and Kashmir. Only that digit is
+ * checked: digits 2 to 5 are random, so a generated number can have an area code that is not in use.
  * <p>
  * <b>References:</b>
  * <a href="https://tribune.com.pk/story/1403682/theres-cnic-number-know/">meaning of the digits</a>,

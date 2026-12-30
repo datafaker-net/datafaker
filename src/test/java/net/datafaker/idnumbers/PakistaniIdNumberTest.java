@@ -48,6 +48,18 @@ class PakistaniIdNumberTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"PK", "PAK"})
+    void idNumberProviderUsesCnicForPakistaniLocales(String country) {
+        Faker pkFaker = new Faker(new Locale("en", country));
+        assertThat(pkFaker.idNumber().valid()).matches(IdNumberPatterns.PAKISTANI).satisfies(
+            cnic -> assertThat(PakistaniIdNumber.isValid(cnic)).isTrue());
+        assertThat(pkFaker.idNumber().invalid()).matches(IdNumberPatterns.PAKISTANI).satisfies(
+            cnic -> assertThat(PakistaniIdNumber.isValid(cnic)).isFalse());
+        assertThat(pkFaker.idNumber().valid(new IdNumberRequest(20, 30, GenderRequest.ANY)).idNumber())
+            .matches(IdNumberPatterns.PAKISTANI);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"34201-0891231-8", "42201-0397640-8", "34201-0891231-0", "82101-0891231-7"})
     void acceptsValidNumbers(String cnic) {
         assertThat(PakistaniIdNumber.isValid(cnic)).isTrue();
