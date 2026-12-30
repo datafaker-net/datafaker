@@ -1,6 +1,7 @@
 package net.datafaker.transformations;
 
 import java.lang.reflect.Array;
+import java.time.LocalTime;
 import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -149,8 +150,9 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static String scalar(@Nullable Object value) {
         String text = String.valueOf(value);
-        if (value == null || value instanceof Number || value instanceof Boolean || value instanceof TemporalAccessor
-            || isPlainString(text)) {
+        // YAML 1.1 has no type for a time, it reads 10:15 as the base 60 number 615
+        final boolean isDate = value instanceof TemporalAccessor && !(value instanceof LocalTime);
+        if (value == null || value instanceof Number || value instanceof Boolean || isDate || isPlainString(text)) {
             return text;
         }
         return quote(text);

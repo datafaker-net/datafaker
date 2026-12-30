@@ -15,6 +15,7 @@ import org.yaml.snakeyaml.Yaml;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -225,13 +226,24 @@ class YamlTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"01234", "2026-12-26", "no", "null", "", "#876F4F", "a #b", "Banjo-Kazooie: Nuts & Bolts",
-        "ends with:", "- a", "%a", "\"quoted\"", "C:\\a: \"b\"", "two\nlines", "a\u2028b", "\u0007", " a ", "plain text", "http://localhost"})
+        "ends with:", "- a", "%a", "\"quoted\"", "C:\\a: \"b\"", "two\nlines", "a\u2028b", "\u0007", " a ", "plain text", "http://localhost",
+        "10:15", "10:15:30", "-1:30", "10:15:30.5", "08:30"})
     void stringsAreReadBackAsTheSameString(String value) {
         String yaml = new YamlTransformer<>().generate(Schema.of(field("key", () -> value), field("list", () -> List.of(value))), 1);
 
         Map<String, Object> result = new Yaml().load(yaml);
 
         assertThat(result).isEqualTo(Map.of("key", value, "list", List.of(value)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10:15", "10:15:30", "10:15:30.500", "08:30", "00:00"})
+    void timesAreReadBackAsTheSameText(LocalTime value) {
+        String yaml = new YamlTransformer<>().generate(Schema.of(field("key", () -> value), field("list", () -> List.of(value))), 1);
+
+        Map<String, Object> result = new Yaml().load(yaml);
+
+        assertThat(result).isEqualTo(Map.of("key", value.toString(), "list", List.of(value.toString())));
     }
 
     @Test
