@@ -139,10 +139,25 @@ public class Unique extends AbstractProvider<BaseProviders> {
      * @since 3.1.0
      */
     public <T> Supplier<T> of(Supplier<T> generator, int maxRetries) {
+        return of(generator, List.of(), maxRetries);
+    }
+
+    /**
+     * Combines {@link #of(Supplier, Collection)} and {@link #of(Supplier, int)}.
+     *
+     * @param generator  generates the values
+     * @param excluded   the values that must not be returned
+     * @param maxRetries the maximum number of tries per value
+     * @param <T>        the type of the values
+     * @return a supplier of unique values
+     * @throws IllegalArgumentException if {@code maxRetries} is not positive
+     * @since 3.1.0
+     */
+    public <T> Supplier<T> of(Supplier<T> generator, Collection<T> excluded, int maxRetries) {
         if (maxRetries <= 0) {
             throw new IllegalArgumentException("maxRetries must be positive: " + maxRetries);
         }
-        return uniqueSupplier(generator, List.of(), maxRetries);
+        return uniqueSupplier(generator, excluded, maxRetries);
     }
 
     // maxRetries 0: grows with the number of returned values

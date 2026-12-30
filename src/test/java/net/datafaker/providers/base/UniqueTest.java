@@ -338,6 +338,17 @@ class UniqueTest {
         assertThat(calls).hasValue(6);
     }
 
+    @Test
+    void combinesExcludedValuesAndMaxRetries() {
+        AtomicInteger counter = new AtomicInteger();
+        Supplier<Integer> unique = faker.unique().of(() -> counter.getAndIncrement() % 2, List.of(0), 5);
+
+        assertThat(unique.get()).isEqualTo(1);
+        assertThatThrownBy(unique::get)
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessage("No new value after 5 retries, unique values generated: 1");
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void rejectsNonPositiveMaxRetries(int maxRetries) {
