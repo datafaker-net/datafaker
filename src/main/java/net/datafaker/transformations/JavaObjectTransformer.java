@@ -22,11 +22,12 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         @Override
         protected ConstructionPlan computeValue(Class<?> type) {
             if (type.isRecord()) {
-                Class<?>[] componentTypes = Arrays.stream(type.getRecordComponents())
+                RecordComponent[] components = type.getRecordComponents();
+                Class<?>[] componentTypes = Arrays.stream(components)
                     .map(RecordComponent::getType)
                     .toArray(Class<?>[]::new);
                 try {
-                    return new ConstructionPlan(type.getDeclaredConstructor(componentTypes), null);
+                    return new ConstructionPlan(type.getDeclaredConstructor(componentTypes), null, components);
                 } catch (NoSuchMethodException e) {
                     throw new RuntimeException("Failed to initialize class " + type.getName(), e);
                 }
@@ -35,13 +36,13 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
             Constructor<?>[] constructors = type.getConstructors();
             for (Constructor<?> constructor : constructors) {
                 if (constructor.getParameterCount() == 0) {
-                    return new ConstructionPlan(constructor, declaredFields(type));
+                    return new ConstructionPlan(constructor, declaredFields(type), null);
                 }
             }
             if (constructors.length == 0) {
                 throw new RuntimeException("Failed to initialize class " + type.getName() + ", no appropriate public constructor found");
             }
-            return new ConstructionPlan(constructors[0], null);
+            return new ConstructionPlan(constructors[0], null, null);
         }
     };
 
@@ -72,7 +73,7 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         ConstructionPlan plan = PLANS.get(clazz);
         Map<String, Field> declaredFields = plan.declaredFields();
         if (declaredFields == null) {
-            return getObject(schema, input, plan.constructor());
+            return getObject(schema, input, plan);
         }
         setFields(target, input, declaredFields, schema);
         return target;
@@ -162,7 +163,8 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         throw new UnsupportedOperationException();
     }
 
-    private Object getObject(Schema<Object, ?> schema, Object result, Constructor<?> recordConstructor) {
+    private Object getObject(Schema<Object, ?> schema, Object result, ConstructionPlan plan) {
+        final Constructor<?> recordConstructor = plan.constructor();
         final net.datafaker.transformations.Field<Object, ?>[] fields = schema.getFields();
         final Class<?>[] types = recordConstructor.getParameterTypes();
         if (fields.length != types.length) {
@@ -171,7 +173,11 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         }
         final @Nullable Object[] values = new Object[fields.length];
         for (int i = 0; i < fields.length; i++) {
-            values[i] = valueOf(fields[i], result, types[i]);
+            // only records keep the names of their constructor parameters
+            var field = plan.components() == null
+                ? fields[i]
+                : findField(fields, plan.components()[i].getName(), recordConstructor.getDeclaringClass());
+            values[i] = valueOf(field, result, types[i]);
         }
 
         try {
@@ -181,7 +187,18 @@ public class JavaObjectTransformer implements Transformer<Object, Object> {
         }
     }
 
+    private static net.datafaker.transformations.Field<Object, ?> findField(
+        net.datafaker.transformations.Field<Object, ?>[] fields, String name, Class<?> type) {
+        for (net.datafaker.transformations.Field<Object, ?> field : fields) {
+            if (name.equals(field.getName())) {
+                return field;
+            }
+        }
+        throw new IllegalArgumentException("Schema has no field '%s' of %s".formatted(name, type.getName()));
+    }
+
     private record ConstructionPlan(Constructor<?> constructor,
-                                    @Nullable Map<String, Field> declaredFields) {
+                                    @Nullable Map<String, Field> declaredFields,
+                                    RecordComponent @Nullable [] components) {
     }
 }

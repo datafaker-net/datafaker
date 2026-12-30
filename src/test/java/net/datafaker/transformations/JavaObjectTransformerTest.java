@@ -185,8 +185,8 @@ public class JavaObjectTransformerTest {
     void batchTransformsRecordsFromFiniteFakeStream() {
         JavaObjectTransformer transformer = new JavaObjectTransformer();
         Schema<Object, ?> schema = Schema.of(
-            field("firstName", () -> "Alice"),
-            field("lastName", () -> "Smith"));
+            field("lastName", () -> "Smith"),
+            field("firstName", () -> "Alice"));
         FakeSequence<Object> input = faker.<Object>stream(() -> new User("OLD_FIRST", "OLD_LAST"))
             .len(2)
             .build();
@@ -323,6 +323,17 @@ public class JavaObjectTransformerTest {
         assertThatThrownBy(() -> new JavaObjectTransformer().apply(Person.class, schema))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Field 'firstNam' not found in class " + Person.class.getName());
+    }
+
+    @Test
+    void missingRecordFieldIsReported() {
+        Schema<Object, ?> schema = Schema.of(
+            field("firstName", () -> "Alice"),
+            field("lastNam", () -> "Smith"));
+
+        assertThatThrownBy(() -> new JavaObjectTransformer().apply(User.class, schema))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Schema has no field 'lastName' of " + User.class.getName());
     }
 
     @Test
