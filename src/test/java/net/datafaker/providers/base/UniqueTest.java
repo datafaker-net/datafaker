@@ -237,6 +237,18 @@ class UniqueTest {
     }
 
     @Test
+    void doesNotReturnExcludedValues() {
+        AtomicInteger counter = new AtomicInteger();
+        Supplier<String> unique = faker.unique().of(() -> String.valueOf(counter.getAndIncrement() % 4), List.of("0", "2", "2"));
+
+        assertThat(unique.get()).isEqualTo("1");
+        assertThat(unique.get()).isEqualTo("3");
+        assertThatThrownBy(unique::get)
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessage("No new value after 10000 retries, unique values generated: 2");
+    }
+
+    @Test
     void givesUpAfterMaxRetries() {
         AtomicInteger calls = new AtomicInteger();
         Supplier<String> unique = faker.unique().of(() -> {
