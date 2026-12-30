@@ -73,17 +73,18 @@ public class Unique extends AbstractProvider<BaseProviders> {
     /**
      * Returns a supplier that never returns the same value twice.
      * <p>
-     * Only a 64-bit hash of each value is kept. The supplier is thread-safe if {@code generator} is.
+     * Values are compared with {@code equals()} and kept in memory, so they must not be changed afterwards.
+     * The supplier is thread-safe if {@code generator} is.
      * <p>
      * The supplier throws {@link NoSuchElementException} if it can't find a new value. This can be slow, because the
-     * number of retries grows with the number of returned values. It throws {@link IllegalStateException} after about
-     * 537 million values.
+     * number of retries grows with the number of returned values.
      *
      * @param generator generates the values
+     * @param <T>       the type of the values
      * @return a supplier of unique values
      * @since 3.1.0
      */
-    public Supplier<String> of(Supplier<String> generator) {
+    public <T> Supplier<T> of(Supplier<T> generator) {
         return of(generator, List.of());
     }
 
@@ -94,10 +95,11 @@ public class Unique extends AbstractProvider<BaseProviders> {
      *
      * @param generator generates the values
      * @param excluded  the values that must not be returned
+     * @param <T>       the type of the values
      * @return a supplier of unique values
      * @since 3.1.0
      */
-    public Supplier<String> of(Supplier<String> generator, Collection<String> excluded) {
+    public <T> Supplier<T> of(Supplier<T> generator, Collection<T> excluded) {
         return uniqueSupplier(generator, excluded, 0);
     }
 
@@ -108,11 +110,12 @@ public class Unique extends AbstractProvider<BaseProviders> {
      *
      * @param generator  generates the values
      * @param maxRetries the maximum number of tries per value
+     * @param <T>        the type of the values
      * @return a supplier of unique values
      * @throws IllegalArgumentException if {@code maxRetries} is not positive
      * @since 3.1.0
      */
-    public Supplier<String> of(Supplier<String> generator, int maxRetries) {
+    public <T> Supplier<T> of(Supplier<T> generator, int maxRetries) {
         if (maxRetries <= 0) {
             throw new IllegalArgumentException("maxRetries must be positive: " + maxRetries);
         }
@@ -120,15 +123,14 @@ public class Unique extends AbstractProvider<BaseProviders> {
     }
 
     // maxRetries 0: grows with the number of returned values
-    private static Supplier<String> uniqueSupplier(Supplier<String> generator, Collection<String> excluded, int maxRetries) {
-        HashSet64 seen = new HashSet64();
-        excluded.forEach(value -> seen.add(hash(value)));
+    private static <T> Supplier<T> uniqueSupplier(Supplier<T> generator, Collection<T> excluded, int maxRetries) {
+        Set<T> seen = Collections.synchronizedSet(new HashSet<>(excluded));
         final int excludedCount = seen.size();
         return () -> {
             final long retries = maxRetries > 0 ? maxRetries : Math.max(MIN_RETRIES, 10L * (seen.size() + 1));
             for (long i = 0; i < retries; i++) {
-                final String value = generator.get();
-                if (seen.add(hash(value))) {
+                final T value = generator.get();
+                if (seen.add(value)) {
                     return value;
                 }
             }
@@ -136,16 +138,6 @@ public class Unique extends AbstractProvider<BaseProviders> {
                 retries,
                 seen.size() - excludedCount));
         };
-    }
-
-    /** 64-bit FNV-1a. */
-    private static long hash(String value) {
-        long hash = 0xcbf29ce484222325L;
-        final int length = value.length();
-        for (int i = 0; i < length; i++) {
-            hash = (hash ^ value.charAt(i)) * 0x100000001b3L;
-        }
-        return hash;
     }
 
     private List<String> fetchValues(String key) {
@@ -171,52 +163,5 @@ public class Unique extends AbstractProvider<BaseProviders> {
     private NoSuchElementException noValuesFoundException(String key) {
         return new NoSuchElementException("No values found for key %s".formatted(
             key));
-    }
-
-    /** Open addressing set of hashes, at most half full. */
-    static final class HashSet64 {
-        private long[] table = new long[16]; // 0 is an empty slot
-        private int size;
-
-        synchronized int size() {
-            return size;
-        }
-
-        synchronized boolean add(long hash) {
-            long stored = hash == 0 ? 1 : hash; // 0 means empty; a collision only skips a value
-            int slot = findSlot(table, stored);
-            if (table[slot] == stored) {
-                return false;
-            }
-            if (size == table.length / 2) {
-                grow();
-                slot = findSlot(table, stored);
-            }
-            table[slot] = stored;
-            size++;
-            return true;
-        }
-
-        private void grow() {
-            if (table.length == 1 << 30) {
-                throw new IllegalStateException("Too many unique values: " + size);
-            }
-            long[] bigger = new long[table.length * 2];
-            for (long hash : table) {
-                if (hash != 0) {
-                    bigger[findSlot(bigger, hash)] = hash;
-                }
-            }
-            table = bigger;
-        }
-
-        private static int findSlot(long[] table, long hash) {
-            int mask = table.length - 1;
-            int slot = Long.hashCode(hash) & mask;
-            while (table[slot] != 0 && table[slot] != hash) {
-                slot = (slot + 1) & mask;
-            }
-            return slot;
-        }
     }
 }

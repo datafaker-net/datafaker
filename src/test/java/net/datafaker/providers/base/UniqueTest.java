@@ -27,6 +27,8 @@ import static org.mockito.Mockito.*;
 
 class UniqueTest {
 
+    private static final int THREADS = 5;
+
     private BaseFaker faker = new BaseFaker(new Locale("test"));
 
     private static final List<String> defaultValues = List.of(
@@ -99,20 +101,33 @@ class UniqueTest {
         faker = new BaseFaker(Locale.ENGLISH);
         faker.addPath(Locale.ENGLISH, file);
 
-        // the number of values must be a multiple of the number of threads, otherwise the last ones wait forever
-        int threads = 5;
-        CyclicBarrier sameMoment = new CyclicBarrier(threads);
-        Queue<String> taken = new ConcurrentLinkedQueue<>();
+        assertThat(takeConcurrently(() -> faker.unique().fetchFromYaml("unique.many"), values.size()))
+            .hasSameSizeAs(values)
+            .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void concurrentThreadsTakeDifferentGeneratedValues() throws Exception {
+        AtomicInteger counter = new AtomicInteger();
+        // every value is generated several times in a row, once per thread
+        Supplier<Integer> unique = faker.unique().of(() -> counter.getAndIncrement() / THREADS);
+
+        assertThat(takeConcurrently(unique, 1000)).hasSize(1000).doesNotHaveDuplicates();
+    }
+
+    // count must be a multiple of the number of threads, otherwise the last ones wait forever
+    private static <T> Queue<T> takeConcurrently(Supplier<T> supplier, int count) throws InterruptedException {
+        CyclicBarrier sameMoment = new CyclicBarrier(THREADS);
+        Queue<T> taken = new ConcurrentLinkedQueue<>();
         Callable<Boolean> takeOne = () -> {
             sameMoment.await();
-            return taken.add(faker.unique().fetchFromYaml("unique.many"));
+            return taken.add(supplier.get());
         };
 
-        ExecutorService executor = Executors.newFixedThreadPool(threads);
-        executor.invokeAll(Collections.nCopies(values.size(), takeOne));
+        ExecutorService executor = Executors.newFixedThreadPool(THREADS);
+        executor.invokeAll(Collections.nCopies(count, takeOne));
         executor.shutdown();
-
-        assertThat(taken).hasSize(values.size()).doesNotHaveDuplicates();
+        return taken;
     }
 
     @Test
@@ -189,6 +204,25 @@ class UniqueTest {
     }
 
     @Test
+    void failsWhenExpressionsGiveNoNewValues(@TempDir Path tempDir) throws IOException {
+        Path file = Files.writeString(tempDir.resolve("custom.yml"), """
+            en:
+              faker:
+                unique:
+                  expressions: ["#{options.option 'a','b'}"]
+            """);
+        faker = new BaseFaker(Locale.ENGLISH);
+        faker.addPath(Locale.ENGLISH, file);
+        String key = "unique.expressions";
+
+        assertThat(List.of(faker.unique().fetchFromYaml(key), faker.unique().fetchFromYaml(key)))
+            .containsExactlyInAnyOrder("a", "b");
+        assertThatThrownBy(() -> faker.unique().fetchFromYaml(key))
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessage("No new value after 10000 retries, unique values generated: 2");
+    }
+
+    @Test
     void skipsRepeatedValuesOfGenerator() {
         AtomicInteger counter = new AtomicInteger();
         Supplier<String> unique = faker.unique().of(() -> String.valueOf(counter.getAndIncrement() / 2));
@@ -212,21 +246,6 @@ class UniqueTest {
     }
 
     @Test
-    void addWaitsForOtherThread() throws Exception {
-        Unique.HashSet64 seen = new Unique.HashSet64();
-        Thread other = new Thread(() -> seen.add(1));
-
-        synchronized (seen) {
-            other.start();
-            other.join(200);
-            assertThat(other.isAlive()).isTrue();
-        }
-        other.join();
-
-        assertThat(seen.size()).isEqualTo(1);
-    }
-
-    @Test
     void failsWhenGeneratorHasNoNewValues() {
         Supplier<String> unique = faker.unique().of(() -> "same");
 
@@ -246,6 +265,21 @@ class UniqueTest {
         assertThatThrownBy(unique::get)
             .isInstanceOf(NoSuchElementException.class)
             .hasMessage("No new value after 10000 retries, unique values generated: 2");
+    }
+
+    @Test
+    void comparesObjectsWithEquals() {
+        record Person(int id) {
+            @Override
+            public String toString() {
+                return "same text";
+            }
+        }
+        AtomicInteger counter = new AtomicInteger();
+        Supplier<Person> unique = faker.unique().of(() -> new Person(counter.getAndIncrement() / 2));
+
+        assertThat(unique.get()).isEqualTo(new Person(0));
+        assertThat(unique.get()).isEqualTo(new Person(1));
     }
 
     @Test
