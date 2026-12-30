@@ -112,26 +112,24 @@ public class HostnameHelper {
         }
 
         String[] labels = input.split("\\.", -1);
-        int length = labels.length - 1;
+        StringBuilder result = new StringBuilder();
         for (int i = 0; i < labels.length; i++) {
-            labels[i] = toAsciiHostnameLabel(labels[i], locale);
-            length += labels[i].length();
+            if (i > 0) {
+                result.append('.');
+            }
+            result.append(toAsciiHostnameLabel(labels[i], locale));
         }
 
         // Drop leftmost labels until it fits, so the TLD stays whole.
+        String hostname = result.toString();
         int start = 0;
-        while (length > MAX_HOSTNAME_LENGTH && start < labels.length - 1) {
-            length -= labels[start].length() + 1;
-            start++;
-        }
-
-        StringBuilder result = new StringBuilder(length);
-        for (int i = start; i < labels.length; i++) {
-            if (i > start) {
-                result.append('.');
+        while (hostname.length() - start > MAX_HOSTNAME_LENGTH) {
+            int dot = hostname.indexOf('.', start);
+            if (dot < 0) {
+                break;
             }
-            result.append(labels[i]);
+            start = dot + 1;
         }
-        return result.toString();
+        return hostname.substring(start);
     }
 }
