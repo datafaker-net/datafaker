@@ -17,7 +17,7 @@ public class Unique extends AbstractProvider<BaseProviders> {
 
     private static final int MIN_RETRIES = 10_000;
 
-    private final Map<Locale, Map<String, Supplier<String>>> valuesByKeyAndLocale = new ConcurrentHashMap<>();
+    private final Map<Locale, Map<String, YamlValues>> valuesByKeyAndLocale = new ConcurrentHashMap<>();
 
     public Unique(BaseProviders faker) {
         super(faker);
@@ -42,26 +42,38 @@ public class Unique extends AbstractProvider<BaseProviders> {
      */
     public String fetchFromYaml(String key) {
         Locale locale = faker.getContext().getLocale();
+        Map<String, YamlValues> valuesByKey = valuesByKeyAndLocale.computeIfAbsent(locale, l -> new ConcurrentHashMap<>());
 
-        String value = valuesByKeyAndLocale
-            .computeIfAbsent(locale, l -> new ConcurrentHashMap<>())
-            .computeIfAbsent(key, this::uniqueValues)
-            .get();
-
-        if (value == null) {
+        YamlValues values = valuesByKey.computeIfAbsent(key, k -> yamlValues(k, Set.of()));
+        String value = values.next().get();
+        if (value != null) {
+            return value;
+        }
+        if (valuesByKey.compute(key, (k, current) -> current == values ? reload(k, values) : current) == values) {
             throw new NoSuchElementException("All possible values have been generated for key %s under locale %s".formatted(
                 key,
                 locale));
         }
-
-        return value;
+        return fetchFromYaml(key);
     }
 
-    private Supplier<String> uniqueValues(String key) {
+    // returns the same object if the YAML has no new values
+    private YamlValues reload(String key, YamlValues usedUp) {
+        return usedUp.known().containsAll(fetchValues(key)) ? usedUp : yamlValues(key, usedUp.known());
+    }
+
+    private YamlValues yamlValues(String key, Set<String> returned) {
         List<String> values = fetchValues(key);
+        Set<String> known = new HashSet<>(returned);
+        known.addAll(values);
+        return new YamlValues(uniqueValues(key, values, returned), known);
+    }
+
+    private Supplier<String> uniqueValues(String key, List<String> values, Set<String> returned) {
         if (values.stream().anyMatch(value -> value.contains("#{"))) {
-            return of(() -> resolve(key));
+            return of(() -> resolve(key), returned);
         }
+        values.removeAll(returned);
         // same order as picking the values one by one
         for (int i = values.size() - 1; i >= 0; i--) {
             Collections.swap(values, i, faker.random().nextInt(0, i));
@@ -163,5 +175,9 @@ public class Unique extends AbstractProvider<BaseProviders> {
     private NoSuchElementException noValuesFoundException(String key) {
         return new NoSuchElementException("No values found for key %s".formatted(
             key));
+    }
+
+    /** {@code known} has the values of the current list and of the lists used up before. */
+    private record YamlValues(Supplier<String> next, Set<String> known) {
     }
 }

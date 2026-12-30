@@ -79,29 +79,66 @@ class UniqueTest {
 
     @Test
     void returnsDuplicateValueOnce(@TempDir Path tempDir) throws IOException {
-        Path file = Files.writeString(tempDir.resolve("custom.yml"), """
-            en:
-              faker:
-                unique:
-                  duplicates: ["theSameValue", "theSameValue"]
-            """);
         faker = new BaseFaker(Locale.ENGLISH);
-        faker.addPath(Locale.ENGLISH, file);
-        String key = "unique.duplicates";
+        addYamlValues(tempDir, "[theSameValue, theSameValue]");
+        String key = "unique.custom";
 
         assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("theSameValue");
         assertThatThrownBy(() -> faker.unique().fetchFromYaml(key))
-            .hasMessage("All possible values have been generated for key unique.duplicates under locale en");
+            .hasMessage("All possible values have been generated for key unique.custom under locale en");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[second]", "[first, second]", "[\"#{options.option 'first','second'}\"]"})
+    void returnsValuesAddedAfterFirstCall(String added, @TempDir Path tempDir) throws IOException {
+        faker = new BaseFaker(Locale.ENGLISH);
+        addYamlValues(tempDir, "[first]");
+        assertThat(faker.unique().fetchFromYaml("unique.custom")).isEqualTo("first");
+
+        addYamlValues(tempDir, added);
+        assertThat(faker.unique().fetchFromYaml("unique.custom")).isEqualTo("second");
+    }
+
+    @Test
+    void doesNotRepeatValuesOfEarlierLists(@TempDir Path tempDir) throws IOException {
+        faker = new BaseFaker(Locale.ENGLISH);
+        String key = "unique.custom";
+        addYamlValues(tempDir, "[first]");
+        assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("first");
+        addYamlValues(tempDir, "[second]");
+        assertThat(faker.unique().fetchFromYaml(key)).isEqualTo("second");
+
+        addYamlValues(tempDir, "[first, second]");
+        assertThatThrownBy(() -> faker.unique().fetchFromYaml(key))
+            .isInstanceOf(NoSuchElementException.class)
+            .hasMessage("All possible values have been generated for key unique.custom under locale en");
+    }
+
+    private void addYamlValues(Path dir, String values) throws IOException {
+        Path file = Files.createTempFile(dir, "custom", ".yml");
+        faker.addPath(Locale.ENGLISH, Files.writeString(file, "en: {faker: {unique: {custom: " + values + "}}}"));
     }
 
     @Test
     void concurrentThreadsTakeDifferentValues(@TempDir Path tempDir) throws Exception {
         List<Integer> values = IntStream.range(0, 1000).boxed().toList();
-        Path file = Files.writeString(tempDir.resolve("custom.yml"), "en: {faker: {unique: {many: " + values + "}}}");
         faker = new BaseFaker(Locale.ENGLISH);
-        faker.addPath(Locale.ENGLISH, file);
+        addYamlValues(tempDir, values.toString());
 
-        assertThat(takeConcurrently(() -> faker.unique().fetchFromYaml("unique.many"), values.size()))
+        assertThat(takeConcurrently(() -> faker.unique().fetchFromYaml("unique.custom"), values.size()))
+            .hasSameSizeAs(values)
+            .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void concurrentThreadsTakeAddedValues(@TempDir Path tempDir) throws Exception {
+        List<Integer> values = IntStream.range(0, 1000).boxed().toList();
+        faker = new BaseFaker(Locale.ENGLISH);
+        addYamlValues(tempDir, "[first]");
+        assertThat(faker.unique().fetchFromYaml("unique.custom")).isEqualTo("first");
+        addYamlValues(tempDir, values.toString());
+
+        assertThat(takeConcurrently(() -> faker.unique().fetchFromYaml("unique.custom"), values.size()))
             .hasSameSizeAs(values)
             .doesNotHaveDuplicates();
     }
@@ -205,15 +242,9 @@ class UniqueTest {
 
     @Test
     void failsWhenExpressionsGiveNoNewValues(@TempDir Path tempDir) throws IOException {
-        Path file = Files.writeString(tempDir.resolve("custom.yml"), """
-            en:
-              faker:
-                unique:
-                  expressions: ["#{options.option 'a','b'}"]
-            """);
         faker = new BaseFaker(Locale.ENGLISH);
-        faker.addPath(Locale.ENGLISH, file);
-        String key = "unique.expressions";
+        addYamlValues(tempDir, "[\"#{options.option 'a','b'}\"]");
+        String key = "unique.custom";
 
         assertThat(List.of(faker.unique().fetchFromYaml(key), faker.unique().fetchFromYaml(key)))
             .containsExactlyInAnyOrder("a", "b");
