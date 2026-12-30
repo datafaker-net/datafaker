@@ -11,7 +11,7 @@ This one will replace `?` symbols with latin letters e.g.
     ```java
     Faker faker = new Faker();
     faker.expression("#{letterify 'test????test'}"); // could give e.g. testqwastest
-    // Also there could a third argument telling if characters should be uppercase
+    // Also there could be a second argument telling if characters should be uppercase
     faker.expression("#{letterify 'test????test','true'}"); // could give e.g. testSKDLtest
     ```
 
@@ -20,7 +20,7 @@ This one will replace `?` symbols with latin letters e.g.
     ```kotlin
     val faker = Faker()
     faker.expression("#{letterify 'test????test'}") // could give e.g. testqwastest
-    // Also there could a third argument telling if characters should be uppercase
+    // Also there could be a second argument telling if characters should be uppercase
     faker.expression("#{letterify 'test????test','true'}") // could give e.g. testSKDLtest
     ```
 
@@ -29,7 +29,7 @@ This one will replace `?` symbols with latin letters e.g.
     ```groovy
     def faker = new Faker()
     faker.expression("#{letterify 'test????test'}") // could give e.g. testqwastest
-    // Also there could a third argument telling if characters should be uppercase
+    // Also there could be a second argument telling if characters should be uppercase
     faker.expression("#{letterify 'test????test','true'}") // could give e.g. testSKDLtest
     ```
 
@@ -221,8 +221,8 @@ The expression will return generated csv based on input parameters.
 
     ```java
     faker.expression("#{csv '1','name_column','#{Name.first_name}','last_name_column','#{Name.last_name}'}");
-    // "name_column","last_name_column"
-    // "Sabrina","Kihn"
+    // "name_column";"last_name_column"
+    // "Sabrina";"Kihn"
     faker.expression("#{csv ' ### ','\"','false','3','name_column','#{Name.first_name}','last_name_column','#{Name.last_name}'}");
     // "Thad" ### "Crist"
     // "Kathryne" ### "Wuckert"
@@ -233,8 +233,8 @@ The expression will return generated csv based on input parameters.
 
     ```kotlin
     faker.expression("#{csv '1','name_column','#{Name.first_name}','last_name_column','#{Name.last_name}'}")
-    // "name_column","last_name_column"
-    // "Sabrina","Kihn"
+    // "name_column";"last_name_column"
+    // "Sabrina";"Kihn"
     faker.expression("#{csv ' ### ','\"','false','3','name_column','#{Name.first_name}','last_name_column','#{Name.last_name}'}")
     // "Thad" ### "Crist"
     // "Kathryne" ### "Wuckert"
@@ -245,8 +245,8 @@ The expression will return generated csv based on input parameters.
 
     ```groovy
     faker.expression("#{csv '1','name_column','#{Name.first_name}','last_name_column','#{Name.last_name}'}")
-    // "name_column","last_name_column"
-    // "Sabrina","Kihn"
+    // "name_column";"last_name_column"
+    // "Sabrina";"Kihn"
     faker.expression("#{csv ' ### ','\"','false','3','name_column','#{Name.first_name}','last_name_column','#{Name.last_name}'}")
     // "Thad" ### "Crist"
     // "Kathryne" ### "Wuckert"
