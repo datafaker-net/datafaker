@@ -2,12 +2,14 @@ package net.datafaker.formats;
 
 import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.Name;
+import net.datafaker.sequence.FakeSequence;
 import net.datafaker.sequence.FakeStream;
 import net.datafaker.transformations.Field;
 import net.datafaker.transformations.Schema;
 import net.datafaker.transformations.SimpleField;
 import net.datafaker.transformations.XmlTransformer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -25,7 +27,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import static net.datafaker.TestStrings.lines;
@@ -99,9 +105,13 @@ class XmlTest {
             of(Schema.of(
                     compositeField("phone",
                         new Field[]{field("lang", () -> "en"), field(null, () -> List.of("home", "work"))})),
+                "<phone lang=\"en\">home</phone><phone lang=\"en\">work</phone>"),
+            of(Schema.of(field("person", () -> Map.of("phone", List.of("home", "work")))),
                 lines("""
-                    <phone lang="en">home</phone>
-                    <phone lang="en">work</phone>""")),
+                    <person>
+                        <phone>home</phone>
+                        <phone>work</phone>
+                    </person>""")),
             of(Schema.of(field("root", () -> "<> value\"")), "<root>&lt;&gt; value&quot;</root>")
         );
     }
@@ -388,8 +398,7 @@ class XmlTest {
         assertThat(xmlTransformer.generate(schema, 1)).hasToString(lines("""
             <phone lang="en">
                 <type>home</type>
-            </phone>
-            <phone lang="en">
+            </phone><phone lang="en">
                 <type>work</type>
             </phone>"""));
     }
@@ -431,6 +440,63 @@ class XmlTest {
 
         assertThat(xmlTransformer.generate(schema, 1)).hasToString(
             "<person><tag>x</tag><tag>1</tag><tag>true</tag></person>");
+    }
+
+    @ParameterizedTest
+    @MethodSource("arraysStreamsAndCollections")
+    void repeatsTagForEachValueInArrayStreamOrCollection(Supplier<Object> values) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        Schema<Object, Object> schema = Schema.of(field("phone", values));
+
+        assertThat(xmlTransformer.generate(schema, 1)).hasToString("<phone>1</phone><phone>2</phone>");
+    }
+
+    private static Stream<Supplier<Object>> arraysStreamsAndCollections() {
+        return Stream.of(
+            () -> new String[]{"1", "2"},
+            () -> new int[]{1, 2},
+            () -> Stream.of(1, 2),
+            () -> IntStream.of(1, 2),
+            () -> new BaseFaker().collection(new AtomicInteger()::incrementAndGet).len(2).build());
+    }
+
+    @Test
+    void rejectsInfiniteFakeStreamWithoutGeneratingValues() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        AtomicInteger generated = new AtomicInteger();
+        FakeSequence<Integer> infinite = new BaseFaker().stream(generated::incrementAndGet).build();
+        Schema<Object, Object> schema = Schema.of(field("phone", () -> infinite));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("The sequence should be finite of size: " + infinite);
+        assertThat(generated).hasValue(0);
+    }
+
+    @Test
+    void acceptsStreamOfMaximumSizeAndClosesIt() {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        AtomicBoolean closed = new AtomicBoolean();
+        IntStream values = IntStream.range(0, 100_000).onClose(() -> closed.set(true));
+
+        String xml = xmlTransformer.generate(Schema.of(field("n", () -> values)), 1).toString();
+
+        assertThat(xml).startsWith("<n>0</n>").endsWith("<n>99999</n>");
+        assertThat(closed).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {100_001, Long.MAX_VALUE})
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void rejectsTooLongStreamAndClosesIt(long size) {
+        XmlTransformer<Object> xmlTransformer = new XmlTransformer.XmlTransformerBuilder<>().build();
+        AtomicBoolean closed = new AtomicBoolean();
+        LongStream values = LongStream.range(0, size).onClose(() -> closed.set(true));
+
+        assertThatThrownBy(() -> xmlTransformer.generate(Schema.of(field("n", () -> values)), 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("XML stream exceeds 100000 elements");
+        assertThat(closed).isTrue();
     }
 
     private static Field<Object, Object> nestedField(String name, int depth, int width) {
