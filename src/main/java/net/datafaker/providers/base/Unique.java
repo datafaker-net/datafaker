@@ -3,6 +3,7 @@ package net.datafaker.providers.base;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -13,6 +14,8 @@ import java.util.stream.Collectors;
  * @since 1.6.0
  */
 public class Unique extends AbstractProvider<BaseProviders> {
+
+    private static final int MIN_RETRIES = 10_000;
 
     private final Map<Locale, Map<String, Queue<String>>> valuesByKeyAndLocale = new ConcurrentHashMap<>();
 
@@ -62,6 +65,45 @@ public class Unique extends AbstractProvider<BaseProviders> {
         return new ConcurrentLinkedQueue<>(values);
     }
 
+    /**
+     * Returns a supplier that never returns the same value twice.
+     * <p>
+     * Only a 64-bit hash of each value is kept. The supplier is thread-safe if {@code generator} is.
+     * <p>
+     * The supplier throws {@link NoSuchElementException} if it can't find a new value. This can be slow, because the
+     * number of retries grows with the number of returned values. It throws {@link IllegalStateException} after about
+     * 537 million values.
+     *
+     * @param generator generates the values
+     * @return a supplier of unique values
+     * @since 3.1.0
+     */
+    public Supplier<String> of(Supplier<String> generator) {
+        HashSet64 seen = new HashSet64();
+        return () -> {
+            final long maxRetries = Math.max(MIN_RETRIES, 10L * (seen.size() + 1));
+            for (long i = 0; i < maxRetries; i++) {
+                final String value = generator.get();
+                if (seen.add(hash(value))) {
+                    return value;
+                }
+            }
+            throw new NoSuchElementException("No new value after %s retries, unique values generated: %s".formatted(
+                maxRetries,
+                seen.size()));
+        };
+    }
+
+    /** 64-bit FNV-1a. */
+    private static long hash(String value) {
+        long hash = 0xcbf29ce484222325L;
+        final int length = value.length();
+        for (int i = 0; i < length; i++) {
+            hash = (hash ^ value.charAt(i)) * 0x100000001b3L;
+        }
+        return hash;
+    }
+
     private List<String> fetchValues(String key) {
         Object object = faker.fakeValuesService().fetchObject(key, faker.getContext());
 
@@ -85,5 +127,52 @@ public class Unique extends AbstractProvider<BaseProviders> {
     private NoSuchElementException noValuesFoundException(String key) {
         return new NoSuchElementException("No values found for key %s".formatted(
             key));
+    }
+
+    /** Open addressing set of hashes, at most half full. */
+    static final class HashSet64 {
+        private long[] table = new long[16]; // 0 is an empty slot
+        private int size;
+
+        synchronized int size() {
+            return size;
+        }
+
+        synchronized boolean add(long hash) {
+            long stored = hash == 0 ? 1 : hash; // 0 means empty; a collision only skips a value
+            int slot = findSlot(table, stored);
+            if (table[slot] == stored) {
+                return false;
+            }
+            if (size == table.length / 2) {
+                grow();
+                slot = findSlot(table, stored);
+            }
+            table[slot] = stored;
+            size++;
+            return true;
+        }
+
+        private void grow() {
+            if (table.length == 1 << 30) {
+                throw new IllegalStateException("Too many unique values: " + size);
+            }
+            long[] bigger = new long[table.length * 2];
+            for (long hash : table) {
+                if (hash != 0) {
+                    bigger[findSlot(bigger, hash)] = hash;
+                }
+            }
+            table = bigger;
+        }
+
+        private static int findSlot(long[] table, long hash) {
+            int mask = table.length - 1;
+            int slot = Long.hashCode(hash) & mask;
+            while (table[slot] != 0 && table[slot] != hash) {
+                slot = (slot + 1) & mask;
+            }
+            return slot;
+        }
     }
 }

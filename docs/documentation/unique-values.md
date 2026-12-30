@@ -87,3 +87,44 @@ Any non-string values will be converted.
     def faker = new Faker()
     def successCode = faker.unique().fetchFromYaml("sip.response.codes.success") // "200"
     ```
+
+## Values from any generator
+
+Any generator of strings can be wrapped into a supplier that never returns the same value twice.
+
+=== "Java"
+
+    ```java
+    Faker faker = new Faker();
+    Supplier<String> emails = faker.unique().of(() -> faker.internet().emailAddress());
+
+    // The values returned in the following lines will never be the same.
+    String firstUniqueEmail = emails.get();
+    String secondUniqueEmail = emails.get();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val faker = Faker()
+    val emails = faker.unique().of { faker.internet().emailAddress() }
+
+    // The values returned in the following lines will never be the same.
+    val firstUniqueEmail = emails.get()
+    val secondUniqueEmail = emails.get()
+    ```
+
+=== "Groovy"
+
+    ```groovy
+    def faker = new Faker()
+    def emails = faker.unique().of { faker.internet().emailAddress() }
+
+    // The values returned in the following lines will never be the same.
+    def firstUniqueEmail = emails.get()
+    def secondUniqueEmail = emails.get()
+    ```
+
+> **Note**: Keep the supplier and reuse it: each call to `of` starts over, so two suppliers can return the same value.
+
+If no new value can be found, a `NoSuchElementException` will be thrown.
