@@ -363,6 +363,13 @@ class FakerTest {
     }
 
     @Test
+    void resolveShouldSupportRegex() {
+        Faker british = new Faker(new Locale("en", "GB"));
+
+        assertThat(british.resolve("address.postcode")).matches("[A-Z0-9]{2,4} [0-9][A-Z]{2}");
+    }
+
+    @Test
     void resolveShouldThrowExceptionWhenPropertyDoesntExist() {
         assertThatThrownBy(() -> faker.resolve("address.nothing"))
             .isInstanceOf(RuntimeException.class);
