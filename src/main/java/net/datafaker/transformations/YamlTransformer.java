@@ -23,10 +23,10 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static final String INDENTATION = "  ";
     private static final Resolver RESOLVER = new Resolver();
-    /** Starts with a character that has no special meaning, or with - ? : before another character. Has no line breaks. */
+    /** Starts with a character that has no special meaning, or with - ? : before another character. Has no line breaks or characters that YAML forbids. */
     private static final Pattern PLAIN_STRING = Pattern.compile(
-        "(?:[^\\s\\p{Cc}\\p{Zl}\\p{Zp}\\-?:,\\[\\]{}#&*!|>'\"%@`]|[-?:](?=\\S))"
-            + "(?:[^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\s\\p{Cc}\\p{Zl}\\p{Zp}])?");
+        "(?:[^\\s\\p{Cc}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF\\-?:,\\[\\]{}#&*!|>'\"%@`]|[-?:](?=\\S))"
+            + "(?:[^\\p{Cc}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF]*[^\\s\\p{Cc}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF])?");
 
     @Override
     public CharSequence apply(@Nullable IN input, Schema<IN, ?> schema) {
@@ -201,7 +201,7 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
             case '\n' -> "\\n";
             case '\r' -> "\\r";
             case '\t' -> "\\t";
-            default -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029
+            default -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029 || c >= 0xFFFE
                 ? "\\u" + HexFormat.of().toHexDigits(c)
                 : null;
         };
