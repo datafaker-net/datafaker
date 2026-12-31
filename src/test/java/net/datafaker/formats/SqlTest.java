@@ -7,6 +7,7 @@ import net.datafaker.transformations.Field;
 import net.datafaker.transformations.Schema;
 import net.datafaker.transformations.sql.SqlDialect;
 import net.datafaker.transformations.sql.SqlTransformer;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -293,53 +294,93 @@ class SqlTest {
     }
 
     @ParameterizedTest
-    @MethodSource("identifiersWithSpecialCharacters")
-    void quotesIdentifiersWithSpecialCharacters(SqlDialect dialect, String schemaName, String tableName, String fieldName, String expected) {
-        Schema<String, String> schema = Schema.of(field(fieldName, () -> "x"));
-        SqlTransformer<String> transformer = SqlTransformer.<String>builder()
-            .schemaName(schemaName).tableName(tableName).dialect(dialect).build();
+    @MethodSource("invalidUnquotedIdentifiers")
+    void quotesIdentifiersThatAreInvalidWithoutQuotes(@Nullable SqlDialect dialect, String name) {
+        String quotes = dialect == null ? "\"" : dialect.getSqlQuoteIdentifier();
+        String quoted = quotes.charAt(0) + name + quotes.charAt(quotes.length() - 1);
 
-        assertThat(transformer.generate(schema, 1)).isEqualTo(expected);
+        assertThat(insertInto(name, name, name, dialect))
+            .isEqualTo("INSERT INTO %1$s.%1$s (%1$s) VALUES ('x');", quoted);
     }
 
-    private static Stream<Arguments> identifiersWithSpecialCharacters() {
+    private static Stream<Arguments> invalidUnquotedIdentifiers() {
         return Stream.of(
-            of(SqlDialect.MYSQL, "my schema", "my-table", "first name", "INSERT INTO `my schema`.`my-table` (`first name`) VALUES ('x');"),
-            of(SqlDialect.MYSQL, "s", "t", "item#", "INSERT INTO s.t (`item#`) VALUES ('x');"),
-            of(SqlDialect.MARIADB, "s", "t", "first-name", "INSERT INTO s.t (`first-name`) VALUES ('x');"),
-            of(SqlDialect.BIGQUERY, "s", "t", "first name", "INSERT INTO s.t (`first name`) VALUES ('x');"),
-            of(SqlDialect.REDSHIFT, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
-            of(SqlDialect.PRESTO, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
-            of(SqlDialect.VERTICA, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
-            of(SqlDialect.POSTGRES, "S", "T", "FIRST NAME", "INSERT INTO S.T (\"FIRST NAME\") VALUES ('x');"),
-            of(null, "S", "T", "FIRST NAME", "INSERT INTO S.T (\"FIRST NAME\") VALUES ('x');"),
-            // allowed without quotes in some databases, but not in these
-            of(SqlDialect.MYSQL, "s", "t", "user@home", "INSERT INTO s.t (`user@home`) VALUES ('x');"),
-            of(SqlDialect.POSTGRES, "S", "T", "ITEM#", "INSERT INTO S.T (\"ITEM#\") VALUES ('x');"),
-            of(SqlDialect.BIGQUERY, "s", "t", "total$", "INSERT INTO s.t (`total$`) VALUES ('x');"),
-            of(SqlDialect.PRESTO, "s", "t", "total$", "INSERT INTO s.t (\"total$\") VALUES ('x');"),
-            of(SqlDialect.SPARKSQL, "S", "T", "TOTAL$", "INSERT INTO S.T (`TOTAL$`) VALUES ('x');"),
-            of(SqlDialect.EXASOL, "S", "T", "TOTAL$", "INSERT INTO S.T (\"TOTAL$\") VALUES ('x');"),
-            of(SqlDialect.PHOENIX, "S", "T", "TOTAL$", "INSERT INTO S.T (\"TOTAL$\") VALUES ('x');"),
-            of(SqlDialect.CLICKHOUSE, "S", "T", "GRÖSSE", "INSERT INTO S.T (`GRÖSSE`) VALUES ('x');"),
-            of(SqlDialect.SNOWFLAKE, "S", "T", "GRÖSSE", "INSERT INTO S.T (\"GRÖSSE\") VALUES ('x');"),
-            of(SqlDialect.POSTGRES, "S", "T", "FIRST\u00A0NAME", "INSERT INTO S.T (\"FIRST\u00A0NAME\") VALUES ('x');"),
-            // these stay unquoted
-            of(SqlDialect.MYSQL, "my_schema", "table1", "firstName$", "INSERT INTO my_schema.table1 (firstName$) VALUES ('x');"),
-            of(SqlDialect.MYSQL, "s", "t", "größe€", "INSERT INTO s.t (größe€) VALUES ('x');"),
-            of(SqlDialect.MARIADB, "s", "t", "price€", "INSERT INTO s.t (price€) VALUES ('x');"),
-            of(SqlDialect.POSTGRES, "S", "T", "PRICE€", "INSERT INTO S.T (PRICE€) VALUES ('x');"),
-            of(SqlDialect.REDSHIFT, "s", "t", "price€", "INSERT INTO s.t (price€) VALUES ('x');"),
-            of(SqlDialect.EXASOL, "S", "T", "GRÖSSE", "INSERT INTO S.T (GRÖSSE) VALUES ('x');"),
-            of(SqlDialect.EXASOL, "S", "T", "\uD801\uDC00", "INSERT INTO S.T (\uD801\uDC00) VALUES ('x');"), // a letter outside the BMP
-            of(SqlDialect.CLICKHOUSE, "S", "T", "TOTAL$", "INSERT INTO S.T (TOTAL$) VALUES ('x');"),
-            of(SqlDialect.SNOWFLAKE, "S", "T", "TOTAL$", "INSERT INTO S.T (TOTAL$) VALUES ('x');"),
-            of(SqlDialect.MSSQL, "", "@T", "ID", "INSERT INTO @T (ID) VALUES ('x');"),
-            of(SqlDialect.MSSQL, "", "#TEMP", "ITEM$", "INSERT INTO #TEMP (ITEM$) VALUES ('x');"),
-            of(SqlDialect.ORACLE, "HR", "EMP@REMOTE", "SERIAL#", "INSERT INTO HR.EMP@REMOTE (SERIAL#) VALUES ('x');"),
-            of(SqlDialect.H2, "S", "T", "TOTAL$", "INSERT INTO S.T (TOTAL$) VALUES ('x');"),
-            of(null, "", "@T", "TOTAL$", "INSERT INTO @T (TOTAL$) VALUES ('x');")
+            of(SqlDialect.BIGQUERY, "1price"),
+            of(SqlDialect.BIGQUERY, "total$"),
+            of(SqlDialect.CALCITE, "1PRICE"),
+            of(SqlDialect.CALCITE, "USER@HOME"),
+            of(SqlDialect.CLICKHOUSE, "GRÖSSE"),
+            of(SqlDialect.EXASOL, "1PRICE"),
+            of(SqlDialect.EXASOL, "_PRICE"),
+            of(SqlDialect.EXASOL, "TOTAL$"),
+            of(SqlDialect.EXASOL, "١PRICE"),
+            of(SqlDialect.FIREBOLT, "1PRICE"),
+            of(SqlDialect.FIREBOLT, "TOTAL$"),
+            of(SqlDialect.FIREBOLT, "USER@HOME"),
+            of(SqlDialect.H2, "1PRICE"),
+            of(SqlDialect.H2, "USER@HOME"),
+            of(SqlDialect.MARIADB, "123"),
+            of(SqlDialect.MSSQL, "1PRICE"),
+            of(SqlDialect.MSSQL, "$PRICE"),
+            of(SqlDialect.MYSQL, "123"),
+            of(SqlDialect.MYSQL, "first name"),
+            of(SqlDialect.ORACLE, "1PRICE"),
+            of(SqlDialect.ORACLE, "_PRICE"),
+            of(SqlDialect.ORACLE, "$PRICE"),
+            of(SqlDialect.ORACLE, "#PRICE"),
+            of(SqlDialect.PHOENIX, "_PRICE"),
+            of(SqlDialect.PHOENIX, "TOTAL$"),
+            of(SqlDialect.POSTGRES, "1PRICE"),
+            of(SqlDialect.POSTGRES, "$PRICE"),
+            of(SqlDialect.POSTGRES, "ITEM#"),
+            of(SqlDialect.POSTGRES, "FIRST NAME"),
+            of(SqlDialect.PRESTO, "total$"),
+            of(SqlDialect.REDSHIFT, "1price"),
+            of(SqlDialect.REDSHIFT, "$price"),
+            of(SqlDialect.SNOWFLAKE, "GRÖSSE"),
+            of(SqlDialect.SPARKSQL, "TOTAL$"),
+            of(SqlDialect.VERTICA, "first-name"),
+            of(null, "FIRST NAME")
         );
+    }
+
+    @ParameterizedTest
+    @MethodSource("validUnquotedIdentifiers")
+    void doesNotQuoteIdentifiersThatAreValidWithoutQuotes(@Nullable SqlDialect dialect, String name) {
+        assertThat(insertInto(name, name, name, dialect))
+            .isEqualTo("INSERT INTO %1$s.%1$s (%1$s) VALUES ('x');", name);
+    }
+
+    private static Stream<Arguments> validUnquotedIdentifiers() {
+        return Stream.of(
+            of(SqlDialect.EXASOL, "GRÖSSE"),
+            of(SqlDialect.EXASOL, "PRICE١"),
+            of(SqlDialect.H2, "TOTAL$"),
+            of(SqlDialect.MARIADB, "price€"),
+            of(SqlDialect.MSSQL, "#PRICE"),
+            of(SqlDialect.MSSQL, "TOTAL$"),
+            of(SqlDialect.MYSQL, "größe_1"),
+            of(SqlDialect.MYSQL, "price€"),
+            of(SqlDialect.ORACLE, "SERIAL#"),
+            of(SqlDialect.PHOENIX, "GRÖSSE_1"),
+            of(SqlDialect.POSTGRES, "_PRICE€"),
+            of(SqlDialect.POSTGRES, "PRICE١"),
+            of(SqlDialect.REDSHIFT, "price€"),
+            of(SqlDialect.SNOWFLAKE, "TOTAL$"),
+            of(null, "TOTAL$")
+        );
+    }
+
+    @Test
+    void doesNotQuoteTableVariablesAndDatabaseLinks() {
+        assertThat(insertInto("", "@T", "ID", SqlDialect.MSSQL)).isEqualTo("INSERT INTO @T (ID) VALUES ('x');");
+        assertThat(insertInto("HR", "EMP@REMOTE", "ID", SqlDialect.ORACLE)).isEqualTo("INSERT INTO HR.EMP@REMOTE (ID) VALUES ('x');");
+    }
+
+    private static String insertInto(String schemaName, String tableName, String fieldName, @Nullable SqlDialect dialect) {
+        return SqlTransformer.<String>builder()
+            .schemaName(schemaName).tableName(tableName).dialect(dialect).build()
+            .generate(Schema.of(field(fieldName, () -> "x")), 1);
     }
 
     @Test

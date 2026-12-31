@@ -192,38 +192,32 @@ public enum SqlDialect {
     }
 
     /**
-     * Whether a name with this character can be written without quotes.
-     * ASCII letters, digits and {@code _} are allowed everywhere, the rest depends on the database.
+     * Checks whether a dialect allows a character in an unquoted identifier.
+     *
+     * @param dialect the dialect, or {@code null} for the rules of {@link #ANSI}
+     * @param c       the character
+     * @param first   whether it is the first character of the identifier
+     * @return {@code true} if the character is allowed without quotes
      */
-    static boolean isAllowedInUnquotedIdentifier(@Nullable SqlDialect dialect, int c) {
-        if (c == '_' || c < 128 && Character.isLetterOrDigit(c)) {
+    static boolean isAllowedInUnquotedIdentifier(@Nullable SqlDialect dialect, char c, boolean first) {
+        if (c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
             return true;
         }
-        if (dialect == null) {
-            return isAllowedByDefault(c);
+        if (c >= '0' && c <= '9') {
+            return !first;
         }
-        return switch (dialect) {
-            case BIGQUERY, PRESTO, SPARKSQL -> false;
-            case CLICKHOUSE, SNOWFLAKE -> c == '$';
-            case EXASOL -> Character.isLetterOrDigit(c);
-            case PHOENIX -> isNonAsciiExceptSpace(c);
-            case MARIADB, MYSQL, POSTGRES, REDSHIFT -> c == '$' || isNonAsciiExceptSpace(c);
-            // '@' starts a table variable in SQL Server and a database link in Oracle, which must not be quoted
-            case MSSQL, ORACLE -> isAllowedByDefault(c) || c == '#';
-            default -> isAllowedByDefault(c);
+        return switch (dialect == null ? ANSI : dialect) {
+            case BIGQUERY, FIREBOLT, PRESTO, SPARKSQL -> c == '_';
+            case CLICKHOUSE, SNOWFLAKE -> c == '_' || c == '$' && !first;
+            case EXASOL -> Character.isLetter(c) || !first && (c == '_' || Character.isDigit(c));
+            // #T is a temporary table, @T a table variable
+            case MSSQL -> Character.isLetter(c) || c == '_' || c == '#' || c == '@' || c == '$' && !first;
+            // T@LINK is a table in another database
+            case ORACLE -> Character.isLetter(c) || !first && (c == '_' || c == '$' || c == '#' || c == '@');
+            case PHOENIX -> !first && (Character.isLetter(c) || c == '_');
+            case MARIADB, MYSQL, POSTGRES, REDSHIFT -> c == '_' || c > 127 || c == '$' && !first;
+            default -> Character.isLetter(c) || c == '_' || c == '$' && !first;
         };
-    }
-
-    private static boolean isAllowedByDefault(int c) {
-        return Character.isLetterOrDigit(c) || c == '$' || c == '@';
-    }
-
-    private static boolean isNonAsciiExceptSpace(int c) {
-        return c >= 128 && !Character.isWhitespace(c) && !Character.isSpaceChar(c);
-    }
-
-    boolean requiresQuotingForIdentifierEscape(String name) {
-        return identifierQuoteEscape == BACKSLASH && name.indexOf('\\') >= 0;
     }
 
     /**
