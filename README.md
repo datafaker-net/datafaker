@@ -478,15 +478,15 @@ Usage with Locales
 -----
 
 ```java
-Faker faker = new Faker(Locale.of("lang", "COUNTRY"));
+Faker faker = new Faker(Locale.forLanguageTag("lang-COUNTRY"));
 ```
 
 For example:
 
 ```java
-String californiaZipCode = new Faker(Locale.of("en", "US")).address().zipCodeByState("CA");
-String albanianIdNumber = new Faker(Locale.of("sq", "AL")).idNumber().valid();
-String moldovanPhone = new Faker(Locale.of("ru", "MD")).phoneNumber().cellPhone();
+String californiaZipCode = new Faker(Locale.forLanguageTag("en-US")).address().zipCodeByState("CA");
+String albanianIdNumber = new Faker(Locale.forLanguageTag("sq-AL")).idNumber().valid();
+String moldovanPhone = new Faker(Locale.forLanguageTag("ru-MD")).phoneNumber().cellPhone();
 ```
 
 Note that most of the data depends on language,
