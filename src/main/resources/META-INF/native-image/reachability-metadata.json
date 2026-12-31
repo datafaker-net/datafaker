@@ -620,6 +620,9 @@
       "type": "net.datafaker.idnumbers.ChineseIdNumber"
     },
     {
+      "type": "net.datafaker.idnumbers.DutchIdNumber"
+    },
+    {
       "type": "net.datafaker.idnumbers.EstonianIdNumber"
     },
     {
