@@ -10,14 +10,18 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static final String[] ESCAPES = createEscapes();
+    private static final int MAX_STREAM_ELEMENTS = 100_000;
     private final boolean commaBetweenObjects;
 
-    private JsonTransformer(boolean commaBetweenObjects) {
+    JsonTransformer(boolean commaBetweenObjects) {
         this.commaBetweenObjects = commaBetweenObjects;
     }
 
@@ -36,7 +40,11 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
         Field<IN, ?>[] fields = schema.getFields();
         sb.append('{');
         for (int i = 0; i < fields.length; i++) {
-            value2String(fields[i].getName(), sb);
+            String name = fields[i].getName();
+            if (name == null) {
+                throw new IllegalArgumentException("JSON field name must not be null");
+            }
+            value2String(name, sb);
             sb.append(": ");
             Schema<IN, ?> nested = fields[i].asSchema();
             if (nested != null) {
@@ -111,12 +119,21 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void applyValue(@Nullable IN input, StringBuilder sb, @Nullable Object value) {
-        if (value instanceof Collection<?> collection) {
+        if (Schema.unwrapElement(value) instanceof Schema<?, ?> nested) {
+            appendObject(sb, input, (Schema<IN, ?>) nested);
+        } else if (value instanceof Collection<?> collection) {
             appendArray(sb, input, collection);
         } else if (value instanceof Object[] array) {
             appendArray(sb, input, Arrays.asList(array));
         } else if (value != null && value.getClass().isArray()) {
             appendArray(sb, input, primitiveArrayToList(value));
+        } else if (value instanceof Map<?, ?> map) {
+            appendMap(sb, input, map);
+        } else if (value instanceof Stream<?> stream) {
+            try (stream) {
+                // iterator() alone would read a whole flatMap stream at once
+                appendArray(sb, input, stream.limit(MAX_STREAM_ELEMENTS + 1).iterator(), MAX_STREAM_ELEMENTS);
+            }
         } else {
             value2String(value, sb);
         }
@@ -132,20 +149,39 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private void appendArray(StringBuilder sb, @Nullable IN input, Collection<?> collection) {
+        appendArray(sb, input, collection.iterator(), Integer.MAX_VALUE);
+    }
+
+    private void appendArray(StringBuilder sb, @Nullable IN input, Iterator<?> iterator, int limit) {
         sb.append('[');
+        for (int i = 0; iterator.hasNext(); i++) {
+            if (i >= limit) {
+                throw new IllegalArgumentException("JSON stream exceeds " + limit + " elements");
+            }
+            if (i > 0) {
+                sb.append(", ");
+            }
+            applyValue(input, sb, iterator.next());
+        }
+        sb.append(']');
+    }
+
+    private void appendMap(StringBuilder sb, @Nullable IN input, Map<?, ?> map) {
+        sb.append('{');
         int i = 0;
-        for (Object value : collection) {
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String key)) {
+                throw new IllegalArgumentException("JSON map key must be a string, but got: " + entry.getKey());
+            }
             if (i > 0) {
                 sb.append(", ");
             }
             i++;
-            if (Schema.unwrapElement(value) instanceof Schema<?, ?> nested) {
-                appendObject(sb, input, (Schema<IN, ?>) nested);
-            } else {
-                applyValue(input, sb, value);
-            }
+            value2String(key, sb);
+            sb.append(": ");
+            applyValue(input, sb, entry.getValue());
         }
-        sb.append(']');
+        sb.append('}');
     }
 
     private static void value2String(@Nullable Object value, StringBuilder sb) {
@@ -159,14 +195,12 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
                 || value instanceof Boolean
                 || value instanceof Double doubleValue && Double.isFinite(doubleValue)
                 || (value instanceof Float floatValue && Float.isFinite(floatValue))
-                || value instanceof BigDecimal) {
+                || value instanceof BigDecimal
+                || value instanceof NestedJsonExpression) {
             sb.append(value);
         } else {
             String val = String.valueOf(value);
-            boolean toWrap = !(value instanceof NestedJsonExpression);
-            if (toWrap) {
-                sb.append("\"");
-            }
+            sb.append("\"");
             int start = 0;
             final int length = val.length();
             for (int i = 0; i < length; i++) {
@@ -178,9 +212,7 @@ public class JsonTransformer<IN> implements Transformer<IN, CharSequence> {
                 }
             }
             sb.append(val, start, length);
-            if (toWrap) {
-                sb.append("\"");
-            }
+            sb.append("\"");
         }
     }
 

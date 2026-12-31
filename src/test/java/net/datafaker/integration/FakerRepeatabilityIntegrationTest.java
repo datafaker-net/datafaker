@@ -77,6 +77,7 @@ public class FakerRepeatabilityIntegrationTest {
 
                     if (!Instant.class.isAssignableFrom(generatorMethod.getReturnType()) &&
                         !byte[].class.isAssignableFrom(generatorMethod.getReturnType())
+                        && generatorMethod.getReturnType() != void.class
                         && generatorMethod.getParameterCount() == 0 && Modifier.isPublic(generatorMethod.getModifiers())) {
                         result.put(provider.getName() + "." + generatorMethod.getName(), generatorMethod.invoke(providerImpl).toString());
                     }

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Locale;
@@ -641,6 +642,26 @@ class SqlTest {
             VALUES ('2', 'daac7f35-643a-32c2-9e47-22e8edac3a72');""");
 
         assertThat(sql).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3, 4})
+    void batchStreamGivesSameStatementsAsGenerate(int limit) {
+        Schema<Integer, ?> schema = Schema.of(field("Number", () -> 1));
+        SqlTransformer<Integer> transformer = SqlTransformer.<Integer>builder().batch(2).build();
+
+        String sql = transformer.generateStream(schema, limit).collect(Collectors.joining(LINE_SEPARATOR));
+
+        assertThat(sql).isEqualTo(transformer.generate(schema, limit));
+    }
+
+    @Test
+    void streamsOneStatementForBatchWithoutSize() {
+        Schema<Integer, ?> schema = Schema.of(field("Number", () -> 1));
+        SqlTransformer<Integer> transformer = SqlTransformer.<Integer>builder().batch().build();
+
+        // limit(2) keeps the test from running forever if the stream does not end
+        assertThat(transformer.generateStream(schema, 3).limit(2)).containsExactly(transformer.generate(schema, 3));
     }
 
     @Test

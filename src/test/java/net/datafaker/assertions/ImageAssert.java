@@ -68,7 +68,7 @@ public class ImageAssert extends AbstractAssert<ImageAssert, ImageData> {
         byte[] bytes = Base64.getDecoder().decode(content);
         try {
             String xml = new String(bytes);
-            assertThat(xml).matches("<svg xmlns=\".+\" width=\"256\" height=\"256\">.*</svg>");
+            assertThat(xml).matches("<svg xmlns=\".+\" width=\"%s\" height=\"%s\">.*</svg>".formatted(width, height));
 
             DocumentBuilder builder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
             Document doc = builder.parse(new ByteArrayInputStream(bytes));
