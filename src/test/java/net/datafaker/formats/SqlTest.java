@@ -312,10 +312,33 @@ class SqlTest {
             of(SqlDialect.PRESTO, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
             of(SqlDialect.VERTICA, "s", "t", "first name", "INSERT INTO s.t (\"first name\") VALUES ('x');"),
             of(SqlDialect.POSTGRES, "S", "T", "FIRST NAME", "INSERT INTO S.T (\"FIRST NAME\") VALUES ('x');"),
+            of(null, "S", "T", "FIRST NAME", "INSERT INTO S.T (\"FIRST NAME\") VALUES ('x');"),
+            // allowed without quotes in some databases, but not in these
+            of(SqlDialect.MYSQL, "s", "t", "user@home", "INSERT INTO s.t (`user@home`) VALUES ('x');"),
+            of(SqlDialect.POSTGRES, "S", "T", "ITEM#", "INSERT INTO S.T (\"ITEM#\") VALUES ('x');"),
+            of(SqlDialect.BIGQUERY, "s", "t", "total$", "INSERT INTO s.t (`total$`) VALUES ('x');"),
+            of(SqlDialect.PRESTO, "s", "t", "total$", "INSERT INTO s.t (\"total$\") VALUES ('x');"),
+            of(SqlDialect.SPARKSQL, "S", "T", "TOTAL$", "INSERT INTO S.T (`TOTAL$`) VALUES ('x');"),
+            of(SqlDialect.EXASOL, "S", "T", "TOTAL$", "INSERT INTO S.T (\"TOTAL$\") VALUES ('x');"),
+            of(SqlDialect.PHOENIX, "S", "T", "TOTAL$", "INSERT INTO S.T (\"TOTAL$\") VALUES ('x');"),
+            of(SqlDialect.CLICKHOUSE, "S", "T", "GRÖSSE", "INSERT INTO S.T (`GRÖSSE`) VALUES ('x');"),
+            of(SqlDialect.SNOWFLAKE, "S", "T", "GRÖSSE", "INSERT INTO S.T (\"GRÖSSE\") VALUES ('x');"),
+            of(SqlDialect.POSTGRES, "S", "T", "FIRST\u00A0NAME", "INSERT INTO S.T (\"FIRST\u00A0NAME\") VALUES ('x');"),
             // these stay unquoted
             of(SqlDialect.MYSQL, "my_schema", "table1", "firstName$", "INSERT INTO my_schema.table1 (firstName$) VALUES ('x');"),
-            of(SqlDialect.MYSQL, "s", "t", "größe", "INSERT INTO s.t (größe) VALUES ('x');"),
-            of(SqlDialect.MSSQL, "", "@T", "ID", "INSERT INTO @T (ID) VALUES ('x');")
+            of(SqlDialect.MYSQL, "s", "t", "größe€", "INSERT INTO s.t (größe€) VALUES ('x');"),
+            of(SqlDialect.MARIADB, "s", "t", "price€", "INSERT INTO s.t (price€) VALUES ('x');"),
+            of(SqlDialect.POSTGRES, "S", "T", "PRICE€", "INSERT INTO S.T (PRICE€) VALUES ('x');"),
+            of(SqlDialect.REDSHIFT, "s", "t", "price€", "INSERT INTO s.t (price€) VALUES ('x');"),
+            of(SqlDialect.EXASOL, "S", "T", "GRÖSSE", "INSERT INTO S.T (GRÖSSE) VALUES ('x');"),
+            of(SqlDialect.EXASOL, "S", "T", "\uD801\uDC00", "INSERT INTO S.T (\uD801\uDC00) VALUES ('x');"), // a letter outside the BMP
+            of(SqlDialect.CLICKHOUSE, "S", "T", "TOTAL$", "INSERT INTO S.T (TOTAL$) VALUES ('x');"),
+            of(SqlDialect.SNOWFLAKE, "S", "T", "TOTAL$", "INSERT INTO S.T (TOTAL$) VALUES ('x');"),
+            of(SqlDialect.MSSQL, "", "@T", "ID", "INSERT INTO @T (ID) VALUES ('x');"),
+            of(SqlDialect.MSSQL, "", "#TEMP", "ITEM$", "INSERT INTO #TEMP (ITEM$) VALUES ('x');"),
+            of(SqlDialect.ORACLE, "HR", "EMP@REMOTE", "SERIAL#", "INSERT INTO HR.EMP@REMOTE (SERIAL#) VALUES ('x');"),
+            of(SqlDialect.H2, "S", "T", "TOTAL$", "INSERT INTO S.T (TOTAL$) VALUES ('x');"),
+            of(null, "", "@T", "TOTAL$", "INSERT INTO @T (TOTAL$) VALUES ('x');")
         );
     }
 

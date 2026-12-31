@@ -191,6 +191,37 @@ public enum SqlDialect {
         return escape(value, quote, quoteEscape == QuoteEscape.BACKSLASH ? '\\' : quote);
     }
 
+    /**
+     * Whether a name with this character can be written without quotes.
+     * ASCII letters, digits and {@code _} are allowed everywhere, the rest depends on the database.
+     */
+    static boolean isAllowedInUnquotedIdentifier(@Nullable SqlDialect dialect, int c) {
+        if (c == '_' || c < 128 && Character.isLetterOrDigit(c)) {
+            return true;
+        }
+        if (dialect == null) {
+            return isAllowedByDefault(c);
+        }
+        return switch (dialect) {
+            case BIGQUERY, PRESTO, SPARKSQL -> false;
+            case CLICKHOUSE, SNOWFLAKE -> c == '$';
+            case EXASOL -> Character.isLetterOrDigit(c);
+            case PHOENIX -> isNonAsciiExceptSpace(c);
+            case MARIADB, MYSQL, POSTGRES, REDSHIFT -> c == '$' || isNonAsciiExceptSpace(c);
+            // '@' starts a table variable in SQL Server and a database link in Oracle, which must not be quoted
+            case MSSQL, ORACLE -> isAllowedByDefault(c) || c == '#';
+            default -> isAllowedByDefault(c);
+        };
+    }
+
+    private static boolean isAllowedByDefault(int c) {
+        return Character.isLetterOrDigit(c) || c == '$' || c == '@';
+    }
+
+    private static boolean isNonAsciiExceptSpace(int c) {
+        return c >= 128 && !Character.isWhitespace(c) && !Character.isSpaceChar(c);
+    }
+
     boolean requiresQuotingForIdentifierEscape(String name) {
         return identifierQuoteEscape == BACKSLASH && name.indexOf('\\') >= 0;
     }
