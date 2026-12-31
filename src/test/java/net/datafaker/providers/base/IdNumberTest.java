@@ -44,6 +44,7 @@ class IdNumberTest {
     private static final Faker BRAZILIAN = new Faker(new Locale("pt", "BR"));
     private static final Faker NORWEGIAN = new Faker(new Locale("no", "NO"));
     private static final Faker SPANISH = new Faker(new Locale("es", "ES"));
+    private static final Faker CATALAN = new Faker(new Locale("ca", "CAT"));
     private static final Faker POLISH = new Faker(new Locale("pl", "PL"));
     private static final Faker IRISH = new Faker(new Locale("en", "IE"));
     private static final Faker INDIAN = new Faker(new Locale("en", "IN"));
@@ -327,6 +328,13 @@ class IdNumberTest {
     @RepeatedTest(100)
     void spanishIdNumber_invalid() {
         assertThatPin(SPANISH.idNumber().invalid()).matches(IdNumberPatterns.SPANISH);
+    }
+
+    @RepeatedTest(100)
+    void catalanLocaleUsesSpanishIdNumber() {
+        assertThatPin(CATALAN.idNumber().valid()).matches(IdNumberPatterns.SPANISH);
+        assertThatPin(CATALAN.idNumber().invalid()).matches(IdNumberPatterns.SPANISH);
+        assertThatPin(CATALAN.idNumber().valid(new IdNumberRequest(20, 30, ANY)).idNumber()).matches(IdNumberPatterns.SPANISH);
     }
 
     @RepeatedTest(100)

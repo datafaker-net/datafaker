@@ -61,7 +61,7 @@ public class IdNumber extends AbstractProvider<BaseProviders> {
     }
 
     private String country() {
-        return faker.getContext().getLocale().getCountry();
+        return CountryCodes.toIso2(faker.getContext().getLocale().getCountry());
     }
 
     public String ssnValid() {
