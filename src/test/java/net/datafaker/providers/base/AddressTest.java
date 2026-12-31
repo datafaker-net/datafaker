@@ -389,6 +389,12 @@ class AddressTest {
     }
 
     @RepeatedTest(10)
+    void ukrainianFullAddress() {
+        BaseFaker localFaker = new BaseFaker(new Locale("uk", "UA"));
+        assertThat(localFaker.address().fullAddress()).matches("\\S+ \\S+, \\d+, (кв\\. \\d+, )?[^,\\d]+, \\d{5}");
+    }
+
+    @RepeatedTest(10)
     void dutchAddress() {
         assertThat(NL_FAKER.address().stateAbbr()).matches("[A-Z]{2}");
         assertThat(NL_FAKER.address().fullAddress()).matches("[A-Z].+, [0-9]{4} [A-Z]{2}, [A-Z].+");
