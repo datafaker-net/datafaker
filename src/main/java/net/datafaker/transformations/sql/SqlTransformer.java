@@ -69,7 +69,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
             char c = name.charAt(i);
             if (casing == Casing.TO_UPPER && Character.isLowerCase(c)
                 || casing == Casing.TO_LOWER && Character.isUpperCase(c)
-                || !SqlDialect.isAllowedInUnquotedIdentifier(dialect, c, i == 0)) {
+                || !SqlDialect.isCharacterAllowedInUnquotedName(dialect, c, i == 0)) {
                 return true;
             }
         }

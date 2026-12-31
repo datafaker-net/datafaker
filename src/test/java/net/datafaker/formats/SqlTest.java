@@ -294,8 +294,8 @@ class SqlTest {
     }
 
     @ParameterizedTest
-    @MethodSource("invalidUnquotedIdentifiers")
-    void quotesIdentifiersThatAreInvalidWithoutQuotes(@Nullable SqlDialect dialect, String name) {
+    @MethodSource("namesThatNeedQuotes")
+    void quotesNamesThatNeedQuotes(@Nullable SqlDialect dialect, String name) {
         String quotes = dialect == null ? "\"" : dialect.getSqlQuoteIdentifier();
         String quoted = quotes.charAt(0) + name + quotes.charAt(quotes.length() - 1);
 
@@ -303,7 +303,7 @@ class SqlTest {
             .isEqualTo("INSERT INTO %1$s.%1$s (%1$s) VALUES ('x');", quoted);
     }
 
-    private static Stream<Arguments> invalidUnquotedIdentifiers() {
+    private static Stream<Arguments> namesThatNeedQuotes() {
         return Stream.of(
             of(SqlDialect.BIGQUERY, "1price"),
             of(SqlDialect.BIGQUERY, "total$"),
@@ -356,13 +356,13 @@ class SqlTest {
     }
 
     @ParameterizedTest
-    @MethodSource("validUnquotedIdentifiers")
-    void doesNotQuoteIdentifiersThatAreValidWithoutQuotes(@Nullable SqlDialect dialect, String name) {
+    @MethodSource("namesThatDoNotNeedQuotes")
+    void doesNotQuoteNamesThatDoNotNeedQuotes(@Nullable SqlDialect dialect, String name) {
         assertThat(insertInto(name, name, name, dialect))
             .isEqualTo("INSERT INTO %1$s.%1$s (%1$s) VALUES ('x');", name);
     }
 
-    private static Stream<Arguments> validUnquotedIdentifiers() {
+    private static Stream<Arguments> namesThatDoNotNeedQuotes() {
         return Stream.of(
             of(SqlDialect.CLICKHOUSE, "1PRICE"),
             of(SqlDialect.EXASOL, "GRÖSSE"),

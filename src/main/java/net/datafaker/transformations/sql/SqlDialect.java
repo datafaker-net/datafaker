@@ -83,7 +83,7 @@ public enum SqlDialect {
     TERADATA("\""),
     VERTICA("\"", Casing.UNCHANGED);
     // 123, 1e5, 0x1F, and 1L or 1BD in Spark. ClickHouse doesn't allow $ in a name that starts with a digit.
-    private static final Pattern NUMBER = Pattern.compile("(?i)[0-9][0-9_]*(e.*|[LSYFD]|BD)?|0[xb].*|[0-9].*[$].*");
+    private static final Pattern NUMBER_LIKE_NAME = Pattern.compile("(?i)[0-9][0-9_]*(e.*|[LSYFD]|BD)?|0[xb].*|[0-9].*[$].*");
 
     private final String sqlQuoteIdentifier;
     private final Casing unquotedCasing;
@@ -196,36 +196,28 @@ public enum SqlDialect {
     }
 
     static boolean looksLikeNumber(String name) {
-        return NUMBER.matcher(name).matches();
+        return NUMBER_LIKE_NAME.matcher(name).matches();
     }
 
-    /**
-     * Checks whether a dialect allows a character in an unquoted identifier.
-     *
-     * @param dialect the dialect, or {@code null} for the rules of {@link #ANSI}
-     * @param c       the character
-     * @param first   whether it is the first character of the identifier
-     * @return {@code true} if the character is allowed without quotes
-     */
-    static boolean isAllowedInUnquotedIdentifier(@Nullable SqlDialect dialect, char c, boolean first) {
+    static boolean isCharacterAllowedInUnquotedName(@Nullable SqlDialect dialect, char c, boolean isFirstCharacter) {
         if (c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
             return true;
         }
         if (c >= '0' && c <= '9') {
-            return !first
+            return !isFirstCharacter
                 || dialect == CLICKHOUSE || dialect == MARIADB || dialect == MYSQL || dialect == SPARKSQL;
         }
         return switch (dialect == null ? ANSI : dialect) {
             case BIGQUERY, FIREBOLT, PRESTO, SPARKSQL -> c == '_';
-            case CLICKHOUSE, SNOWFLAKE -> c == '_' || c == '$' && !first;
-            case EXASOL -> Character.isLetter(c) || !first && (c == '_' || Character.isDigit(c));
+            case CLICKHOUSE, SNOWFLAKE -> c == '_' || c == '$' && !isFirstCharacter;
+            case EXASOL -> Character.isLetter(c) || !isFirstCharacter && (c == '_' || Character.isDigit(c));
             // #T is a temporary table, @T a table variable
-            case MSSQL -> Character.isLetter(c) || c == '_' || c == '#' || c == '@' || c == '$' && !first;
+            case MSSQL -> Character.isLetter(c) || c == '_' || c == '#' || c == '@' || c == '$' && !isFirstCharacter;
             // T@LINK is a table in another database
-            case ORACLE -> Character.isLetter(c) || !first && (c == '_' || c == '$' || c == '#' || c == '@');
-            case PHOENIX -> !first && (Character.isLetter(c) || c == '_');
-            case MARIADB, MYSQL, POSTGRES, REDSHIFT -> c == '_' || c > 127 || c == '$' && !first;
-            default -> Character.isLetter(c) || c == '_' || c == '$' && !first;
+            case ORACLE -> Character.isLetter(c) || !isFirstCharacter && (c == '_' || c == '$' || c == '#' || c == '@');
+            case PHOENIX -> !isFirstCharacter && (Character.isLetter(c) || c == '_');
+            case MARIADB, MYSQL, POSTGRES, REDSHIFT -> c == '_' || c > 127 || c == '$' && !isFirstCharacter;
+            default -> Character.isLetter(c) || c == '_' || c == '$' && !isFirstCharacter;
         };
     }
 
