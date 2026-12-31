@@ -310,6 +310,10 @@ class SqlTest {
             of(SqlDialect.CALCITE, "1PRICE"),
             of(SqlDialect.CALCITE, "USER@HOME"),
             of(SqlDialect.CLICKHOUSE, "GRÖSSE"),
+            of(SqlDialect.CLICKHOUSE, "1E"),
+            of(SqlDialect.CLICKHOUSE, "1E5"),
+            of(SqlDialect.CLICKHOUSE, "0X1F"),
+            of(SqlDialect.CLICKHOUSE, "1PRICE$"),
             of(SqlDialect.EXASOL, "1PRICE"),
             of(SqlDialect.EXASOL, "_PRICE"),
             of(SqlDialect.EXASOL, "TOTAL$"),
@@ -320,9 +324,12 @@ class SqlTest {
             of(SqlDialect.H2, "1PRICE"),
             of(SqlDialect.H2, "USER@HOME"),
             of(SqlDialect.MARIADB, "123"),
+            of(SqlDialect.MARIADB, "1e5"),
             of(SqlDialect.MSSQL, "1PRICE"),
             of(SqlDialect.MSSQL, "$PRICE"),
             of(SqlDialect.MYSQL, "123"),
+            of(SqlDialect.MYSQL, "1e5"),
+            of(SqlDialect.MYSQL, "0x1f"),
             of(SqlDialect.MYSQL, "first name"),
             of(SqlDialect.ORACLE, "1PRICE"),
             of(SqlDialect.ORACLE, "_PRICE"),
@@ -339,6 +346,10 @@ class SqlTest {
             of(SqlDialect.REDSHIFT, "$price"),
             of(SqlDialect.SNOWFLAKE, "GRÖSSE"),
             of(SqlDialect.SPARKSQL, "TOTAL$"),
+            of(SqlDialect.SPARKSQL, "123"),
+            of(SqlDialect.SPARKSQL, "1E5"),
+            of(SqlDialect.SPARKSQL, "1L"),
+            of(SqlDialect.SPARKSQL, "1BD"),
             of(SqlDialect.VERTICA, "first-name"),
             of(null, "FIRST NAME")
         );
@@ -353,12 +364,15 @@ class SqlTest {
 
     private static Stream<Arguments> validUnquotedIdentifiers() {
         return Stream.of(
+            of(SqlDialect.CLICKHOUSE, "1PRICE"),
             of(SqlDialect.EXASOL, "GRÖSSE"),
-            of(SqlDialect.EXASOL, "PRICE١"),
+            of(SqlDialect.EXASOL, "PRICE١٢٣٤٥٦٧٨٩"),
             of(SqlDialect.H2, "TOTAL$"),
+            of(SqlDialect.MARIADB, "1price"),
             of(SqlDialect.MARIADB, "price€"),
             of(SqlDialect.MSSQL, "#PRICE"),
             of(SqlDialect.MSSQL, "TOTAL$"),
+            of(SqlDialect.MYSQL, "1price"),
             of(SqlDialect.MYSQL, "größe_1"),
             of(SqlDialect.MYSQL, "price€"),
             of(SqlDialect.ORACLE, "SERIAL#"),
@@ -367,6 +381,7 @@ class SqlTest {
             of(SqlDialect.POSTGRES, "PRICE١"),
             of(SqlDialect.REDSHIFT, "price€"),
             of(SqlDialect.SNOWFLAKE, "TOTAL$"),
+            of(SqlDialect.SPARKSQL, "1PRICE"),
             of(null, "TOTAL$")
         );
     }

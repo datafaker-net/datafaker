@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import static net.datafaker.transformations.Transformer.LINE_SEPARATOR;
 import static net.datafaker.transformations.sql.Casing.DEFAULT_CASING;
@@ -81,6 +82,9 @@ public enum SqlDialect {
     },
     TERADATA("\""),
     VERTICA("\"", Casing.UNCHANGED);
+    // 123, 1e5, 0x1F, and 1L or 1BD in Spark. ClickHouse doesn't allow $ in a name that starts with a digit.
+    private static final Pattern NUMBER = Pattern.compile("(?i)[0-9][0-9_]*(e.*|[LSYFD]|BD)?|0[xb].*|[0-9].*[$].*");
+
     private final String sqlQuoteIdentifier;
     private final Casing unquotedCasing;
     private final TriFunction<Supplier<String>, Supplier<String>, SqlTransformer.Case, String> batchFirstRow;
@@ -191,6 +195,10 @@ public enum SqlDialect {
         return escape(value, quote, quoteEscape == QuoteEscape.BACKSLASH ? '\\' : quote);
     }
 
+    static boolean looksLikeNumber(String name) {
+        return NUMBER.matcher(name).matches();
+    }
+
     /**
      * Checks whether a dialect allows a character in an unquoted identifier.
      *
@@ -204,7 +212,8 @@ public enum SqlDialect {
             return true;
         }
         if (c >= '0' && c <= '9') {
-            return !first;
+            return !first
+                || dialect == CLICKHOUSE || dialect == MARIADB || dialect == MYSQL || dialect == SPARKSQL;
         }
         return switch (dialect == null ? ANSI : dialect) {
             case BIGQUERY, FIREBOLT, PRESTO, SPARKSQL -> c == '_';

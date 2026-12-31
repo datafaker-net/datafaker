@@ -62,7 +62,7 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private boolean isSqlQuoteIdentifierRequiredFor(String name) {
-        if (forceSqlQuoteIdentifierUsage) {
+        if (forceSqlQuoteIdentifierUsage || SqlDialect.looksLikeNumber(name)) {
             return true;
         }
         for (int i = 0; i < name.length(); i++) {
