@@ -125,6 +125,7 @@ public class FakeValuesService {
 
     // Share parsed syntax without retaining Faker instances, arbitrarily large templates or an unbounded number of keys.
     private static final int MAX_CACHED_KEY_LENGTH = 1024;
+    private static final int MAX_CACHED_RESOLVERS = 1024;
     private static final BoundedCache<String, String[]> ARGS_2_SPLITTED_ARGS = new BoundedCache<>(1024);
     private static final BoundedCache<String, String[]> KEY_2_SPLITTED_KEY = new BoundedCache<>(1024);
     private static final BoundedCache<String, String> NAME_2_YAML = new BoundedCache<>(1024);
@@ -964,6 +965,10 @@ public class FakeValuesService {
                 ValueResolver cached = resolver.cached();
                 if (cached != null) {
                     resolvers.put(expr, RegExpContext.of(current, root, context, locale, cached));
+                    // checked after put, so concurrent puts cannot leave the cache over the limit
+                    if (resolvers.size() > MAX_CACHED_RESOLVERS) {
+                        resolvers.clear();
+                    }
                 }
                 return finish(resolver, value, current, root, context);
             }

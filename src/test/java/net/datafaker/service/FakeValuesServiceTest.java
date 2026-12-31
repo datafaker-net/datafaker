@@ -1216,6 +1216,20 @@ class FakeValuesServiceTest {
         assertThat(first.calls).isEqualTo(calls);
     }
 
+    @Test
+    void resolverCacheIsBounded() {
+        TempProviderFaker faker = new TempProviderFaker(new FakeValuesService());
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("5");
+        int calls = faker.calls;
+
+        for (int i = 0; i < 2_000; i++) {
+            assertThat(faker.expression("#{numerify '" + i + "'}")).isEqualTo(String.valueOf(i));
+        }
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("5");
+        // temp() is called again only when the entry is gone
+        assertThat(faker.calls).isGreaterThan(calls);
+    }
+
     public static class TempProvider extends AbstractProvider<BaseProviders> {
         TempProvider(BaseProviders faker) {
             super(faker);
