@@ -4,6 +4,8 @@ import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.IdNumber;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Locale;
 
@@ -27,6 +29,19 @@ class SouthAfricanIdNumberTest {
 
         assertThat(isValidEnZASsn("9202204720083")).isTrue();
         assertThat(isValidEnZASsn("8801235111088")).isTrue();
+    }
+
+    /**
+     * The check digit of every number is correct, only its date does not exist:
+     * the month or day is out of range, or the month has fewer days.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "9232454720087", "9213204720080", "9200204720087", "9202004720085",
+        "9202304720082", "9204314720086", "9211314720081", "9302294720082"
+    })
+    void ssnWithDateThatDoesNotExistIsInvalid(String ssn) {
+        assertThat(isValidEnZASsn(ssn)).isFalse();
     }
 
     @RepeatedTest(100)
