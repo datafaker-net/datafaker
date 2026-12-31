@@ -1222,12 +1222,17 @@ class FakeValuesServiceTest {
         assertThat(faker.expression("#{temp.length}")).isEqualTo("5");
         int calls = faker.calls;
 
-        for (int i = 0; i < 2_000; i++) {
+        for (int i = 0; i < 2_048; i++) {
             assertThat(faker.expression("#{numerify '" + i + "'}")).isEqualTo(String.valueOf(i));
         }
         assertThat(faker.expression("#{temp.length}")).isEqualTo("5");
         // temp() is called again only when the entry is gone
         assertThat(faker.calls).isGreaterThan(calls);
+
+        // the new entry stays, only the oldest one is removed
+        calls = faker.calls;
+        assertThat(faker.expression("#{temp.length}")).isEqualTo("5");
+        assertThat(faker.calls).isEqualTo(calls);
     }
 
     public static class TempProvider extends AbstractProvider<BaseProviders> {
@@ -1243,6 +1248,7 @@ class FakeValuesServiceTest {
     public static class TempProviderFaker extends BaseFaker {
         private final TempProvider provider = new TempProvider(this);
         private int calls;
+        private int lookups;
 
         TempProviderFaker(FakeValuesService service) {
             super(service, new FakerContext(Locale.ENGLISH, new RandomService()));
@@ -1251,6 +1257,12 @@ class FakeValuesServiceTest {
         public TempProvider temp() {
             calls++;
             return provider;
+        }
+
+        @Override
+        public <PR extends ProviderRegistration, AP extends AbstractProvider<PR>> AP getProvider(String simpleClassName) {
+            lookups++;
+            return super.getProvider(simpleClassName);
         }
     }
 
@@ -1264,6 +1276,17 @@ class FakeValuesServiceTest {
         public String temp() {
             return "a".repeat(++calls);
         }
+    }
+
+    @Test
+    void cachesResolverOfRandom() {
+        TempProviderFaker faker = new TempProviderFaker(new FakeValuesService());
+        faker.expression("#{random.nextInt}");
+        int lookups = faker.lookups;
+
+        faker.expression("#{random.nextInt}");
+        // the provider is looked up again only when there is no entry
+        assertThat(faker.lookups).isEqualTo(lookups);
     }
 
     @Test

@@ -42,8 +42,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -809,8 +811,8 @@ public class FakeValuesService {
 
     private String resolveDirective(String expression, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context) {
         SingletonLocale locale = context.getSingletonLocale();
-        Map<String, RegExpContext> resolvers = localeData.resolvers;
-        RegExpContext cached = resolvers.get(expression);
+        LocaleData data = localeData;
+        RegExpContext cached = data.resolvers.get(expression);
         ValueResolver resolver = cached != null && cached.matches(current, root, context, locale) ? cached.resolver() : null;
         Object value = resolver == null ? STALE : resolver.resolve(current, root, context);
         String resolved;
@@ -823,7 +825,7 @@ public class FakeValuesService {
             String directive = expression.substring(0, j);
             while (j < length && Character.isWhitespace(expression.charAt(j))) j++;
             String arguments = j == length ? "" : expression.substring(j);
-            resolved = directive.isEmpty() ? null : resExp(directive, splitArguments(arguments, expression), current, root, context, locale, expression, resolvers);
+            resolved = directive.isEmpty() ? null : resExp(directive, splitArguments(arguments, expression), current, root, context, locale, expression, data);
         }
         if (resolved == null) {
             throw new RuntimeException("Unable to resolve #{" + expression + "} directive for FakerContext " + context + ".");
@@ -955,7 +957,7 @@ public class FakeValuesService {
     }
 
     private @Nullable String resExp(String directive, String[] args, @Nullable Object current, @Nullable ProviderRegistration root, FakerContext context,
-                          SingletonLocale locale, String expr, Map<String, RegExpContext> resolvers) {
+                          SingletonLocale locale, String expr, LocaleData data) {
         List<ValueResolver> res = resolveExpression(directive, args, current, root, context);
         LOG.fine(() -> "resExp(%s [%s]) current: %s, root: %s, context: %s, expr: %s -> res: %s".formatted(directive, Arrays.toString(args), current, root, context, expr, res));
         for (ValueResolver resolver : res) {
@@ -964,11 +966,7 @@ public class FakeValuesService {
                 // if null, an older entry stays: it may still serve another faker
                 ValueResolver cached = resolver.cached();
                 if (cached != null) {
-                    resolvers.put(expr, RegExpContext.of(current, root, context, locale, cached));
-                    // checked after put, so concurrent puts cannot leave the cache over the limit
-                    if (resolvers.size() > MAX_CACHED_RESOLVERS) {
-                        resolvers.clear();
-                    }
+                    data.cacheResolver(expr, RegExpContext.of(current, root, context, locale, cached));
                 }
                 return finish(resolver, value, current, root, context);
             }
@@ -1183,6 +1181,10 @@ public class FakeValuesService {
                 return NULL_VALUE;
             }
 
+            // doWith can replace the result of random(), so it is taken on each call; other getters keep their own target
+            if (fakerAccessor.method().getName().equals("random") && accessor.method().getDeclaringClass() == RandomService.class) {
+                return (current, root, context) -> MethodAndCoercedArgsResolver.invokeAndToString(accessor, root.random());
+            }
             return new MethodAndCoercedArgsResolver(accessor, objectWithMethodToInvoke);
         } catch (InvocationTargetException | IllegalAccessException e) {
             throw new RuntimeException("Failed to resolve faker object and method for %s (dotIndex=%s, args=%s)"
@@ -1489,10 +1491,22 @@ public class FakeValuesService {
         private final LocaleLookup primaryLookup = new LocaleLookup();
         private final Map<List<SingletonLocale>, LocaleLookup> lookups = new ConcurrentHashMap<>();
         private final Map<String, RegExpContext> resolvers = new ConcurrentHashMap<>();
+        private final Queue<String> resolverOrder = new ConcurrentLinkedQueue<>();
 
         private LocaleData(Map<SingletonLocale, FakeValuesInterface> sources, List<SingletonLocale> primaryChain) {
             this.sources = sources;
             this.primaryChain = List.copyOf(primaryChain);
+        }
+
+        // removes the oldest entry when the cache is full
+        private void cacheResolver(String expression, RegExpContext resolver) {
+            if (expression.length() <= MAX_CACHED_KEY_LENGTH && resolvers.put(expression, resolver) == null) {
+                resolverOrder.add(expression);
+                // checked after put, so concurrent puts cannot leave the cache over the limit
+                if (resolvers.size() > MAX_CACHED_RESOLVERS) {
+                    resolvers.remove(resolverOrder.remove());
+                }
+            }
         }
 
         private LocaleLookup lookup(List<SingletonLocale> chain) {
