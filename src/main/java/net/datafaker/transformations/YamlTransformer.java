@@ -151,8 +151,8 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
     private static String scalar(@Nullable Object value) {
         String text = String.valueOf(value);
         // YAML 1.1 has no type for a time, it reads 10:15 as the base 60 number 615
-        final boolean isDate = value instanceof TemporalAccessor && !(value instanceof LocalTime);
-        if (value == null || value instanceof Number || value instanceof Boolean || isDate || isPlainString(text)) {
+        final boolean isUnquotedTemporal = value instanceof TemporalAccessor && !(value instanceof LocalTime);
+        if (value == null || value instanceof Number || value instanceof Boolean || isUnquotedTemporal || isPlainString(text)) {
             return text;
         }
         return quote(text);
