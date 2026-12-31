@@ -93,6 +93,8 @@ Create your own custom faker, which extends `Faker`, and register the custom pro
     }
     ```
 
+`getProvider` keeps one instance of the provider per faker. Always use it if your provider keeps state, such as a counter. With `new Insect(this)`, the state can be lost between calls.
+
 ### Usage
 
 To use the custom faker, you can do the following:
