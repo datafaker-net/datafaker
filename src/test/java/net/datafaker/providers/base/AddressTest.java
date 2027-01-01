@@ -319,6 +319,28 @@ class AddressTest {
         assertThat(localFaker.address().zipCodeByState(localFaker.address().stateAbbr())).matches("[0-9]{4}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "en-US", "es-US"})
+    void zipCodeByStateInUsa(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        assertThat(localFaker.address().zipCodeByState("CA")).matches("9\\d{4}");
+    }
+
+    @Test
+    void zipCodeByStateInBrazil() {
+        BaseFaker localFaker = new BaseFaker(new Locale("pt", "BR"));
+        assertThat(localFaker.address().zipCodeByState("MG")).matches("3\\d{4}-\\d{3}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"es-AR", "en-AR", "de-DE", "pt-BR", "hu", "en-CA"})
+    void zipCodeByStateDoesNotFallBackToUsa(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        assertThatThrownBy(() -> localFaker.address().zipCodeByState("CA"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageStartingWith("address.postcode_by_state.CA is not configured for locale ");
+    }
+
     @Test
     void testCountyByZipCode() {
         final BaseFaker localFaker = new BaseFaker(new Locale("en", "US"));
