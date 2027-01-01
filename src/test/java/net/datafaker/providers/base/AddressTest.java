@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -184,15 +185,15 @@ class AddressTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MX", "PY", "AR"})
-    void latinAmericanStateAbbrIsNotSpanish(String country) {
+    @CsvSource({"MX, 32, CMX", "PY, 18, CEN", "AR, 24, CABA"})
+    void latinAmericanStateAbbrIsNotSpanish(String country, int size, String code) {
         // both "en-MX" and "es-MX" take the abbreviations from "_MX.yml"
         BaseFaker countryFaker = new BaseFaker(new Locale("en", country));
         BaseFaker localFaker = new BaseFaker(new Locale("es", country));
         List<String> expected = countryFaker.fakeValuesService().fetchObject("address.state_abbr", countryFaker.getContext());
         List<String> actual = localFaker.fakeValuesService().fetchObject("address.state_abbr", localFaker.getContext());
 
-        assertThat(actual).isEqualTo(expected).doesNotContain("And", "Cat", "Vas");
+        assertThat(actual).isEqualTo(expected).hasSize(size).contains(code).doesNotContain("And", "Cat", "Vas");
         assertThat(localFaker.address().stateAbbr()).isIn(expected);
     }
 
