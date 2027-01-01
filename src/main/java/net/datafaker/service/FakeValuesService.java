@@ -322,6 +322,9 @@ public class FakeValuesService {
     /**
      * Returns true if the value of the key comes from the English data bundled with Datafaker,
      * so neither the locale nor custom data has its own value.
+     * <p>
+     * <b>Internal:</b> this method is public only because the providers are in another package.
+     * It is not part of the supported API and may change or be removed without notice.
      */
     public boolean isBundledEnglishValue(String key, FakerContext context) {
         Object value = fetchObject(key, context);
