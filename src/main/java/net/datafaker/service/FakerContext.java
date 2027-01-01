@@ -27,7 +27,11 @@ public class FakerContext {
     private static final List<SingletonLocale> DEFAULT_SINGLETON_LOCALE_LIST = List.of(DEFAULT_LOCALE);
     private static final Map<String, String> LANGUAGE_DEFAULT_COUNTRY = Map.ofEntries(
         Map.entry("be", "BY"),
+        Map.entry("bo", "CN"),
+        Map.entry("co", "FR"),
+        Map.entry("cr", "CA"),
         Map.entry("cs", "CZ"),
+        Map.entry("cu", "RU"),
         Map.entry("da", "DK"),
         Map.entry("el", "GR"),
         Map.entry("et", "EE"),
@@ -37,10 +41,12 @@ public class FakerContext {
         Map.entry("ka", "GE"),
         Map.entry("ko", "KR"),
         Map.entry("nb", "NO"),
+        Map.entry("pa", "IN"),
         Map.entry("sq", "AL"),
         Map.entry("sv", "SE"),
         Map.entry("ta", "IN"),
         Map.entry("uk", "UA"),
+        Map.entry("ve", "ZA"),
         Map.entry("vi", "VN"),
         Map.entry("zh", "CN")
     );

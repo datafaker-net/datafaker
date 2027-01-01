@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Nicaragua
+_NI:
+  faker:
+    address:
+      country_code: ['NI']
+      # names and codes from ISO 3166-2:NI
+      state: ["Costa Caribe Norte", "Costa Caribe Sur", "Boaco", "Carazo", "Chinandega", "Chontales", "Estelí", "Granada", "Jinotega", "León", "Madriz", "Managua", "Masaya", "Matagalpa", "Nueva Segovia", "Rivas", "Río San Juan"]
+      state_abbr: ["AN", "AS", "BO", "CA", "CI", "CO", "ES", "GR", "JI", "LE", "MD", "MN", "MS", "MT", "NS", "RI", "SJ"]

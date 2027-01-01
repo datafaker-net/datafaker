@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Cuba
+_CU:
+  faker:
+    address:
+      country_code: ['CU']
+      # names and codes from ISO 3166-2:CU
+      state: ["Pinar del Río", "La Habana", "Matanzas", "Villa Clara", "Cienfuegos", "Sancti Spíritus", "Ciego de Ávila", "Camagüey", "Las Tunas", "Holguín", "Granma", "Santiago de Cuba", "Guantánamo", "Artemisa", "Mayabeque", "Isla de la Juventud"]
+      state_abbr: ["01", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "99"]

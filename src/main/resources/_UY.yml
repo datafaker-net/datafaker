@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Uruguay
+_UY:
+  faker:
+    address:
+      country_code: ['UY']
+      # names and codes from ISO 3166-2:UY
+      state: ["Artigas", "Canelones", "Cerro Largo", "Colonia", "Durazno", "Florida", "Flores", "Lavalleja", "Maldonado", "Montevideo", "Paysandú", "Río Negro", "Rocha", "Rivera", "Salto", "San José", "Soriano", "Tacuarembó", "Treinta y Tres"]
+      state_abbr: ["AR", "CA", "CL", "CO", "DU", "FD", "FS", "LA", "MA", "MO", "PA", "RN", "RO", "RV", "SA", "SJ", "SO", "TA", "TT"]

@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Colombia
+_CO:
+  faker:
+    address:
+      country_code: ['CO']
+      # names and codes from ISO 3166-2:CO
+      state: ["Amazonas", "Antioquia", "Arauca", "Atlántico", "Bolívar", "Boyacá", "Caldas", "Caquetá", "Casanare", "Cauca", "Cesar", "Chocó", "Córdoba", "Cundinamarca", "Distrito Capital de Bogotá", "Guainía", "Guaviare", "Huila", "La Guajira", "Magdalena", "Meta", "Nariño", "Norte de Santander", "Putumayo", "Quindío", "Risaralda", "Santander", "San Andrés, Providencia y Santa Catalina", "Sucre", "Tolima", "Valle del Cauca", "Vaupés", "Vichada"]
+      state_abbr: ["AMA", "ANT", "ARA", "ATL", "BOL", "BOY", "CAL", "CAQ", "CAS", "CAU", "CES", "CHO", "COR", "CUN", "DC", "GUA", "GUV", "HUI", "LAG", "MAG", "MET", "NAR", "NSA", "PUT", "QUI", "RIS", "SAN", "SAP", "SUC", "TOL", "VAC", "VAU", "VID"]

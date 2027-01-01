@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Costa Rica
+_CR:
+  faker:
+    address:
+      country_code: ['CR']
+      # names and codes from ISO 3166-2:CR
+      state: ["Alajuela", "Cartago", "Guanacaste", "Heredia", "Limón", "Puntarenas", "San José"]
+      state_abbr: ["A", "C", "G", "H", "L", "P", "SJ"]

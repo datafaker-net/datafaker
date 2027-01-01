@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Venezuela
+_VE:
+  faker:
+    address:
+      country_code: ['VE']
+      # names and codes from ISO 3166-2:VE
+      state: ["Distrito Capital", "Anzoátegui", "Apure", "Aragua", "Barinas", "Bolívar", "Carabobo", "Cojedes", "Falcón", "Guárico", "Lara", "Mérida", "Miranda", "Monagas", "Nueva Esparta", "Portuguesa", "Sucre", "Táchira", "Trujillo", "Yaracuy", "Zulia", "Dependencias Federales", "La Guaira", "Delta Amacuro", "Amazonas"]
+      state_abbr: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]

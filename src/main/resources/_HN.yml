@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Honduras
+_HN:
+  faker:
+    address:
+      country_code: ['HN']
+      # names and codes from ISO 3166-2:HN
+      state: ["Atlántida", "Choluteca", "Colón", "Comayagua", "Copán", "Cortés", "El Paraíso", "Francisco Morazán", "Gracias a Dios", "Islas de la Bahía", "Intibucá", "Lempira", "La Paz", "Ocotepeque", "Olancho", "Santa Bárbara", "Valle", "Yoro"]
+      state_abbr: ["AT", "CH", "CL", "CM", "CP", "CR", "EP", "FM", "GD", "IB", "IN", "LE", "LP", "OC", "OL", "SB", "VA", "YO"]

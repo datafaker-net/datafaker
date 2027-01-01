@@ -1,0 +1,9 @@
+# encoding: utf-8
+# El Salvador
+_SV:
+  faker:
+    address:
+      country_code: ['SV']
+      # names and codes from ISO 3166-2:SV
+      state: ["Ahuachapán", "Cabañas", "Chalatenango", "Cuscatlán", "La Libertad", "Morazán", "La Paz", "Santa Ana", "San Miguel", "Sonsonate", "San Salvador", "San Vicente", "La Unión", "Usulután"]
+      state_abbr: ["AH", "CA", "CH", "CU", "LI", "MO", "PA", "SA", "SM", "SO", "SS", "SV", "UN", "US"]
