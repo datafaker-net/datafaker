@@ -210,6 +210,26 @@ class VehicleTest {
         assertThat(faker.vehicle().licensePlate("AL")).matches(WORDS_MATCH);
     }
 
+    @Test
+    void usLicensePlatesHaveNoUnfilledPlaceholders() {
+        BaseFaker usFaker = new BaseFaker(Locale.US);
+        Map<String, ?> platesByState = usFaker.fakeValuesService().fetchObject("vehicle.license_plate_by_state", usFaker.getContext());
+
+        assertThat(platesByState).containsKeys("MT", "NC", "NE", "SD", "WY");
+        for (String state : platesByState.keySet()) {
+            for (int i = 0; i < 200; i++) {
+                assertThat(usFaker.vehicle().licensePlate(state)).as(state).doesNotContainPattern("[\\[\\]{}#?]");
+            }
+        }
+    }
+
+    @RepeatedTest(100)
+    void usLicensePlatesAreInTheRangesOfTheState() {
+        BaseFaker usFaker = new BaseFaker(Locale.US);
+        assertThat(usFaker.vehicle().licensePlate("NC")).matches("[A-Z][A-M][A-Z]-\\d{4}");
+        assertThat(usFaker.vehicle().licensePlate("SD")).matches("(\\d[A-Z]\\d|[1-5]\\d[A-Z]|6[0-7][A-Z]) \\d{3}");
+    }
+
     @RepeatedTest(10)
     void testLicensePlateWithParam_Canada() {
         BaseFaker test = new BaseFaker(Locale.CANADA);
