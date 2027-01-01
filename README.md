@@ -478,15 +478,15 @@ Usage with Locales
 -----
 
 ```java
-Faker faker = new Faker(Locale.forLanguageTag("lang-COUNTRY"));
+Faker faker = new Faker(Locale.of("lang", "COUNTRY"));
 ```
 
 For example:
 
 ```java
-String californiaZipCode = new Faker(Locale.forLanguageTag("en-US")).address().zipCodeByState("CA");
-String albanianIdNumber = new Faker(Locale.forLanguageTag("sq-AL")).idNumber().valid();
-String moldovanPhone = new Faker(Locale.forLanguageTag("ru-MD")).phoneNumber().cellPhone();
+String californiaZipCode = new Faker(Locale.of("en", "US")).address().zipCodeByState("CA");
+String albanianIdNumber = new Faker(Locale.of("sq", "AL")).idNumber().valid();
+String moldovanPhone = new Faker(Locale.of("ru", "MD")).phoneNumber().cellPhone();
 ```
 
 Note that most of the data depends on language,
@@ -570,6 +570,18 @@ In the example above,
 * zh_CN (language: Chinese, country: China)
 * zh-TW (language: Chinese, country: Taiwan)
 </details>
+
+### Java 17 and 18
+
+`Locale.of` was added in Java 19. On Java 17 and 18, use the `Locale` constructor (deprecated since Java 19):
+
+```java
+Faker french = new Faker(new Locale("fr", "FR")); // fr_FR
+Faker swedishChef = new Faker(new Locale("en", "BORK")); // en-BORK
+```
+
+`Locale.forLanguageTag("fr-FR")` works too, but not with an underscore (`fr_FR`),
+and not for `ca-CAT`, `en-BORK`, `en-NEP` and `en-PAK`.
 
 RELATED PROJECTS
 ----------------
