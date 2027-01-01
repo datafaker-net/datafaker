@@ -26,17 +26,21 @@ public class AbstractProvider<T extends ProviderRegistration> {
     }
 
     /**
-     * Resolves a value that depends on a state. The default English data is about US states,
-     * so other countries don't fall back to it: "CA" is Catamarca in Argentina, not California.
+     * Resolves a value that depends on a state. The bundled English data is about US states, so locales
+     * with their own states don't fall back to it: "CA" is Catamarca in Argentina, not California.
      */
     String resolveByState(String key, String stateAbbr) {
         String stateKey = key + "." + stateAbbr;
-        Locale locale = faker.getContext().getLocale();
-        boolean isUsa = Locale.ENGLISH.equals(locale) || "US".equals(locale.getCountry());
-        if (!isUsa && !faker.fakeValuesService().hasLocaleData(stateKey, faker.getContext())) {
-            throw new IllegalArgumentException("%s is not configured for locale %s".formatted(stateKey, locale));
+        if (!usesUsStates() && faker.fakeValuesService().isBundledEnglishValue(stateKey, faker.getContext())) {
+            throw new IllegalArgumentException("%s is not configured for locale %s".formatted(stateKey, faker.getContext().getLocale()));
         }
         return resolve(stateKey);
+    }
+
+    private boolean usesUsStates() {
+        Locale locale = faker.getContext().getLocale();
+        return Locale.ENGLISH.equals(locale) || "US".equals(locale.getCountry())
+            || faker.fakeValuesService().isBundledEnglishValue("address.state_abbr", faker.getContext());
     }
 
     @Override

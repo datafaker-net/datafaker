@@ -320,34 +320,39 @@ public class FakeValuesService {
     }
 
     /**
-     * Returns true if the locale, its language or its country has a value for the key,
-     * without falling back to the default English data.
+     * Returns true if the value of the key comes from the English data bundled with Datafaker,
+     * so neither the locale nor custom data has its own value.
      */
-    public boolean hasLocaleData(String key, FakerContext context) {
-        List<SingletonLocale> chain = context.getLocaleChain().stream().filter(locale -> locale != DEFAULT_LOCALE).toList();
-        return findValue(key, localeData, chain) != null;
+    public boolean isBundledEnglishValue(String key, FakerContext context) {
+        Object value = fetchObject(key, context);
+        return value != null && value == findValue(split(key), FakeValuesGrouping.getEnglishFakeValueGrouping());
     }
 
     @Nullable
     private Object findValue(String key, LocaleData data, List<SingletonLocale> chain) {
         String[] path = split(key);
         for (SingletonLocale locale : chain) {
-            Object currentValue = data.sources.get(locale);
-            for (int p = 0; currentValue != null && p < path.length; p++) {
-                String currentPath = path[p];
-                if (currentValue instanceof Map<?, ?> map) {
-                    currentValue = map.get(currentPath);
-                } else if (currentValue instanceof FakeValuesInterface values) {
-                    currentValue = values.get(currentPath);
-                } else {
-                    currentValue = null;
-                }
-            }
-            if (currentValue != null) {
-                return currentValue;
+            Object value = findValue(path, data.sources.get(locale));
+            if (value != null) {
+                return value;
             }
         }
         return null;
+    }
+
+    private static @Nullable Object findValue(String[] path, @Nullable FakeValuesInterface source) {
+        Object currentValue = source;
+        for (int p = 0; currentValue != null && p < path.length; p++) {
+            String currentPath = path[p];
+            if (currentValue instanceof Map<?, ?> map) {
+                currentValue = map.get(currentPath);
+            } else if (currentValue instanceof FakeValuesInterface values) {
+                currentValue = values.get(currentPath);
+            } else {
+                currentValue = null;
+            }
+        }
+        return currentValue;
     }
 
     // name.first_name: [#{Name.femaleFirstName}, #{Name.maleFirstName}] keeps both target lists to pick from directly

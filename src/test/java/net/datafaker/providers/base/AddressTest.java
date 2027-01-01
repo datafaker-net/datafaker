@@ -1,15 +1,22 @@
 package net.datafaker.providers.base;
 
 import net.datafaker.Faker;
+import net.datafaker.service.FakeValuesService;
+import net.datafaker.service.FakerContext;
+import net.datafaker.service.RandomService;
 import org.assertj.core.api.Condition;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.DecimalFormatSymbols;
 import java.util.Collection;
 import java.util.List;
@@ -324,6 +331,45 @@ class AddressTest {
     void zipCodeByStateInUsa(String locale) {
         BaseFaker localFaker = new BaseFaker(new Locale(locale));
         assertThat(localFaker.address().zipCodeByState("CA")).matches("9\\d{4}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"fr-FR", "en-GB", "pt-PT", "ru", "sv", "und", "en-Latn", "en-001"})
+    void localesWithoutOwnStatesUseUsStates(String languageTag) {
+        BaseFaker localFaker = new BaseFaker(Locale.forLanguageTag(languageTag));
+        String state = localFaker.address().stateAbbr();
+        assertThat(localFaker.address().zipCodeByState(state)).matches("\\d{5}");
+        assertThat(localFaker.vehicle().licensePlate("CA")).matches("\\d[A-Z]{3}\\d{3}");
+    }
+
+    @Test
+    void zipCodeByStateUsesCustomEnglishData(@TempDir Path dir) throws IOException {
+        Path file = Files.writeString(dir.resolve("custom.yml"), """
+            en:
+              faker:
+                address:
+                  postcode_by_state:
+                    QQ: "77###"
+            """);
+        BaseFaker localFaker = new BaseFaker(Locale.GERMANY);
+        localFaker.addPath(Locale.ENGLISH, file);
+
+        assertThat(localFaker.address().zipCodeByState("QQ")).matches("77\\d{3}");
+        assertThatThrownBy(() -> localFaker.address().zipCodeByState("CA")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void zipCodeByStateUsesOverriddenFetchObject() {
+        FakeValuesService service = new FakeValuesService() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> T fetchObject(String key, FakerContext context) {
+                return "address.postcode_by_state.QQ".equals(key) ? (T) List.of("77###") : super.fetchObject(key, context);
+            }
+        };
+        BaseFaker localFaker = new BaseFaker(service, new FakerContext(Locale.GERMANY, new RandomService()));
+
+        assertThat(localFaker.address().zipCodeByState("QQ")).matches("77\\d{3}");
     }
 
     @Test
