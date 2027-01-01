@@ -20,6 +20,8 @@ it:
       street_address:
         - "#{street_name} #{building_number}"
         - "#{street_name} #{building_number}, #{secondary_address}"
+      full_address:
+        - "#{street_address}, #{city}, #{state_abbr} #{zip_code}"
       default_country: [Italia]
 
     company:

@@ -259,6 +259,17 @@ class AddressTest {
         assertThat(f.address().fullAddress()).isNotEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"it", "it-IT", "it-CH"})
+    void italianFullAddressHasAtMostOneSecondaryAddress(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        Pattern secondaryAddress = Pattern.compile("(Appartamento|Piano) \\d");
+        for (int i = 0; i < 100; i++) {
+            String fullAddress = localFaker.address().fullAddress();
+            assertThat(secondaryAddress.matcher(fullAddress).results().count()).as(fullAddress).isLessThanOrEqualTo(1);
+        }
+    }
+
     @Test
     void eirCode_ireland() {
         BaseFaker f = new BaseFaker(new Locale("en", "IE"));
