@@ -1020,7 +1020,7 @@ public class FakeValuesService {
         }
 
         // resolve method references on faker object like #{regexify '[a-z]'}
-        if (dotIndex == -1 && root != null && (current == null || root.getClass() != current.getClass())) {
+        if (dotIndex == -1 && root != null) {
             MethodAndCoercedArgs accessor = retrieveMethodAccessor(root, directive, args);
             ValueResolver format = resolveFormat(accessor);
             res.add(format == null ? resolveFromMethodOn(root, accessor) : format);
