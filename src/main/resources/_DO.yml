@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Dominican Republic
+_DO:
+  faker:
+    address:
+      country_code: ['DO']
+      # names and codes from ISO 3166-2:DO
+      state: ["Distrito Nacional", "Azua", "Baoruco", "Barahona", "Dajabón", "Duarte", "Elías Piña", "El Seibo", "Espaillat", "Independencia", "La Altagracia", "La Romana", "La Vega", "María Trinidad Sánchez", "Monte Cristi", "Pedernales", "Peravia", "Puerto Plata", "Hermanas Mirabal", "Samaná", "San Cristóbal", "San Juan", "San Pedro de Macorís", "Sánchez Ramírez", "Santiago", "Santiago Rodríguez", "Valverde", "Monseñor Nouel", "Monte Plata", "Hato Mayor", "San José de Ocoa", "Santo Domingo"]
+      state_abbr: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32"]

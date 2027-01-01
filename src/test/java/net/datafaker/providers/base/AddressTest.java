@@ -215,6 +215,35 @@ class AddressTest {
         assertThat(stateAbbrs).hasSize(17).contains("And");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "BO, 9, Cochabamba, C", "CL, 16, Valparaíso, VS", "CO, 33, Antioquia, ANT", "CR, 7, Alajuela, A",
+        "CU, 16, La Habana, 03", "DO, 32, Puerto Plata, 18", "EC, 24, Pichincha, P", "GQ, 8, Bioko Norte, BN",
+        "GT, 22, Guatemala, 01", "HN, 18, Cortés, CR", "NI, 17, Managua, MN", "PA, 14, Colón, 3",
+        "PE, 25, Cusco, CUS", "SV, 14, San Salvador, SS", "UY, 19, Montevideo, MO", "VE, 25, Zulia, V"
+    })
+    void spanishSpeakingCountriesHaveTheirOwnStates(String country, int size, String state, String code) {
+        BaseFaker localFaker = new BaseFaker(new Locale("es", country));
+        List<String> states = localFaker.fakeValuesService().fetchObject("address.state", localFaker.getContext());
+        List<String> codes = localFaker.fakeValuesService().fetchObject("address.state_abbr", localFaker.getContext());
+
+        assertThat(states).hasSize(size).doesNotHaveDuplicates().contains(state);
+        assertThat(codes).hasSize(size).doesNotHaveDuplicates();
+        assertThat(codes.indexOf(code)).isEqualTo(states.indexOf(state));
+        assertThat(localFaker.address().stateAbbr()).isIn(codes);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"bo, BO", "co, CO", "cr, CR", "cu, CU", "pa, PA", "sv, SV", "ve, VE"})
+    void languageIsNotMistakenForCountryWithSameCode(String language, String country) {
+        BaseFaker languageFaker = new BaseFaker(new Locale(language));
+        BaseFaker countryFaker = new BaseFaker(new Locale("es", country));
+        List<String> languageStates = languageFaker.fakeValuesService().fetchObject("address.state", languageFaker.getContext());
+        List<String> countryStates = countryFaker.fakeValuesService().fetchObject("address.state", countryFaker.getContext());
+
+        assertThat(languageStates).isNotEqualTo(countryStates);
+    }
+
     @Test
     void spanishSpeakersInUsaLiveInUsStates() {
         BaseFaker enFaker = new BaseFaker(Locale.US);

@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Equatorial Guinea
+_GQ:
+  faker:
+    address:
+      country_code: ['GQ']
+      # names and codes from ISO 3166-2:GQ
+      state: ["Annobón", "Bioko Norte", "Bioko Sur", "Centro Sur", "Djibloho", "Kié-Ntem", "Litoral", "Wele-Nzas"]
+      state_abbr: ["AN", "BN", "BS", "CS", "DJ", "KN", "LI", "WN"]

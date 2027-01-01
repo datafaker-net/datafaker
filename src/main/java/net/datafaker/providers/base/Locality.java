@@ -22,6 +22,7 @@ public class Locality extends AbstractProvider<BaseProviders> {
         "_kr",
         "_lv", "_no", "_md", "_mk", "_nl", "_pl", "_py", "_ru", "_se", "_tr", "_tw", "_ua", "_us", "_uz", "_vn",
         "_es", "_sk", "_id", "_hr", "_pt", "_ie", "_it", "_de", "_am", "_mx", "_br", "_be", "_th",
+        "_bo", "_cl", "_co", "_cr", "_cu", "_do", "_ec", "_gq", "_gt", "_hn", "_ni", "_pa", "_pe", "_sv", "_uy", "_ve",
         "ar", "be", "bg", "by", "ca", "ca-cat", "cs", "cs-cz",
         "da-dk", "de", "de-at", "de-ch",
         "el-gr", "en", "en-au", "en-au-ocker", "en-bork", "en-ca", "en-gb", "en-ie", "en-in", "en-md", "en-ms", "en-nep",
