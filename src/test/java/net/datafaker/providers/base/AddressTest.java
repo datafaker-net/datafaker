@@ -242,6 +242,17 @@ class AddressTest {
         assertThat(faker.address().fullAddress()).isNotEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"es", "es-ES", "es-MX", "es-PY"})
+    void spanishFullAddressHasAtMostOneSecondaryAddress(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        Pattern secondaryAddress = Pattern.compile("(Esc\\.|Puerta|Apartamento|Departamento|Depto\\.|Interior|Int\\.|Piso) [?\\d]");
+        for (int i = 0; i < 100; i++) {
+            String fullAddress = localFaker.address().fullAddress();
+            assertThat(secondaryAddress.matcher(fullAddress).results().count()).as(fullAddress).isLessThanOrEqualTo(1);
+        }
+    }
+
     @Test
     void fullAddress_estonia() {
         BaseFaker f = new BaseFaker(new Locale("et", "EE"));
@@ -386,6 +397,46 @@ class AddressTest {
     void cyrillicStreetName(String locale) {
         BaseFaker localFaker = new BaseFaker(new Locale(locale));
         assertThat(localFaker.address().streetName()).isNotEmpty().matches(CYRILLIC_LETTERS);
+    }
+
+    @RepeatedTest(10)
+    void ukrainianFullAddress() {
+        BaseFaker localFaker = new BaseFaker(new Locale("uk", "UA"));
+        assertThat(localFaker.address().fullAddress()).matches("\\S+ \\S+, \\d+, (кв\\. \\d+, )?[^,\\d]+, \\d{5}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "bg", "ca", "ca-CAT", "ca-ES", "da-DK", "el-GR", "en-GB", "en-IL", "en-MD", "en-MS", "en-NEP", "en-NG", "en-PH",
+        "en-SE", "en-SG", "en-UG", "en-ZA", "fa", "fi-FI", "hr", "id", "id-ID", "lv", "mk", "nb-NO", "no-NO", "pt", "pt-PT",
+        "ro-MD", "sq", "sv", "sv-SE", "th", "tr", "uk"
+    })
+    void fullAddressOutsideUsaHasNoUsState(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        for (int i = 0; i < 50; i++) {
+            assertThat(localFaker.address().fullAddress())
+                .doesNotContain("  ")
+                .doesNotContainPattern(", [A-Z]{2} ");
+        }
+    }
+
+    @RepeatedTest(50)
+    void catalanFullAddressHasAtMostOneSecondaryAddress() {
+        BaseFaker localFaker = new BaseFaker(new Locale("ca-CAT"));
+        assertThat(localFaker.address().fullAddress()).doesNotContainPattern("(Esc\\.|Porta) \\d+.*(Esc\\.|Porta) \\d+");
+    }
+
+    @RepeatedTest(10)
+    void malaysianFullAddress() {
+        BaseFaker localFaker = new BaseFaker(new Locale("en-MS"));
+        assertThat(localFaker.address().fullAddress()).matches("((Apt\\.|Suite) \\d+, )?No\\. \\d+, [^,]+, \\d{5} [^,]+");
+    }
+
+    @RepeatedTest(10)
+    void southAfricanPostcode() {
+        BaseFaker localFaker = new BaseFaker(new Locale("en-ZA"));
+        assertThat(localFaker.address().postcode()).matches("\\d{4}");
+        assertThat(localFaker.address().fullAddress()).matches(".+, [^,]+, \\d{4}");
     }
 
     @RepeatedTest(10)

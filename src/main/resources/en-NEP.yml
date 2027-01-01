@@ -28,6 +28,9 @@ en-NEP:
       name_with_middle:
         - "#{first_name} #{last_name} #{last_name}"
     address:
+      full_address:
+        - "#{street_address}, #{city} #{zip_code}"
+        - "#{secondary_address} #{street_address}, #{city} #{zip_code}"
       default_time_zone: ["Asia/Kathmandu"]
       default_country_code: ["NP"]
       postcode: ['#####']

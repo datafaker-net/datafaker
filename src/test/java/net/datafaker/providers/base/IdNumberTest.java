@@ -45,9 +45,11 @@ class IdNumberTest {
     private static final Faker NORWEGIAN = new Faker(new Locale("no", "NO"));
     private static final Faker DUTCH = new Faker(new Locale("nl", "NL"));
     private static final Faker SPANISH = new Faker(new Locale("es", "ES"));
+    private static final Faker CATALAN = new Faker(new Locale("ca", "CAT"));
     private static final Faker POLISH = new Faker(new Locale("pl", "PL"));
     private static final Faker IRISH = new Faker(new Locale("en", "IE"));
     private static final Faker INDIAN = new Faker(new Locale("en", "IN"));
+    private static final Faker PAKISTANI = new Faker(new Locale("en", "PK"));
 
     @Test
     void testValid() {
@@ -343,6 +345,13 @@ class IdNumberTest {
     }
 
     @RepeatedTest(100)
+    void catalanLocaleUsesSpanishIdNumber() {
+        assertThatPin(CATALAN.idNumber().valid()).matches(IdNumberPatterns.SPANISH);
+        assertThatPin(CATALAN.idNumber().invalid()).matches(IdNumberPatterns.SPANISH);
+        assertThatPin(CATALAN.idNumber().valid(new IdNumberRequest(20, 30, ANY)).idNumber()).matches(IdNumberPatterns.SPANISH);
+    }
+
+    @RepeatedTest(100)
     void irishIdNumber_valid() {
         assertThatPin(IRISH.idNumber().valid()).matches(IdNumberPatterns.IRISH);
         assertThatPin(IRISH.expression("#{id_number.valid}")).matches(IdNumberPatterns.IRISH);
@@ -364,6 +373,18 @@ class IdNumberTest {
     @RepeatedTest(100)
     void indianIdNumber_invalid() {
         assertThatPin(INDIAN.idNumber().invalid()).matches(IdNumberPatterns.INDIAN);
+    }
+
+    @RepeatedTest(100)
+    void pakistaniIdNumber_valid() {
+        assertThatPin(PAKISTANI.idNumber().valid()).matches(IdNumberPatterns.PAKISTANI);
+        assertThatPin(PAKISTANI.expression("#{id_number.valid}")).matches(IdNumberPatterns.PAKISTANI);
+        assertThatPin(PAKISTANI.idNumber().valid(new IdNumberRequest(20, 30, ANY)).idNumber()).matches(IdNumberPatterns.PAKISTANI);
+    }
+
+    @RepeatedTest(100)
+    void pakistaniIdNumber_invalid() {
+        assertThatPin(PAKISTANI.idNumber().invalid()).matches(IdNumberPatterns.PAKISTANI);
     }
 
     private static AbstractStringAssert<?> assertThatPin(String pin) {

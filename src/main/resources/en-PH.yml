@@ -1,6 +1,11 @@
 # English language, Philippines
 en-PH:
   faker:
+    address:
+      full_address:
+        - "#{street_address}, #{zip_code} #{city}"
+        - "#{secondary_address} #{street_address}, #{zip_code} #{city}"
+
     internet:
       domain_suffix: [com, ph, com.ph]
       free_email: [yahoo.com, gmail.com, aol.com]

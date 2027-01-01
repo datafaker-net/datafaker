@@ -662,6 +662,9 @@
       "type": "net.datafaker.idnumbers.NorwegianIdNumber"
     },
     {
+      "type": "net.datafaker.idnumbers.PakistaniIdNumber"
+    },
+    {
       "type": "net.datafaker.idnumbers.PolishIdNumber"
     },
     {
