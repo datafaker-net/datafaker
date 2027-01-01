@@ -19,7 +19,7 @@ _ES:
       domain_suffix: [com, es, info, com.es, org]
 
     passport:
-      valid: "[A-z0-9]{2,3}[0-9]{6}"
+      valid: "[A-Z0-9]{2,3}[0-9]{6}"
 
     phone_number:
       country_code: ['34']

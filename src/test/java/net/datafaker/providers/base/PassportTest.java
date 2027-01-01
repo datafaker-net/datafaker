@@ -70,7 +70,7 @@ class PassportTest {
     @RepeatedTest(10)
     void testValidSpain() {
         assertThat(new BaseFaker(new Locale("es")).passport().valid())
-            .matches("[A-z0-9]{2,3}[0-9]{6}");
+            .matches("[A-Z0-9]{2,3}[0-9]{6}");
     }
 
     @RepeatedTest(10)
