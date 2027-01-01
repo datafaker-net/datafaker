@@ -3,6 +3,9 @@
 _DK:
   faker:
     address:
+      full_address:
+        - "#{street_address}, #{zip_code} #{city}"
+        - "#{street_address}, #{secondary_address}, #{zip_code} #{city}"
       country_code: [ 'DK' ]
       postcode: ['####']
       building_number: ['###', '##', '#']

@@ -2,6 +2,9 @@
 _HR:
   faker:
     address:
+      full_address:
+        - "#{street_address}, #{zip_code} #{city}"
+        - "#{street_address}, #{secondary_address}, #{zip_code} #{city}"
       country_code: [ 'HR' ]
       building_number: ['###', '##', '#', '##a', '##b', '##c']
       postcode: ['10###', '20###', '21###', '22###', '23###', '31###', '32###', '33###', '34###', '35###', '40###', '42###', '43###', '44###', '47###', '48###', '49###', '51###', '52###', '53###']
