@@ -31,7 +31,7 @@ public class Address extends AbstractProvider<BaseProviders> {
     }
 
     public String secondaryAddress() {
-        return faker.numerify(resolve("address.secondary_address"));
+        return faker.bothify(resolve("address.secondary_address"), true);
     }
 
     /**

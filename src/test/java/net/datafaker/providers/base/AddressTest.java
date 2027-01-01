@@ -245,11 +245,23 @@ class AddressTest {
     @ParameterizedTest
     @ValueSource(strings = {"es", "es-ES", "es-MX", "es-PY"})
     void spanishFullAddressHasAtMostOneSecondaryAddress(String locale) {
-        BaseFaker localFaker = new BaseFaker(new Locale(locale));
-        Pattern secondaryAddress = Pattern.compile("(Esc\\.|Puerta|Apartamento|Departamento|Depto\\.|Interior|Int\\.|Piso) [?\\d]");
+        BaseFaker localFaker = new BaseFaker(Locale.forLanguageTag(locale));
+        Pattern secondaryAddress = Pattern.compile("(Esc\\.|Puerta|Apartamento|Departamento|Depto\\.|Interior|Int\\.|Piso) [A-Z]?\\d|\\dª Planta|Planta (?:alta|baja)");
         for (int i = 0; i < 100; i++) {
             String fullAddress = localFaker.address().fullAddress();
+            assertThat(fullAddress).doesNotContain("?", "#");
             assertThat(secondaryAddress.matcher(fullAddress).results().count()).as(fullAddress).isLessThanOrEqualTo(1);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"es-MX", "es-PY"})
+    void spanishSecondaryAddressReplacesPlaceholders(String locale) {
+        BaseFaker localFaker = new BaseFaker(Locale.forLanguageTag(locale));
+        Pattern secondaryAddress = Pattern.compile(
+            "Apartamento \\d{2}|Departamento \\d{3}|Depto\\. \\d{3}|Interior ([A-Z]\\d|\\d{3})|Int\\. \\d|Piso \\d{1,2}|\\dª Planta|Planta (?:alta|baja)");
+        for (int i = 0; i < 100; i++) {
+            assertThat(localFaker.address().secondaryAddress()).matches(secondaryAddress);
         }
     }
 
