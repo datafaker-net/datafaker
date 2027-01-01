@@ -422,6 +422,13 @@ class AddressTest {
     }
 
     @RepeatedTest(10)
+    void southAfricanPostcode() {
+        BaseFaker localFaker = new BaseFaker(new Locale("en-ZA"));
+        assertThat(localFaker.address().postcode()).matches("\\d{4}");
+        assertThat(localFaker.address().fullAddress()).matches(".+, [^,]+, \\d{4}");
+    }
+
+    @RepeatedTest(10)
     void dutchAddress() {
         assertThat(NL_FAKER.address().stateAbbr()).matches("[A-Z]{2}");
         assertThat(NL_FAKER.address().fullAddress()).matches("[A-Z].+, [0-9]{4} [A-Z]{2}, [A-Z].+");
