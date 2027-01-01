@@ -61,7 +61,9 @@ public class IdNumber extends AbstractProvider<BaseProviders> {
     }
 
     private String country() {
-        return faker.getContext().getLocale().getCountry();
+        String country = faker.getContext().getLocale().getCountry();
+        // The legacy en-PAK locale uses a three-letter country code; generators register ISO 3166-1 alpha-2 codes.
+        return "PAK".equals(country) ? "PK" : country;
     }
 
     public String ssnValid() {
