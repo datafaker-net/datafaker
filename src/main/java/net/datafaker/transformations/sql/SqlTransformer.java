@@ -62,15 +62,14 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
     }
 
     private boolean isSqlQuoteIdentifierRequiredFor(String name) {
-        if (forceSqlQuoteIdentifierUsage || dialect != null && dialect.requiresQuotingForIdentifierEscape(name)) {
+        if (forceSqlQuoteIdentifierUsage || SqlDialect.looksLikeNumber(name)) {
             return true;
         }
         for (int i = 0; i < name.length(); i++) {
-            if (casing == Casing.TO_UPPER && Character.isLowerCase(name.charAt(i))
-                || casing == Casing.TO_LOWER && Character.isUpperCase(name.charAt(i))
-                || name.charAt(i) == openSqlIdentifier
-                || name.charAt(i) == closeSqlIdentifier
-                || name.charAt(i) == DEFAULT_CATALOG_SEPARATOR) {
+            char c = name.charAt(i);
+            if (casing == Casing.TO_UPPER && Character.isLowerCase(c)
+                || casing == Casing.TO_LOWER && Character.isUpperCase(c)
+                || !SqlDialect.isCharacterAllowedInUnquotedName(dialect, c, i == 0)) {
                 return true;
             }
         }

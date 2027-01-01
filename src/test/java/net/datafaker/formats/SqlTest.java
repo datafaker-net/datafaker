@@ -7,6 +7,7 @@ import net.datafaker.transformations.Field;
 import net.datafaker.transformations.Schema;
 import net.datafaker.transformations.sql.SqlDialect;
 import net.datafaker.transformations.sql.SqlTransformer;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -290,6 +291,111 @@ class SqlTest {
             of(SqlDialect.CLICKHOUSE, "S\\1", "T\\2", "A\\B", "INSERT INTO `S\\\\1`.`T\\\\2` (`A\\\\B`) VALUES ('x');"),
             of(SqlDialect.MYSQL, "s1", "t2", "a`\\b", "INSERT INTO s1.t2 (`a``\\b`) VALUES ('x');")
         );
+    }
+
+    @ParameterizedTest
+    @MethodSource("namesThatNeedQuotes")
+    void quotesNamesThatNeedQuotes(@Nullable SqlDialect dialect, String name) {
+        String quotes = dialect == null ? "\"" : dialect.getSqlQuoteIdentifier();
+        String quoted = quotes.charAt(0) + name + quotes.charAt(quotes.length() - 1);
+
+        assertThat(insertInto(name, name, name, dialect))
+            .isEqualTo("INSERT INTO %1$s.%1$s (%1$s) VALUES ('x');", quoted);
+    }
+
+    private static Stream<Arguments> namesThatNeedQuotes() {
+        return Stream.of(
+            of(SqlDialect.BIGQUERY, "1price"),
+            of(SqlDialect.BIGQUERY, "total$"),
+            of(SqlDialect.CALCITE, "1PRICE"),
+            of(SqlDialect.CALCITE, "USER@HOME"),
+            of(SqlDialect.CLICKHOUSE, "GRÖSSE"),
+            of(SqlDialect.CLICKHOUSE, "1E"),
+            of(SqlDialect.CLICKHOUSE, "1E5"),
+            of(SqlDialect.CLICKHOUSE, "0X1F"),
+            of(SqlDialect.CLICKHOUSE, "1PRICE$"),
+            of(SqlDialect.EXASOL, "1PRICE"),
+            of(SqlDialect.EXASOL, "_PRICE"),
+            of(SqlDialect.EXASOL, "TOTAL$"),
+            of(SqlDialect.EXASOL, "١PRICE"),
+            of(SqlDialect.FIREBOLT, "1PRICE"),
+            of(SqlDialect.FIREBOLT, "TOTAL$"),
+            of(SqlDialect.FIREBOLT, "USER@HOME"),
+            of(SqlDialect.H2, "1PRICE"),
+            of(SqlDialect.H2, "USER@HOME"),
+            of(SqlDialect.MARIADB, "123"),
+            of(SqlDialect.MARIADB, "1e5"),
+            of(SqlDialect.MSSQL, "1PRICE"),
+            of(SqlDialect.MSSQL, "$PRICE"),
+            of(SqlDialect.MYSQL, "123"),
+            of(SqlDialect.MYSQL, "1e5"),
+            of(SqlDialect.MYSQL, "0x1f"),
+            of(SqlDialect.MYSQL, "first name"),
+            of(SqlDialect.ORACLE, "1PRICE"),
+            of(SqlDialect.ORACLE, "_PRICE"),
+            of(SqlDialect.ORACLE, "$PRICE"),
+            of(SqlDialect.ORACLE, "#PRICE"),
+            of(SqlDialect.PHOENIX, "_PRICE"),
+            of(SqlDialect.PHOENIX, "TOTAL$"),
+            of(SqlDialect.POSTGRES, "1PRICE"),
+            of(SqlDialect.POSTGRES, "$PRICE"),
+            of(SqlDialect.POSTGRES, "ITEM#"),
+            of(SqlDialect.POSTGRES, "FIRST NAME"),
+            of(SqlDialect.PRESTO, "total$"),
+            of(SqlDialect.REDSHIFT, "1price"),
+            of(SqlDialect.REDSHIFT, "$price"),
+            of(SqlDialect.SNOWFLAKE, "GRÖSSE"),
+            of(SqlDialect.SPARKSQL, "TOTAL$"),
+            of(SqlDialect.SPARKSQL, "123"),
+            of(SqlDialect.SPARKSQL, "1E5"),
+            of(SqlDialect.SPARKSQL, "1L"),
+            of(SqlDialect.SPARKSQL, "1BD"),
+            of(SqlDialect.VERTICA, "first-name"),
+            of(null, "FIRST NAME")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("namesThatDoNotNeedQuotes")
+    void doesNotQuoteNamesThatDoNotNeedQuotes(@Nullable SqlDialect dialect, String name) {
+        assertThat(insertInto(name, name, name, dialect))
+            .isEqualTo("INSERT INTO %1$s.%1$s (%1$s) VALUES ('x');", name);
+    }
+
+    private static Stream<Arguments> namesThatDoNotNeedQuotes() {
+        return Stream.of(
+            of(SqlDialect.CLICKHOUSE, "1PRICE"),
+            of(SqlDialect.EXASOL, "GRÖSSE"),
+            of(SqlDialect.EXASOL, "PRICE١٢٣٤٥٦٧٨٩"),
+            of(SqlDialect.H2, "TOTAL$"),
+            of(SqlDialect.MARIADB, "1price"),
+            of(SqlDialect.MARIADB, "price€"),
+            of(SqlDialect.MSSQL, "#PRICE"),
+            of(SqlDialect.MSSQL, "TOTAL$"),
+            of(SqlDialect.MYSQL, "1price"),
+            of(SqlDialect.MYSQL, "größe_1"),
+            of(SqlDialect.MYSQL, "price€"),
+            of(SqlDialect.ORACLE, "SERIAL#"),
+            of(SqlDialect.PHOENIX, "GRÖSSE_1"),
+            of(SqlDialect.POSTGRES, "_PRICE€"),
+            of(SqlDialect.POSTGRES, "PRICE١"),
+            of(SqlDialect.REDSHIFT, "price€"),
+            of(SqlDialect.SNOWFLAKE, "TOTAL$"),
+            of(SqlDialect.SPARKSQL, "1PRICE"),
+            of(null, "TOTAL$")
+        );
+    }
+
+    @Test
+    void doesNotQuoteTableVariablesAndDatabaseLinks() {
+        assertThat(insertInto("", "@T", "ID", SqlDialect.MSSQL)).isEqualTo("INSERT INTO @T (ID) VALUES ('x');");
+        assertThat(insertInto("HR", "EMP@REMOTE", "ID", SqlDialect.ORACLE)).isEqualTo("INSERT INTO HR.EMP@REMOTE (ID) VALUES ('x');");
+    }
+
+    private static String insertInto(String schemaName, String tableName, String fieldName, @Nullable SqlDialect dialect) {
+        return SqlTransformer.<String>builder()
+            .schemaName(schemaName).tableName(tableName).dialect(dialect).build()
+            .generate(Schema.of(field(fieldName, () -> "x")), 1);
     }
 
     @Test

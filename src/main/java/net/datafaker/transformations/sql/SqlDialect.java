@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import static net.datafaker.transformations.Transformer.LINE_SEPARATOR;
 import static net.datafaker.transformations.sql.Casing.DEFAULT_CASING;
@@ -81,6 +82,9 @@ public enum SqlDialect {
     },
     TERADATA("\""),
     VERTICA("\"", Casing.UNCHANGED);
+    // 123, 1e5, 0x1F, and 1L or 1BD in Spark. ClickHouse doesn't allow $ in a name that starts with a digit.
+    private static final Pattern NUMBER_LIKE_NAME = Pattern.compile("(?i)[0-9][0-9_]*(e.*|[LSYFD]|BD)?|0[xb].*|[0-9].*[$].*");
+
     private final String sqlQuoteIdentifier;
     private final Casing unquotedCasing;
     private final TriFunction<Supplier<String>, Supplier<String>, SqlTransformer.Case, String> batchFirstRow;
@@ -191,8 +195,30 @@ public enum SqlDialect {
         return escape(value, quote, quoteEscape == QuoteEscape.BACKSLASH ? '\\' : quote);
     }
 
-    boolean requiresQuotingForIdentifierEscape(String name) {
-        return identifierQuoteEscape == BACKSLASH && name.indexOf('\\') >= 0;
+    static boolean looksLikeNumber(String name) {
+        return NUMBER_LIKE_NAME.matcher(name).matches();
+    }
+
+    static boolean isCharacterAllowedInUnquotedName(@Nullable SqlDialect dialect, char c, boolean isFirstCharacter) {
+        if (c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
+            return true;
+        }
+        if (c >= '0' && c <= '9') {
+            return !isFirstCharacter
+                || dialect == CLICKHOUSE || dialect == MARIADB || dialect == MYSQL || dialect == SPARKSQL;
+        }
+        return switch (dialect == null ? ANSI : dialect) {
+            case BIGQUERY, FIREBOLT, PRESTO, SPARKSQL -> c == '_';
+            case CLICKHOUSE, SNOWFLAKE -> c == '_' || c == '$' && !isFirstCharacter;
+            case EXASOL -> Character.isLetter(c) || !isFirstCharacter && (c == '_' || Character.isDigit(c));
+            // #T is a temporary table, @T a table variable
+            case MSSQL -> Character.isLetter(c) || c == '_' || c == '#' || c == '@' || c == '$' && !isFirstCharacter;
+            // T@LINK is a table in another database
+            case ORACLE -> Character.isLetter(c) || !isFirstCharacter && (c == '_' || c == '$' || c == '#' || c == '@');
+            case PHOENIX -> !isFirstCharacter && (Character.isLetter(c) || c == '_');
+            case MARIADB, MYSQL, POSTGRES, REDSHIFT -> c == '_' || c > 127 || c == '$' && !isFirstCharacter;
+            default -> Character.isLetter(c) || c == '_' || c == '$' && !isFirstCharacter;
+        };
     }
 
     /**
