@@ -258,8 +258,10 @@ class AddressTest {
     @ValueSource(strings = {"es-MX", "es-PY"})
     void spanishSecondaryAddressReplacesPlaceholders(String locale) {
         BaseFaker localFaker = new BaseFaker(Locale.forLanguageTag(locale));
+        Pattern secondaryAddress = Pattern.compile(
+            "Apartamento \\d{2}|Departamento \\d{3}|Depto\\. \\d{3}|Interior ([A-Z]\\d|\\d{3})|Int\\. \\d|Piso \\d{1,2}|\\dª Planta|Planta (?:alta|baja)");
         for (int i = 0; i < 100; i++) {
-            assertThat(localFaker.address().secondaryAddress()).doesNotContain("?", "#");
+            assertThat(localFaker.address().secondaryAddress()).matches(secondaryAddress);
         }
     }
 
