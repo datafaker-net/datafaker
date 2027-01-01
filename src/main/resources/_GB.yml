@@ -3,6 +3,9 @@
 _GB:
   faker:
     address:
+      full_address:
+        - "#{street_address}, #{city}, #{zip_code}"
+        - "#{secondary_address} #{street_address}, #{city}, #{zip_code}"
       country_code: ["GB"]
       postcode: /[A-PR-UWYZ]([A-HK-Y][0-9][ABEHMNPRVWXY0-9]?|[0-9][ABCDEFGHJKPSTUW0-9]?) [0-9][ABD-HJLNP-UW-Z]{2}/
 

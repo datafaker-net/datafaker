@@ -3,6 +3,9 @@
 _LV:
   faker:
     address:
+      full_address:
+        - "#{street_address}, #{city}, #{zip_code}"
+        - "#{street_address}, #{secondary_address}, #{city}, #{zip_code}"
       country_code: ['LV']
       postcode: ["LV-####"]
       building_number: ["####", "###", "##"]
