@@ -15,7 +15,7 @@ final class CountryCodes {
             case "CAT" -> "ES";
             case "NEP" -> "NP";
             case "PAK" -> "PK";
-            case "BORK" -> "US"; // what the hell is BORK?
+            case "BORK" -> "US"; // fictional Swedish Chef locale
             default -> country;
         };
     }
