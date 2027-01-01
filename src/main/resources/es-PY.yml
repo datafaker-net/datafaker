@@ -11,6 +11,7 @@ es-PY:
       street_prefix: [Avenida, Calle, Camino, Carretera, Ruta, Ruta Nacional, Paseo, Plaza, Quinta, Vía]
       secondary_address: ['Apartamento ##', 'Departamento ###', 'Depto. ###', 'Interior ###', 'Interior ?#', 'Int. #','Piso #', 'Piso ##', '#ª Planta', 'Planta alta', 'Planta baja']
       state: [Central, Cordillera, San Pedro, Alto Parana, Itapua, Caaguazú, Concepción, Capital, Guaira, Caazapá, Misiones, Paraguarí, Ñeembucú, Amambay, Canindeyú, Alto Paraguay, Presidente Hayes, Boquerón]
+      state_abbr: [CEN, COR, SPE, APR, ITA, CAG, CON, CAP, GUA, CAZ, MIS, PAR, ÑEE, AMA, CAN, APY, PRH, BOQ]
       city:
         - "#{municipality}"
       city_with_state:

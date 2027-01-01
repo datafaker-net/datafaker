@@ -183,6 +183,19 @@ class AddressTest {
         assertThat(stateAbbrs).contains("전남광주").doesNotContain("전남", "광주").hasSize(16);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"MX", "PY", "AR"})
+    void latinAmericanStateAbbrIsNotSpanish(String country) {
+        // "en-MX" takes the abbreviations from the country file, and "es-MX" must have the same ones
+        BaseFaker countryFaker = new BaseFaker(new Locale("en", country));
+        BaseFaker localFaker = new BaseFaker(new Locale("es", country));
+        List<String> expected = countryFaker.fakeValuesService().fetchObject("address.state_abbr", countryFaker.getContext());
+        List<String> actual = localFaker.fakeValuesService().fetchObject("address.state_abbr", localFaker.getContext());
+
+        assertThat(actual).isEqualTo(expected).doesNotContain("And", "Cat", "Vas");
+        assertThat(localFaker.address().stateAbbr()).isIn(expected);
+    }
+
     @Test
     void indianStatesAndUnionTerritoriesAreCurrent() {
         BaseFaker inFaker = new BaseFaker(new Locale("en", "IN"));
