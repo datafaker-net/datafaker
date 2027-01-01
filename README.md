@@ -532,6 +532,7 @@ In the example above,
 * es_ES (language: Spanish, country: Spain)
 * es-MX (language: Spanish, country: Mexico)
 * es-PY (language: Spanish, country: Paraguay)
+* es-US (language: Spanish, country: United States)
 * et_EE (Estonian)
 * fa (Persian)
 * fi-FI (language: Finnish, country: Finland)

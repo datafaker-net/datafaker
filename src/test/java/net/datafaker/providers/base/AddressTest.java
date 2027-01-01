@@ -197,6 +197,22 @@ class AddressTest {
     }
 
     @Test
+    void spanishSpeakersInUsaLiveInUsStates() {
+        BaseFaker enFaker = new BaseFaker(Locale.US);
+        BaseFaker esFaker = new BaseFaker(new Locale("es", "US"));
+        List<String> expected = enFaker.fakeValuesService().fetchObject("address.state_abbr", enFaker.getContext());
+        List<String> actual = esFaker.fakeValuesService().fetchObject("address.state_abbr", esFaker.getContext());
+        List<String> states = esFaker.fakeValuesService().fetchObject("address.state", esFaker.getContext());
+
+        assertThat(actual).isEqualTo(expected);
+        assertThat(states).hasSize(50).contains("California", "Nueva York").doesNotContain("Andalucía");
+        for (String state : actual) {
+            assertThat(esFaker.address().zipCodeByState(state)).matches("\\d{5}");
+            assertThat(esFaker.vehicle().licensePlate(state)).isNotBlank();
+        }
+    }
+
+    @Test
     void indianStatesAndUnionTerritoriesAreCurrent() {
         BaseFaker inFaker = new BaseFaker(new Locale("en", "IN"));
         List<String> states = inFaker.fakeValuesService().fetchObject("address.state", inFaker.getContext());
