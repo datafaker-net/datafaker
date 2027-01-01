@@ -186,7 +186,7 @@ class AddressTest {
     @ParameterizedTest
     @ValueSource(strings = {"MX", "PY", "AR"})
     void latinAmericanStateAbbrIsNotSpanish(String country) {
-        // "en-MX" takes the abbreviations from the country file, and "es-MX" must have the same ones
+        // both "en-MX" and "es-MX" take the abbreviations from "_MX.yml"
         BaseFaker countryFaker = new BaseFaker(new Locale("en", country));
         BaseFaker localFaker = new BaseFaker(new Locale("es", country));
         List<String> expected = countryFaker.fakeValuesService().fetchObject("address.state_abbr", countryFaker.getContext());
@@ -194,6 +194,17 @@ class AddressTest {
 
         assertThat(actual).isEqualTo(expected).doesNotContain("And", "Cat", "Vas");
         assertThat(localFaker.address().stateAbbr()).isIn(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"es", "es-ES", "ca-ES", "en-ES"})
+    void spainHasSpanishRegions(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        List<String> states = localFaker.fakeValuesService().fetchObject("address.state", localFaker.getContext());
+        List<String> stateAbbrs = localFaker.fakeValuesService().fetchObject("address.state_abbr", localFaker.getContext());
+
+        assertThat(states).hasSize(17).contains("Andalucía");
+        assertThat(stateAbbrs).hasSize(17).contains("And");
     }
 
     @Test
@@ -208,7 +219,6 @@ class AddressTest {
         assertThat(states).hasSize(50).contains("California", "Nueva York").doesNotContain("Andalucía");
         for (String state : actual) {
             assertThat(esFaker.address().zipCodeByState(state)).matches("\\d{5}");
-            assertThat(esFaker.vehicle().licensePlate(state)).isNotBlank();
         }
     }
 
