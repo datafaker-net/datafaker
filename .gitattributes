@@ -26,5 +26,7 @@ data/files/*.dat    text eol=lf
 
 *.bat    text eol=crlf
 *.cmd    text eol=crlf
+# Dependabot commits this file with CRLF, so keep it as is
+mvnw.cmd -text
 *.csproj text merge=union eol=crlf
 *.sln    text merge=union eol=crlf
