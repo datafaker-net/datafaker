@@ -319,6 +319,15 @@ public class FakeValuesService {
         return lookup.values.computeIfAbsent(key, ignored -> value);
     }
 
+    /**
+     * Returns true if the locale, its language or its country has a value for the key,
+     * without falling back to the default English data.
+     */
+    public boolean hasLocaleData(String key, FakerContext context) {
+        List<SingletonLocale> chain = context.getLocaleChain().stream().filter(locale -> locale != DEFAULT_LOCALE).toList();
+        return findValue(key, localeData, chain) != null;
+    }
+
     @Nullable
     private Object findValue(String key, LocaleData data, List<SingletonLocale> chain) {
         String[] path = split(key);
