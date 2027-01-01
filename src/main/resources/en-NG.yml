@@ -34,6 +34,9 @@ en-NG:
     internet:
       domain_suffix: [com.ng, com, ng, net, edu.ng, org, gov.ng, org.ng, biz, co]
     address:
+      full_address:
+        - "#{street_address}, #{city} #{zip_code}"
+        - "#{secondary_address} #{street_address}, #{city} #{zip_code}"
       street_suffix: [
                         Avenue, Branch, Bridge, Bypass, Road, Drive, Drives, Estate, Estates, Expressway, Extension, Falls, Flat, Flats, Freeway, Garden, Gardens,
                         Gateway, Harbor, GRA, Highway, Island, Junction, Roundabout, Toll Gate, Lake, Land, Landing, Industrial Layout, Lane, Lodge, Mill, Mills, Mission,

@@ -2,6 +2,9 @@
 _IL:
   faker:
     address:
+      full_address:
+        - "#{street_address}, #{city}, #{zip_code}"
+        - "#{street_address}, #{secondary_address}, #{city}, #{zip_code}"
       country_code: [ 'IL' ]
       building_number: ['###', '##', '#']
 

@@ -394,6 +394,21 @@ class AddressTest {
         assertThat(localFaker.address().fullAddress()).matches("\\S+ \\S+, \\d+, (кв\\. \\d+, )?[^,\\d]+, \\d{5}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "bg", "ca", "ca-CAT", "ca-ES", "da-DK", "el-GR", "en-GB", "en-IL", "en-MD", "en-MS", "en-NEP", "en-NG", "en-PH",
+        "en-SE", "en-SG", "en-UG", "en-ZA", "fa", "fi-FI", "hr", "id", "id-ID", "lv", "mk", "nb-NO", "no-NO", "pt", "pt-PT",
+        "ro-MD", "sq", "sv", "sv-SE", "th", "tr", "uk"
+    })
+    void fullAddressOutsideUsaHasNoUsState(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        for (int i = 0; i < 50; i++) {
+            assertThat(localFaker.address().fullAddress())
+                .doesNotContain("  ")
+                .doesNotContainPattern(", [A-Z]{2} ");
+        }
+    }
+
     @RepeatedTest(10)
     void dutchAddress() {
         assertThat(NL_FAKER.address().stateAbbr()).matches("[A-Z]{2}");
