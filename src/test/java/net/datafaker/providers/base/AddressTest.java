@@ -302,6 +302,23 @@ class AddressTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"es", "es-ES", "es-US", "es-CO", "es-CL", "es-MX", "es-AR", "ca-ES", "ca-CAT", "en-ES", "fi-FI"})
+    void houseNumberIsSeparatedFromStreetName(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        for (int i = 0; i < 100; i++) {
+            assertThat(localFaker.address().streetAddress())
+                .matches(".*\\p{L}\\.?,? (\\d+|[sS]/[nN]\\.?)( .+)?")
+                .doesNotContain("  ", " ,");
+        }
+    }
+
+    @RepeatedTest(10)
+    void spanishBuildingNumberHasNoSeparator() {
+        BaseFaker localFaker = new BaseFaker(new Locale("es", "ES"));
+        assertThat(localFaker.address().buildingNumber()).matches("\\d{1,2}|s/n\\.");
+    }
+
     @Test
     void eirCode_ireland() {
         BaseFaker f = new BaseFaker(new Locale("en", "IE"));

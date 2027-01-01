@@ -17,8 +17,10 @@ es:
         - "#{street_suffix} #{Name.first_name}"
         - "#{street_suffix} #{Name.first_name} #{Name.last_name}"
       street_address:
-        - "#{street_name}#{building_number}"
-        - "#{street_name}#{building_number} #{secondary_address}"
+        - "#{street_name} #{building_number}"
+        - "#{street_name}, #{building_number}"
+        - "#{street_name} #{building_number} #{secondary_address}"
+        - "#{street_name}, #{building_number} #{secondary_address}"
       full_address:
         - "#{street_address}, #{city}, #{state_abbr} #{zip_code}"
       default_country: [España]
