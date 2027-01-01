@@ -409,6 +409,18 @@ class AddressTest {
         }
     }
 
+    @RepeatedTest(50)
+    void catalanFullAddressHasAtMostOneSecondaryAddress() {
+        BaseFaker localFaker = new BaseFaker(new Locale("ca-CAT"));
+        assertThat(localFaker.address().fullAddress()).doesNotContainPattern("(Esc\\.|Porta) \\d+.*(Esc\\.|Porta) \\d+");
+    }
+
+    @RepeatedTest(10)
+    void malaysianFullAddress() {
+        BaseFaker localFaker = new BaseFaker(new Locale("en-MS"));
+        assertThat(localFaker.address().fullAddress()).matches("((Apt\\.|Suite) \\d+, )?No\\. \\d+, [^,]+, \\d{5} [^,]+");
+    }
+
     @RepeatedTest(10)
     void dutchAddress() {
         assertThat(NL_FAKER.address().stateAbbr()).matches("[A-Z]{2}");
