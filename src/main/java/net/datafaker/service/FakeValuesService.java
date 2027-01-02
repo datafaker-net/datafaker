@@ -517,6 +517,9 @@ public class FakeValuesService {
 
     /**
      * Generates a String that matches the given regular expression.
+     *
+     * @throws IllegalArgumentException if the regular expression is invalid or uses syntax that the generator
+     *                                  doesn't support, even if {@link java.util.regex.Pattern} accepts it
      */
     public String regexify(String regex, FakerContext context) {
         RgxGen rgxGen = compiledRegex(regex);
@@ -525,16 +528,25 @@ public class FakeValuesService {
 
     private static RgxGen compiledRegex(String regex) {
         if (regex.length() > MAX_CACHED_REGEX_LENGTH) {
-            return RgxGen.parse(regex);
+            return parseRegex(regex);
         }
         CompiledRegex[] cache = REGEX_CACHE.get();
         int slot = Math.floorMod(regex.hashCode(), cache.length);
         CompiledRegex compiled = cache[slot];
         if (compiled == null || !regex.equals(compiled.regex())) {
-            compiled = new CompiledRegex(regex, RgxGen.parse(regex));
+            compiled = new CompiledRegex(regex, parseRegex(regex));
             cache[slot] = compiled;
         }
         return compiled.generator();
+    }
+
+    private static RgxGen parseRegex(String regex) {
+        try {
+            return RgxGen.parse(regex);
+        } catch (RuntimeException e) {
+            // Not only RgxGenParseException: RgxGen throws NullPointerException for classes like \p{Alpha}
+            throw new IllegalArgumentException("Invalid or unsupported regex: " + regex, e);
+        }
     }
 
     /**
