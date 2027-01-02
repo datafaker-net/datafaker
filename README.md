@@ -572,6 +572,18 @@ In the example above,
 * zh-TW (language: Chinese, country: Taiwan)
 </details>
 
+### Java 17 and 18
+
+`Locale.of` was added in Java 19. On Java 17 and 18, use the `Locale` constructor (deprecated since Java 19):
+
+```java
+Faker french = new Faker(new Locale("fr", "FR")); // fr_FR
+Faker swedishChef = new Faker(new Locale("en", "BORK")); // en-BORK
+```
+
+`Locale.forLanguageTag("fr-FR")` works too, but not with an underscore (`fr_FR`),
+and not for `ca-CAT`, `en-BORK`, `en-NEP` and `en-PAK`.
+
 RELATED PROJECTS
 ----------------
 
