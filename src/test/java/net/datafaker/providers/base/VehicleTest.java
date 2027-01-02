@@ -210,6 +210,22 @@ class VehicleTest {
         assertThat(faker.vehicle().licensePlate("AL")).matches(WORDS_MATCH);
     }
 
+    @Test
+    void usLicensePlatesHaveValidCharactersAndLength() {
+        BaseFaker usFaker = new BaseFaker(Locale.US);
+        Map<String, ?> platesByState = usFaker.fakeValuesService().fetchObject("vehicle.license_plate_by_state", usFaker.getContext());
+
+        assertThat(platesByState).containsKeys("MT", "NC", "NE", "SD", "WY");
+        for (String state : platesByState.keySet()) {
+            int minLength = "RI".equals(state) ? 1 : 4; // Rhode Island has plates with a single digit
+            for (int i = 0; i < 200; i++) {
+                assertThat(usFaker.vehicle().licensePlate(state)).as(state)
+                    .matches("[A-Z\\d]+([ ·-][A-Z\\d]+)*")
+                    .hasSizeBetween(minLength, 8);
+            }
+        }
+    }
+
     @RepeatedTest(10)
     void testLicensePlateWithParam_Canada() {
         BaseFaker test = new BaseFaker(Locale.CANADA);
