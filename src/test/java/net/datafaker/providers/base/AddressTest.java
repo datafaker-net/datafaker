@@ -310,13 +310,14 @@ class AddressTest {
             assertThat(localFaker.address().streetAddress())
                 .matches(".*\\p{L}\\.?,? (\\d+|[sS]/[nN]\\.?)( .+)?")
                 .doesNotContain("  ", " ,")
+                .doesNotContainPattern(",\\S")
                 // two letters, because "Interior B3" is a valid secondary address in es-MX
                 .doesNotContainPattern("\\p{L}{2}\\d|\\p{L}[sS]/[nN]");
         }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"es-ES", "ca-ES", "ca-CAT", "en-ES"})
+    @ValueSource(strings = {"es", "es-ES", "ca-ES", "ca-CAT", "en-ES"})
     void spanishBuildingNumberHasNoSeparator(String locale) {
         BaseFaker localFaker = new BaseFaker(new Locale(locale));
         for (int i = 0; i < 100; i++) {

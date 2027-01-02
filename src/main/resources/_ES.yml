@@ -4,7 +4,7 @@ _ES:
   faker:
     address:
       country_code: ['ES']
-      building_number: ['s/n.', '#', '##', '1#', '2#']
+      building_number: ['s/n.', '#', '##']
       street_address:
         - "#{street_name} #{building_number}"
         - "#{street_name}, #{building_number}"
