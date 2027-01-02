@@ -18,6 +18,7 @@ public class IdNumberPatterns {
     public static final Pattern LITHUANIAN = Pattern.compile("[1-6][0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[0-9]{4}");
     public static final Pattern BRAZILIAN = Pattern.compile("\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}");
     public static final Pattern NORWEGIAN = Pattern.compile("\\d{11}");
+    public static final Pattern DUTCH = Pattern.compile("(?!00)\\d{9}");
     public static final Pattern SPANISH = Pattern.compile("\\d{8}[TRWAGMYFPDXBNJZSQVHLCKE]");
 
 }
