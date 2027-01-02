@@ -1,20 +1,32 @@
 package net.datafaker.transformations;
 
 import java.lang.reflect.Array;
+import java.time.LocalTime;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.regex.Pattern;
 
 import net.datafaker.sequence.FakeSequence;
 import org.jspecify.annotations.Nullable;
+import org.yaml.snakeyaml.nodes.NodeId;
+import org.yaml.snakeyaml.nodes.Tag;
+import org.yaml.snakeyaml.resolver.Resolver;
 
 public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
 
     private static final String INDENTATION = "  ";
+    private static final Resolver RESOLVER = new Resolver();
+    /** Starts with a character that has no special meaning, or with - ? : before another character. Has no line breaks or characters that YAML forbids. */
+    private static final Pattern PLAIN_STRING = Pattern.compile(
+        "(?:[^\\s\\p{Cc}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF\\-?:,\\[\\]{}#&*!|>'\"%@`]|[-?:](?=\\S))"
+            + "(?:[^\\p{Cc}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF]*[^\\s\\p{Cc}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF])?");
 
     @Override
     public CharSequence apply(@Nullable IN input, Schema<IN, ?> schema) {
@@ -132,7 +144,66 @@ public class YamlTransformer<IN> implements Transformer<IN, CharSequence> {
             if (sb.charAt(sb.length() - 1) != ':') {
                 sb.append(offset);
             }
-            sb.append(" ").append(String.valueOf(value).trim());
+            sb.append(" ").append(scalar(value));
         }
+    }
+
+    private static String scalar(@Nullable Object value) {
+        String text = String.valueOf(value);
+        // YAML 1.1 has no type for a time, it reads 10:15 as the base 60 number 615
+        final boolean isUnquotedTemporal = value instanceof TemporalAccessor && !(value instanceof LocalTime);
+        if (value == null || value instanceof Number || value instanceof Boolean || isUnquotedTemporal || isPlainString(text)) {
+            return text;
+        }
+        return quote(text);
+    }
+
+    /**
+     * Whether YAML reads the text without quotes as the same string, and not as a number, a date, a comment and so on.
+     */
+    private static boolean isPlainString(String text) {
+        return !text.endsWith(":") && !text.contains(": ") && !text.contains(" #")
+            && PLAIN_STRING.matcher(text).matches()
+            && RESOLVER.resolve(NodeId.scalar, text, true) == Tag.STR;
+    }
+
+    private static String quote(String text) {
+        return '"' + escape(text) + '"';
+    }
+
+    /**
+     * Returns the same string if there is nothing to escape.
+     */
+    private static String escape(String text) {
+        final int length = text.length();
+        StringBuilder sb = null;
+        int start = 0;
+        for (int i = 0; i < length; i++) {
+            final String escaped = escape(text.charAt(i));
+            if (escaped != null) {
+                if (sb == null) {
+                    sb = new StringBuilder(length + escaped.length());
+                }
+                sb.append(text, start, i).append(escaped);
+                start = i + 1;
+            }
+        }
+        return sb == null ? text : sb.append(text, start, length).toString();
+    }
+
+    /**
+     * Returns null if the character can stay as it is.
+     */
+    private static @Nullable String escape(char c) {
+        return switch (c) {
+            case '"' -> "\\\"";
+            case '\\' -> "\\\\";
+            case '\n' -> "\\n";
+            case '\r' -> "\\r";
+            case '\t' -> "\\t";
+            default -> Character.isISOControl(c) || c == 0x2028 || c == 0x2029 || c >= 0xFFFE
+                ? "\\u" + HexFormat.of().toHexDigits(c)
+                : null;
+        };
     }
 }

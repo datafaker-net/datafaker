@@ -11,13 +11,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.yaml.snakeyaml.Yaml;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -62,7 +66,7 @@ class YamlTest {
                 array:
                   - null
                   - test
-                  - 123
+                  - "123"
                 """)),
             of(Schema.of(field("array", () -> new Integer[]{123, 456, 789})), lines("""
                 array:
@@ -218,5 +222,58 @@ class YamlTest {
             map.put(entry.getKey(), entry.getValue());
         }
         return map;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"01234", "2026-12-26", "no", "null", "", "#876F4F", "a #b", "Banjo-Kazooie: Nuts & Bolts",
+        "ends with:", "- a", "%a", "\"quoted\"", "C:\\a: \"b\"", "two\nlines", "a\u2028b", "\u0007", " a ", "plain text", "http://localhost",
+        "10:15", "10:15:30", "-1:30", "10:15:30.5", "08:30", "\uFFFE", "a\uFFFFb", "\"a\uFFFE\uFFFF\""})
+    void stringsAreReadBackAsTheSameString(String value) {
+        String yaml = new YamlTransformer<>().generate(Schema.of(field("key", () -> value), field("list", () -> List.of(value))), 1);
+
+        Map<String, Object> result = new Yaml().load(yaml);
+
+        assertThat(result).isEqualTo(Map.of("key", value, "list", List.of(value)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10:15", "10:15:30", "10:15:30.500", "08:30", "00:00"})
+    void timesAreReadBackAsTheSameText(LocalTime value) {
+        String yaml = new YamlTransformer<>().generate(Schema.of(field("key", () -> value), field("list", () -> List.of(value))), 1);
+
+        Map<String, Object> result = new Yaml().load(yaml);
+
+        assertThat(result).isEqualTo(Map.of("key", value.toString(), "list", List.of(value.toString())));
+    }
+
+    @Test
+    void onlyNumbersAndBooleansAndDatesStayUnquoted() {
+        YamlTransformer<Object> transformer = new YamlTransformer<>();
+        Schema<Object, ?> schema = Schema.of(
+            field("number", () -> 1234),
+            field("text", () -> "01234"),
+            field("boolean", () -> true),
+            field("booleanText", () -> "true"),
+            field("date", () -> LocalDate.of(2026, 12, 26)),
+            field("dateText", () -> "2026-12-26"),
+            // any other object is written like its toString()
+            field("character", () -> '7'),
+            field("uuid", () -> new UUID(0, 1)),
+            field("mixed", () -> List.of(1234, "1234"))
+        );
+
+        assertThat(transformer.generate(schema, 1)).isEqualTo(lines("""
+            number: 1234
+            text: "01234"
+            boolean: true
+            booleanText: "true"
+            date: 2026-12-26
+            dateText: "2026-12-26"
+            character: "7"
+            uuid: 00000000-0000-0000-0000-000000000001
+            mixed:
+              - 1234
+              - "1234"
+            """));
     }
 }
