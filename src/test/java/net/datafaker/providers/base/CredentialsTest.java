@@ -1,17 +1,17 @@
 package net.datafaker.providers.base;
 
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-
-import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import static net.datafaker.providers.base.Text.DEFAULT_SPECIAL;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -164,18 +164,31 @@ class CredentialsTest {
     @RepeatedTest(100)
     void testUserId() {
         String uid = faker.credentials().userId();
-        assertThat(uid).matches("^([A-Z]{1})?[0-9]{5,6}$");
+        assertThat(uid)
+            .hasSize(6)
+            .matches("^[0-9A-Z][0-9]{5}$");
     }
 
     @Test
-    void userIdWithParameter() {
-        String uid = faker.credentials().userId(null);
-        assertThat(uid).isNull();
+    void userIdBasedOnRegex() {
+        assertThat(faker.credentials().userId("[W][6][7]{1,1}")).isEqualTo("W67");
+        assertThat(faker.credentials().userId("\\d{67,89}")).containsOnlyDigits().hasSizeBetween(67, 89);
+        assertThat(faker.credentials().userId("\\s{3,12}")).containsOnlyWhitespaces().hasSizeBetween(3, 12);
+        assertThat(faker.credentials().userId("[A-B]{1,2}")).isIn("A", "B", "AA", "AB", "BA", "BB");
+    }
 
-        uid = faker.credentials().userId("*");
-        assertThat(uid).isNull();
+    @Test
+    void userIdBasedOnRegex_null() {
+        assertThat(faker.credentials().userId(null)).isNull();
+    }
 
-        uid = faker.credentials().userId("");
-        assertThat(uid).isEmpty();
+    @Test
+    void userIdBasedOnRegex_empty() {
+        assertThat(faker.credentials().userId("")).isEmpty();
+    }
+
+    @Test
+    void userIdBasedOnRegex_invalidJavaRegex() {
+        assertThat(faker.credentials().userId("*")).isNull();
     }
 }
