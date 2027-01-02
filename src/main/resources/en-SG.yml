@@ -20,6 +20,9 @@ en-SG:
       name_with_middle:
         - "#{first_name} #{last_name} #{last_name}"
     address:
+      full_address:
+        - "#{street_address}, #{city} #{zip_code}"
+        - "#{secondary_address} #{street_address}, #{city} #{zip_code}"
       postcode: ['######']
       building_number: ['#', '##', '###']
       streets: [Tampines,  Hougang, Sims, Bukit Timah, Jurong West, Teck Whye, Choa Chu Kang North, Woodlands, Sembawang, Ah Soo, Paya Lebar, Serangoon, Lor Lew Lian, Geyland, Clementi, Bukit Merah, Tanglin]

@@ -6,7 +6,7 @@
     <option name="MAIN_CLASS_NAME" value="" />
     <option name="METHOD_NAME" value="" />
     <option name="TEST_OBJECT" value="package" />
-    <option name="VM_PARAMETERS" value="-ea -Duser.language=TR -Duser.country=tr" />
+    <option name="VM_PARAMETERS" value="-ea -Duser.language=tr -Duser.country=TR -Duser.extensions=u-nu-arab" />
     <dir value="$PROJECT_DIR$/src/test/java/net/datafaker" />
     <method v="2">
       <option name="Make" enabled="true" />

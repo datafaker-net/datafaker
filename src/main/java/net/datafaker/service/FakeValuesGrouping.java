@@ -41,23 +41,36 @@ public final class FakeValuesGrouping implements FakeValuesInterface {
 
     @Nullable
     @Override
-    @SuppressWarnings({"unchecked", "rawtypes"})
     public Map<String, Object> get(String key) {
+        Collection<FakeValuesInterface> sources = fakeValues.getOrDefault(key, emptyList());
+        if (sources.size() == 1) {
+            return sources.iterator().next().get(key);
+        }
         Map<String, Object> result = null;
-        boolean merged = false;
-        for (FakeValuesInterface fakeValues : fakeValues.getOrDefault(key, emptyList())) {
-            Map<String, Object> values = fakeValues.get(key);
-            if (result == null) {
-                result = values;
-            } else if (values != null) {
-                if (!merged) {
-                    result = new HashMap<>(result);
-                    merged = true;
+        for (FakeValuesInterface source : sources) {
+            Map<String, Object> values = source.get(key);
+            if (values != null) {
+                if (result == null) {
+                    result = new HashMap<>();
                 }
-                result.putAll(values);
+                mergeInto(result, values);
             }
         }
         return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <K> void mergeInto(Map<K, Object> target, Map<K, Object> values) {
+        values.forEach((key, value) -> {
+            if (value instanceof Map<?, ?> section && target.get(key) instanceof Map<?, ?> existing) {
+                // existing is shared with other fakers
+                Map<Object, Object> merged = new HashMap<>((Map<Object, Object>) existing);
+                mergeInto(merged, (Map<Object, Object>) section);
+                target.put(key, merged);
+            } else {
+                target.put(key, value);
+            }
+        });
     }
 
     public static FakeValuesGrouping getEnglishFakeValueGrouping() {

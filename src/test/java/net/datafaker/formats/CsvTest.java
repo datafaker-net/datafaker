@@ -4,13 +4,18 @@ import net.datafaker.providers.base.BaseFaker;
 import net.datafaker.providers.base.Name;
 import net.datafaker.sequence.FakeSequence;
 import net.datafaker.transformations.CsvTransformer;
+import net.datafaker.transformations.Field;
 import net.datafaker.transformations.Schema;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Random;
+import java.util.StringJoiner;
 
+import static net.datafaker.transformations.Field.compositeField;
 import static net.datafaker.transformations.Field.field;
 import static net.datafaker.transformations.Transformer.LINE_SEPARATOR;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -113,6 +118,25 @@ class CsvTest {
                 + "1,true,\"Dwight\",\"The, \"\"fabulous\"\" artist'\"";
 
         assertThat(csv).isEqualTo(expected);
+    }
+
+    @Test
+    void quotesOtherObjectsThatWouldBreakTheRow() {
+        Schema<Object, ?> schema = Schema.of(
+            field("List", () -> List.of("a", "b")),
+            field("Separator", () -> ','),
+            field("Quote", () -> '"'),
+            field("Lines", () -> new StringJoiner("\n").add("x").add("y")),
+            field("Carriage return", () -> new StringJoiner("\r").add("x").add("y")),
+            field("Date", () -> LocalDate.of(2026, 1, 31)),
+            field("Decimal", () -> 1.5),
+            field("Null", () -> null)
+        );
+        CsvTransformer<Object> transformer =
+            CsvTransformer.builder().header(false).separator(",").build();
+
+        assertThat(transformer.generate(schema, 1))
+            .isEqualTo("\"[a, b]\",\",\",\"\"\"\",\"x\ny\",\"x\ry\",2026-01-31,1.5,null");
     }
 
     @Test
@@ -322,5 +346,25 @@ class CsvTest {
                 .generate(schema, 1))
             .isInstanceOf(NullPointerException.class)
             .hasMessageContaining("Input could be null only if suppliers are defined");
+    }
+
+    @Test
+    void rejectsNestedFields() {
+        Schema<Object, ?> schema = Schema.of(compositeField("address", new Field[]{field("city", () -> "Berlin")}));
+
+        assertThatThrownBy(() -> CsvTransformer.builder().build().generate(schema, 1))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("CSV does not support nested fields: address");
+    }
+
+    @Test
+    void writesArraysLikeLists() {
+        Schema<Object, ?> schema = Schema.of(
+            field("list", () -> List.of("a", "b")),
+            field("array", () -> new String[]{"a", "b"}),
+            field("numbers", () -> new int[]{1, 2}));
+
+        assertThat(CsvTransformer.builder().header(false).build().generate(schema, 1))
+            .isEqualTo("[a, b];[a, b];[1, 2]");
     }
 }

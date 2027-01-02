@@ -1,8 +1,11 @@
 package net.datafaker.providers.base;
 
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.provider.Arguments;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,5 +35,24 @@ public class VehicleLocaleTest extends ProviderListLocaleTest {
     @RepeatedTest(10)
     void testLicensePlate_Ireland() {
         assertThat(fakerIE.vehicle().licensePlate()).matches(IRISH_VEHICLE_LICENCE_PLATE_REGEX);
+    }
+
+    @Test
+    void brazilianLicensePlatesByState() {
+        BaseFaker brazilian = new BaseFaker(new Locale("pt", "BR"));
+        Map<String, ?> platesByState = brazilian.fakeValuesService().fetchObject("vehicle.license_plate_by_state", brazilian.getContext());
+
+        assertThat(platesByState).hasSize(27);
+        for (String state : platesByState.keySet()) {
+            for (int i = 0; i < 100; i++) {
+                assertThat(brazilian.vehicle().licensePlate(state)).as(state).matches("[A-Z]{3}-[0-9]{4}");
+            }
+        }
+    }
+
+    @RepeatedTest(100)
+    void brazilianLicensePlateIsInTheRangeOfTheState() {
+        BaseFaker brazilian = new BaseFaker(new Locale("pt", "BR"));
+        assertThat(brazilian.vehicle().licensePlate("AP")).matches("(NE[I-Z]|NF[AB]|QL[N-T])-[0-9]{4}");
     }
 }

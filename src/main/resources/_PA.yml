@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Panama
+_PA:
+  faker:
+    address:
+      country_code: ['PA']
+      # names and codes from ISO 3166-2:PA
+      state: ["Bocas del Toro", "Coclé", "Colón", "Chiriquí", "Darién", "Herrera", "Los Santos", "Panamá", "Veraguas", "Panamá Oeste", "Emberá", "Guna Yala", "Ngäbe-Buglé", "Naso Tjër Di"]
+      state_abbr: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "EM", "KY", "NB", "NT"]

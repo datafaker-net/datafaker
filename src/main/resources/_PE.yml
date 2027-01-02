@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Peru
+_PE:
+  faker:
+    address:
+      country_code: ['PE']
+      # names and codes from ISO 3166-2:PE
+      state: ["Amazonas", "Ancash", "Apurímac", "Arequipa", "Ayacucho", "Cajamarca", "El Callao", "Cusco", "Huánuco", "Huancavelica", "Ica", "Junín", "La Libertad", "Lambayeque", "Lima", "Loreto", "Madre de Dios", "Moquegua", "Pasco", "Piura", "Puno", "San Martín", "Tacna", "Tumbes", "Ucayali"]
+      state_abbr: ["AMA", "ANC", "APU", "ARE", "AYA", "CAJ", "CAL", "CUS", "HUC", "HUV", "ICA", "JUN", "LAL", "LAM", "LIM", "LOR", "MDD", "MOQ", "PAS", "PIU", "PUN", "SAM", "TAC", "TUM", "UCA"]

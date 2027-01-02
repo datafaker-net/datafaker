@@ -24,6 +24,9 @@ uk:
         - "#{masculine_street_prefix} #{masculine_street_title}"
       street_address:
         - "#{street_name}, #{building_number}"
+      full_address:
+        - "#{street_address}, #{city}, #{zip_code}"
+        - "#{street_address}, #{secondary_address}, #{city}, #{zip_code}"
       default_country: [ Україна ]
 
     country:

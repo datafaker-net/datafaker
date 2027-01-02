@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Bolivia
+_BO:
+  faker:
+    address:
+      country_code: ['BO']
+      # names and codes from ISO 3166-2:BO
+      state: ["El Beni", "Cochabamba", "Chuquisaca", "La Paz", "Pando", "Oruro", "Potosí", "Santa Cruz", "Tarija"]
+      state_abbr: ["B", "C", "H", "L", "N", "O", "P", "S", "T"]

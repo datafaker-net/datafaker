@@ -202,7 +202,10 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
                 String array = componentType.isPrimitive()
                     ? handlePrimitivesInArray(componentType, value)
                     : handleObjectInArray(value);
-                return ARRAY.getValue(keywordCase) + "[" + array + "]";
+                return ARRAY.getValue(keywordCase)
+                    + (dialect == null ? "[" : dialect.getArrayStart())
+                    + array
+                    + (dialect == null ? "]" : dialect.getArrayEnd());
             } else if (value instanceof Map<?, ?> map) {
                 return MAP.getValue(keywordCase) + "(" + handleObjectInMap(map) + ")";
             } else if (value instanceof Collection<?> collection) {
@@ -390,9 +393,11 @@ public class SqlTransformer<IN> implements Transformer<IN, CharSequence> {
         }
 
         if (withBatchMode) {
+            // without a batch size, all rows go into one statement
+            final int size = batchSize > 0 ? batchSize : Math.toIntExact(limit);
             return
                 Stream
-                    .iterate(new Interval(0, batchSize), interval -> interval.start() <= limit, i -> i.add(batchSize))
+                    .iterate(new Interval(0, size), interval -> interval.start() < limit, i -> i.add(size))
                     .map(interval -> {
                         StringBuilder sb = new StringBuilder();
 

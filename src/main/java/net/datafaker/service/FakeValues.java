@@ -190,11 +190,11 @@ public class FakeValues implements FakeValuesInterface {
         for (int i = 0; i < list.size(); i++) {
             Object itemValue = list.get(i);
             if (!(itemValue instanceof String item)) {
-                break;
+                continue;
             }
             final int itemLength = item.length();
             if (itemLength < 2) {
-                break;
+                continue;
             }
             int j = 0;
             StringBuilder sb = null;

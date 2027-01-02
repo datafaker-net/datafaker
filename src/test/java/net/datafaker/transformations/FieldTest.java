@@ -84,11 +84,11 @@ class FieldTest {
     }
 
     @Test
-    void xmlIgnoresTransformOfCustomFieldWithSchemaInAttribute() {
+    void xmlNestsSchemaOfCustomFieldInCustomField() {
         XmlTransformer<String> transformer = XmlTransformer.<String>builder().build();
         Schema<String, ?> schema = Schema.of(new SchemaField("outer", SCHEMA));
 
-        assertThat(transformer.apply("Jane", schema)).hasToString("<outer/>");
+        assertThat(transformer.apply("Jane", schema)).hasToString("<outer><person name=\"Jane\"/></outer>");
     }
 
     @Test

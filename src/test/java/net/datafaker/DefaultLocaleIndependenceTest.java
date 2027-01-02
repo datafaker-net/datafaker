@@ -30,6 +30,14 @@ class DefaultLocaleIndependenceTest {
     }
 
     @Test
+    void albanianIdNumberUsesAsciiDigits() {
+        Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"));
+        Faker faker = new Faker(Locale.forLanguageTag("sq-AL"));
+
+        assertThat(faker.idNumber().valid()).matches("[A-Z0-9][0-9]{8}[A-Z]");
+    }
+
+    @Test
     void httpResponseBodyMatchesUppercaseContentTypes() {
         Locale.setDefault(TURKISH);
 

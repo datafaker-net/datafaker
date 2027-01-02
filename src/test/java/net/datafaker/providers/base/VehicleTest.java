@@ -4,6 +4,8 @@ import net.datafaker.Faker;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -13,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class VehicleTest {
 
@@ -207,11 +210,43 @@ class VehicleTest {
         assertThat(faker.vehicle().licensePlate("AL")).matches(WORDS_MATCH);
     }
 
+    @Test
+    void usLicensePlatesHaveValidCharactersAndLength() {
+        BaseFaker usFaker = new BaseFaker(Locale.US);
+        Map<String, ?> platesByState = usFaker.fakeValuesService().fetchObject("vehicle.license_plate_by_state", usFaker.getContext());
+
+        assertThat(platesByState).containsKeys("MT", "NC", "NE", "SD", "WY");
+        for (String state : platesByState.keySet()) {
+            int minLength = "RI".equals(state) ? 1 : 4; // Rhode Island has plates with a single digit
+            for (int i = 0; i < 200; i++) {
+                assertThat(usFaker.vehicle().licensePlate(state)).as(state)
+                    .matches("[A-Z\\d]+([ ·-][A-Z\\d]+)*")
+                    .hasSizeBetween(minLength, 8);
+            }
+        }
+    }
+
     @RepeatedTest(10)
     void testLicensePlateWithParam_Canada() {
         BaseFaker test = new BaseFaker(Locale.CANADA);
         assertThat(test.vehicle().licensePlate("MB")).matches(WORDS_MATCH);
         assertThat(test.vehicle().licensePlate("ON")).matches(WORDS_MATCH);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"es-AR", "en-AR", "de-DE", "pt-BR", "en-CA"})
+    void licensePlateByStateDoesNotFallBackToUsa(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        assertThatThrownBy(() -> localFaker.vehicle().licensePlate("CA"))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageStartingWith("vehicle.license_plate_by_state.CA is not configured for locale ");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "en-US", "es-US"})
+    void licensePlateByStateInUsa(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        assertThat(localFaker.vehicle().licensePlate("CA")).matches("\\d[A-Z]{3}\\d{3}");
     }
 
     @Nested

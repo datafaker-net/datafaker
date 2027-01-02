@@ -38,7 +38,6 @@ class YmlOuterWhitespaceTest {
 
     private static final List<Allowed> ALLOWED = List.of(
         new Allowed("separator", " \\S+ ", "joins the last two items of a list, e.g. \"a & b\""),
-        new Allowed("address.building_number", " \\S+", "appended to a street name, e.g. \"Carrer Major s/n.\""),
         new Allowed("address.city_suffix", " \\S.*\\S", "appended to a city name, e.g. \"Westervoort aan de Rijn\""),
         new Allowed("lorem.punctuation.space", "[ \u3000]", "the word separator itself"),
         new Allowed("http.response_body.markdown", "\\S.*\\S\n", "markdown documents end with a single newline")

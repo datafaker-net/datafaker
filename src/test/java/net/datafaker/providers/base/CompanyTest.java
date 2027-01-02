@@ -2,15 +2,19 @@ package net.datafaker.providers.base;
 
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.doReturn;
 
+import java.net.IDN;
 import java.net.URL;
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.Collection;
 import java.util.regex.Pattern;
 
@@ -89,5 +93,16 @@ class CompanyTest extends BaseFakerTest {
         assertThat(domainName).matches("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$");
         // Verify that ampersand was stripped (result should be valid)
         assertThat(domainName).doesNotContain("&");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ar", "cs-CZ", "hr", "hy", "ko", "mk", "ru", "sk", "uk", "vi"})
+    void urlCanBeDecoded(String locale) {
+        final BaseFaker f = new BaseFaker(Locale.forLanguageTag(locale));
+        for (int i = 0; i < 20; i++) {
+            String url = f.company().url();
+            // IDN.toUnicode returns a label unchanged when it is not valid Punycode
+            assertThat(IDN.toUnicode(url)).as(url).doesNotContain("xn--");
+        }
     }
 }

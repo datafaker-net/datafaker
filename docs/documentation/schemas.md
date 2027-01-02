@@ -5,7 +5,7 @@ Since version 1.7.0 of Datafaker it's possible to specify transformation schema.
 It also provides a set of ready to use transformers:
 
 * CSV
-* JSON
+* JSON and JSON Lines
 * SQL
 * YAML
 * XML
@@ -175,6 +175,9 @@ and we are going to build csv of first and last names based on this collection:
 
 JSON transformation is very similar to CSV. The main difference is that JSON supports nested values which could be handled with help of `compositeField`.
 
+`Stream` values are written as arrays and closed afterwards. A stream with more than 100,000 elements
+is rejected with an exception.
+
 Example of JSON generation:
 
 === "Java"
@@ -218,6 +221,53 @@ Example of JSON generation:
     ```
 
 To use composite fields it should be defined on `Schema` level and nothing more.
+
+### JSON Lines
+
+`JsonLinesTransformer` writes one JSON object per line, without an enclosing array. For example:
+
+=== "Java"
+
+    ```java
+    Schema<Object, ?> schema = Schema.of(
+        field("Text", () -> faker.name().firstName()),
+        field("Bool", () -> faker.bool().bool())
+    );
+
+    JsonLinesTransformer<Object> transformer = new JsonLinesTransformer<>();
+    String jsonLines = transformer.generate(schema, 2);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val schema: Schema<String, *> = Schema.of(
+        field("Text", Supplier { faker.name().firstName() }),
+        field("Bool", Supplier { faker.bool().bool() })
+    )
+
+    val transformer = JsonLinesTransformer<String>()
+    val jsonLines = transformer.generate(schema, 2)
+    ```
+
+=== "Groovy"
+
+    ```groovy
+    def schema = Schema.of(
+        field("Text", { -> faker.name().firstName() }),
+        field("Bool", { -> faker.bool().bool() })
+    )
+
+    def transformer = new JsonLinesTransformer()
+    def jsonLines = transformer.generate(schema, 2)
+    ```
+
+will generate
+
+```
+{"Text": "Willis", "Bool": false}
+{"Text": "Carlena", "Bool": true}
+```
 
 ## SQL transformation
 
@@ -636,7 +686,7 @@ will generate object with fields populated with random values based on specified
 
 ### Java records
 
-Use a public record and provide a field for each component in the canonical constructor's order. To transform existing records in Datafaker 3.0, pass them to `generate(inputs, schema)`. Each field function receives the input record, and the transformer returns a new record for each input in the same order.
+Use a public record and provide a field with the same name for each component. The order of the fields doesn't matter. To transform existing records in Datafaker 3.0, pass them to `generate(inputs, schema)`. Each field function receives the input record, and the transformer returns a new record for each input in the same order.
 
 === "Java"
 

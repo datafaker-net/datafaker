@@ -65,14 +65,7 @@ public class PhoneNumber extends AbstractProvider<BaseProviders> {
 
     private static String countryCodeIso2(Locale locale) {
         String country = locale.getCountry();
-        return switch (country) {
-            case "" -> detectCountryByLanguage(locale.getLanguage());
-            case "CAT" -> "ES";
-            case "NEP" -> "NP";
-            case "PAK" -> "PK";
-            case "BORK" -> "US"; // what the hell is BORK?
-            default -> country;
-        };
+        return country.isEmpty() ? detectCountryByLanguage(locale.getLanguage()) : CountryCodes.toIso2(country);
     }
 
     /**

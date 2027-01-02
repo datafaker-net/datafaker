@@ -2,6 +2,9 @@
 _FI:
   faker:
     address:
+      full_address:
+        - "#{street_address}, #{zip_code} #{city}"
+        - "#{street_address}, #{secondary_address}, #{zip_code} #{city}"
       country_code: ['FI']
       building_number: ['###', '##', '#']
       postcode: ['#####']

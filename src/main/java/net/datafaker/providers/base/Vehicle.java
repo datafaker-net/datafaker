@@ -144,13 +144,16 @@ public class Vehicle extends AbstractProvider<BaseProviders> {
         return faker.bothify(faker.resolve("vehicle.license_plate")).toUpperCase(Locale.ROOT);
     }
 
+    /**
+     * @throws IllegalArgumentException if the current locale has no license plates for the given state
+     */
     @Nullable
     public String licensePlate(String stateAbbreviation) {
         if (stateAbbreviation.isEmpty()) {
             return null;
         }
 
-        String licensePlatesByState = resolve("vehicle.license_plate_by_state." + stateAbbreviation);
+        String licensePlatesByState = resolveByState("vehicle.license_plate_by_state", stateAbbreviation);
         return faker.bothify(licensePlatesByState).toUpperCase(Locale.ROOT);
     }
 }

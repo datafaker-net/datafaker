@@ -1,0 +1,9 @@
+# encoding: utf-8
+# Ecuador
+_EC:
+  faker:
+    address:
+      country_code: ['EC']
+      # names and codes from ISO 3166-2:EC
+      state: ["Azuay", "Bolívar", "Carchi", "Orellana", "Esmeraldas", "Cañar", "Guayas", "Chimborazo", "Imbabura", "Loja", "Manabí", "Napo", "El Oro", "Pichincha", "Los Ríos", "Morona Santiago", "Santo Domingo de los Tsáchilas", "Santa Elena", "Tungurahua", "Sucumbíos", "Galápagos", "Cotopaxi", "Pastaza", "Zamora Chinchipe"]
+      state_abbr: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "L", "M", "N", "O", "P", "R", "S", "SD", "SE", "T", "U", "W", "X", "Y", "Z"]

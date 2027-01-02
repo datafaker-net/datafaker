@@ -4,8 +4,11 @@ en-ZA:
     internet:
       domain_suffix: [org.za, co.za, com]
     address:
+      full_address:
+        - "#{street_address}, #{city}, #{zip_code}"
+        - "#{secondary_address} #{street_address}, #{city}, #{zip_code}"
       default_country: [South Africa, The Replublic of South Africa, SA]
-      post_code: '####'
+      postcode: ['####']
       provinces: [Limpopo, Gauteng, Free State,
        North West, Northern Cape, Western Cape,
        KwaZulu-Natal, Mpumalanga, Eastern Cape]

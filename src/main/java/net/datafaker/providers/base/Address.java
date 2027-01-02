@@ -31,7 +31,7 @@ public class Address extends AbstractProvider<BaseProviders> {
     }
 
     public String secondaryAddress() {
-        return faker.numerify(resolve("address.secondary_address"));
+        return faker.bothify(resolve("address.secondary_address"), true);
     }
 
     /**
@@ -61,8 +61,11 @@ public class Address extends AbstractProvider<BaseProviders> {
         return faker.bothify(resolve("address.postcode_plus_four"));
     }
 
+    /**
+     * @throws IllegalArgumentException if the current locale has no postcodes for the given state
+     */
     public String zipCodeByState(String stateAbbr) {
-        return resolve("address.postcode_by_state." + stateAbbr);
+        return faker.bothify(resolveByState("address.postcode_by_state", stateAbbr));
     }
 
     public String countyByZipCode(String postCode) {

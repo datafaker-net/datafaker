@@ -54,6 +54,16 @@ class SelectionTest {
     }
 
     @Test
+    void oneOfInExpression() {
+        assertThat(new Faker().expression("#{selection.oneOf 'a','b'}")).isIn("a", "b");
+    }
+
+    @Test
+    void setOfInExpression() {
+        assertThat(new Faker().expression("#{selection.setOf '2','a','b'}")).isIn("[a, b]", "[b, a]");
+    }
+
+    @Test
     void testSetOf() {
         Integer[] integerOptions = {1, 3, 4, 5};
         assertThat(selection.setOf(1, integerOptions))
