@@ -315,10 +315,13 @@ class AddressTest {
         }
     }
 
-    @RepeatedTest(10)
-    void spanishBuildingNumberHasNoSeparator() {
-        BaseFaker localFaker = new BaseFaker(new Locale("es", "ES"));
-        assertThat(localFaker.address().buildingNumber()).matches("\\d{1,2}|s/n\\.");
+    @ParameterizedTest
+    @ValueSource(strings = {"es-ES", "ca-ES", "ca-CAT", "en-ES"})
+    void spanishBuildingNumberHasNoSeparator(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        for (int i = 0; i < 100; i++) {
+            assertThat(localFaker.address().buildingNumber()).matches("\\d{1,2}|s/n\\.");
+        }
     }
 
     @Test
