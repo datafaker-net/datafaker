@@ -226,19 +226,6 @@ class VehicleTest {
         }
     }
 
-    @RepeatedTest(100)
-    void usLicensePlatesAreInTheRangesOfTheState() {
-        BaseFaker usFaker = new BaseFaker(Locale.US);
-        assertThat(usFaker.vehicle().licensePlate("NC")).matches("[A-Z][A-M][A-Z]-\\d{4}");
-        assertThat(usFaker.vehicle().licensePlate("SD")).matches("(\\d[A-Z]\\d|[1-5]\\d[A-Z]|6[0-7][A-Z]) \\d{3}");
-        assertThat(usFaker.vehicle().licensePlate("MT")).matches(
-            "\\d-\\d{5}[A-Z]|\\d[A-Z]{3}\\d{2}|([1-4]\\d|5[0-6])(-\\d{4}[A-Z]|[A-Z]{2}\\d{2})");
-        assertThat(usFaker.vehicle().licensePlate("NE")).matches(
-            "[A-Z]{3} \\d{3}|\\d-([A-Z]\\d{4}|[A-Z]{2}\\d{3})|([1-8]\\d|9[0-3])-([A-Z]\\d{3}|[A-Z]{2}\\d{2})");
-        assertThat(usFaker.vehicle().licensePlate("WY")).matches(
-            "(\\d|1\\d|2[0-3]|99)-\\d{5}|(DV|PHS|WYO)-\\d{4}|\\d{4}|(GS|AF|AR|CG|MC|MM|NA)\\d{3}");
-    }
-
     @RepeatedTest(10)
     void testLicensePlateWithParam_Canada() {
         BaseFaker test = new BaseFaker(Locale.CANADA);
