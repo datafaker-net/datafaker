@@ -1,12 +1,52 @@
 package net.datafaker.providers.base;
 
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PassportTest {
+
+    private static final String ALLOWED_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+    /**
+     * Intentionally doesn't use regular expressions:
+     * otherwise, the same mistake could be made both in yml file and in the test.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "de-AT, 8, 8",
+        "en-AU, 8, 8",
+        "nl-BE, 8, 8",
+        "bg-BG, 9, 9",
+        "pt-BR, 8, 8",
+        "en-CA, 8, 8",
+        "zh-CN, 9, 9",
+        "de-DE, 9, 9",
+        "da-DK, 9, 9",
+        "es-ES, 8, 9",
+        "fi-FI, 9, 9",
+        "fr-FR, 9, 9",
+        "en-GB, 9, 9",
+        "hr-HR, 9, 9",
+        "en-IE, 9, 9",
+        "ja-JP, 9, 9",
+        "nl-NL, 9, 9",
+        "en-US, 9, 9",
+        "uz-UZ, 9, 9",
+    })
+    void containsOnlyCapitalLettersAndDigits(String locale, int minLength, int maxLength) {
+        Passport passport = new BaseFaker(Locale.forLanguageTag(locale)).passport();
+
+        for (int i = 0; i < 100; i++) {
+            String number = passport.valid();
+            assertThat(number).hasSizeBetween(minLength, maxLength);
+            assertThat(ALLOWED_CHARACTERS.split("")).contains(number.split(""));
+        }
+    }
 
     @RepeatedTest(10)
     void testDefaultLocale() {
