@@ -25,4 +25,5 @@ net.datafaker.idnumbers.SouthAfricanIdNumber
 net.datafaker.idnumbers.SouthKoreanIdNumber
 net.datafaker.idnumbers.SpanishIdNumber
 net.datafaker.idnumbers.SwedenIdNumber
+net.datafaker.idnumbers.TurkishIdNumber
 net.datafaker.idnumbers.UkrainianIdNumber
