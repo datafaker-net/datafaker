@@ -309,7 +309,9 @@ class AddressTest {
         for (int i = 0; i < 100; i++) {
             assertThat(localFaker.address().streetAddress())
                 .matches(".*\\p{L}\\.?,? (\\d+|[sS]/[nN]\\.?)( .+)?")
-                .doesNotContain("  ", " ,");
+                .doesNotContain("  ", " ,")
+                // two letters, because "Interior B3" is a valid secondary address in es-MX
+                .doesNotContainPattern("\\p{L}{2}\\d|\\p{L}[sS]/[nN]");
         }
     }
 
