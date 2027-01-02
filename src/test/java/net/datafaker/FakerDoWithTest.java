@@ -1,5 +1,6 @@
 package net.datafaker;
 
+import net.datafaker.service.RandomService;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
@@ -26,6 +27,37 @@ class FakerDoWithTest {
 
         assertThat(value).isEqualTo(42L);
         assertThat(faker.random()).isSameAs(originalRandom);
+    }
+
+    @Test
+    void randomExpressionUsesSeedOfTheCallback() {
+        Faker faker = new Faker(Locale.US);
+        String expression = "#{random.nextInt '1','1000000'}";
+        faker.expression(expression);
+
+        int expected = faker.doWith(() -> faker.random().nextInt(1, 1_000_000), 42L);
+        assertThat(faker.doWith(() -> faker.expression(expression), 42L)).isEqualTo(String.valueOf(expected));
+    }
+
+    @Test
+    void pinnedRandomIgnoresGeneratorOfTheCallback() {
+        PinnedRandomFaker faker = new PinnedRandomFaker();
+        assertThat(faker.expression("#{pinned.nextLong}")).isEqualTo("42");
+
+        RandomGenerator generator = () -> 7L;
+        assertThat(faker.doWith(() -> faker.expression("#{pinned.nextLong}"), generator)).isEqualTo("42");
+    }
+
+    public static class PinnedRandomFaker extends Faker {
+        private final RandomService pinned = random();
+
+        PinnedRandomFaker() {
+            super(Locale.US, new RandomService(() -> 42L));
+        }
+
+        public RandomService pinned() {
+            return pinned;
+        }
     }
 
     @Test
