@@ -44,7 +44,7 @@ public class FrenchIdNumber implements IdNumberGenerator {
      * P.S. "ll" comes from <a href="https://en.wikipedia.org/wiki/Departments_of_France">Departments of France</a>
      */
     private String basePart(BaseProviders faker, LocalDate birthday, PersonIdNumber.Gender gender) {
-        return genderNumber(gender) + birthDate(birthday) + birthLocation(faker) + birthNumber(faker);
+        return genderNumber(gender) + birthDate(birthday) + birthLocation(faker, birthday) + birthNumber(faker);
     }
 
     private String genderNumber(PersonIdNumber.Gender gender) {
@@ -55,12 +55,23 @@ public class FrenchIdNumber implements IdNumberGenerator {
         return birthday.format(DateTimeFormatter.ofPattern("yyMM"));
     }
 
-    private String birthLocation(BaseProviders faker) {
-        return faker.regexify("\\d{5}|2[AB]\\d{3}|97[1-6]\\d{2}");
+    /**
+     * Department and city/town codes: 2 + 3 characters in metropolitan France, 3 + 2 characters overseas.
+     * Corsica was department 20 until it was split into 2A and 2B in 1976.
+     *
+     * @see <a href="https://xml.insee.fr/schema/nir.html">Structure of the number, by INSEE (in French)</a>
+     */
+    private String birthLocation(BaseProviders faker, LocalDate birthday) {
+        String corsica = birthday.getYear() < 1976 ? "20" : "2[AB]";
+        String department = faker.regexify("0[1-9]|1\\d|2[1-9]|[3-8]\\d|9[0-5]|" + corsica + "|97[1-6]");
+        String town = department.length() == 3
+            ? format(ROOT, "%02d", faker.number().numberBetween(1, 100))
+            : format(ROOT, "%03d", faker.number().numberBetween(1, 1000));
+        return department + town;
     }
 
     private String birthNumber(BaseProviders faker) {
-        return faker.regexify("\\d{3}");
+        return format(ROOT, "%03d", faker.number().numberBetween(1, 1000));
     }
 
     String controlKey(String basePart) {

@@ -2,6 +2,7 @@ package net.datafaker.idnumbers;
 
 import static java.lang.String.format;
 import static java.util.Locale.ROOT;
+import static net.datafaker.providers.base.IdNumber.GenderRequest.ANY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Locale;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.Test;
 
 import net.datafaker.Faker;
 import net.datafaker.helpers.IdNumberPatterns;
+import net.datafaker.providers.base.IdNumber.IdNumberRequest;
+import net.datafaker.providers.base.PersonIdNumber;
 
 class FrenchIdNumberTest {
     private final FrenchIdNumber frenchIdNumber = new FrenchIdNumber();
@@ -48,6 +51,23 @@ class FrenchIdNumberTest {
         String basePart = actual.substring(0, 13);
         String controlKey = actual.substring(13);
         assertThat(frenchIdNumber.controlKey(basePart)).isEqualTo(controlKey);
+    }
+
+    @Test
+    void validFrenchIdNumber_birthLocationAndNumberInRange() {
+        IdNumberRequest request = new IdNumberRequest(18, 90, ANY);
+        for (int i = 0; i < 10_000; i++) {
+            PersonIdNumber person = frenchIdNumber.generateValid(faker, request);
+            String corsica = person.birthDate().getYear() < 1976 ? "20" : "2[AB]";
+
+            assertThat(person.idNumber().substring(5, 10))
+                .as(() -> "Birth location in " + person)
+                .matches("(0[1-9]|1\\d|2[1-9]|[3-8]\\d|9[0-5]|" + corsica + ")\\d{3}|97[1-6]\\d{2}")
+                .doesNotMatch("..000|97.00");
+            assertThat(person.idNumber().substring(10, 13))
+                .as(() -> "Birth number in " + person)
+                .isNotEqualTo("000");
+        }
     }
 
     @RepeatedTest(100)
