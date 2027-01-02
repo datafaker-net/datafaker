@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.stream.Stream;
 
 import static net.datafaker.providers.base.Text.DEFAULT_SPECIAL;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 
@@ -190,5 +192,16 @@ class CredentialsTest {
     @Test
     void userIdBasedOnRegex_invalidJavaRegex() {
         assertThat(faker.credentials().userId("*")).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "(?i)abc",
+        "\\p{Alpha}{3}"
+    })
+    void userIdBasedOnRegex_unsupportedRxgenRegex(String unsupportedRegex) {
+        assertThatThrownBy(() -> faker.credentials().userId(unsupportedRegex))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Invalid or unsupported regex: " + unsupportedRegex);
     }
 }

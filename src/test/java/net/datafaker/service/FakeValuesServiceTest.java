@@ -142,6 +142,15 @@ class FakeValuesServiceTest {
         verify(faker).regexify("4[57]9");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\\p{Alpha}{3}", "(?i)abc"})
+    void regexifyUnsupportedRegex(String regex) {
+        assertThatThrownBy(() -> fakeValuesService.regexify(regex, context))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Invalid or unsupported regex: " + regex)
+            .hasCauseInstanceOf(RuntimeException.class);
+    }
+
     @Test
     void resolveKeyToPropertyWithAPropertyWithoutAnObject() {
         // #{hello} -> DummyService.hello
