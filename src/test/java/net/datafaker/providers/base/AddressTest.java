@@ -10,6 +10,7 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -191,16 +192,42 @@ class AddressTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"MX", "PY", "AR"})
-    void latinAmericanStateAbbrIsNotSpanish(String country) {
-        // "en-MX" takes the abbreviations from the country file, and "es-MX" must have the same ones
+    @CsvSource({"MX, 32, CMX", "PY, 18, CEN", "AR, 24, CABA"})
+    void latinAmericanStateAbbrIsNotSpanish(String country, int size, String code) {
+        // both "en-MX" and "es-MX" take the abbreviations from "_MX.yml"
         BaseFaker countryFaker = new BaseFaker(new Locale("en", country));
         BaseFaker localFaker = new BaseFaker(new Locale("es", country));
         List<String> expected = countryFaker.fakeValuesService().fetchObject("address.state_abbr", countryFaker.getContext());
         List<String> actual = localFaker.fakeValuesService().fetchObject("address.state_abbr", localFaker.getContext());
 
-        assertThat(actual).isEqualTo(expected).doesNotContain("And", "Cat", "Vas");
+        assertThat(actual).isEqualTo(expected).hasSize(size).contains(code).doesNotContain("And", "Cat", "Vas");
         assertThat(localFaker.address().stateAbbr()).isIn(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"es", "es-ES", "ca-ES", "en-ES"})
+    void spainHasSpanishRegions(String locale) {
+        BaseFaker localFaker = new BaseFaker(new Locale(locale));
+        List<String> states = localFaker.fakeValuesService().fetchObject("address.state", localFaker.getContext());
+        List<String> stateAbbrs = localFaker.fakeValuesService().fetchObject("address.state_abbr", localFaker.getContext());
+
+        assertThat(states).hasSize(17).contains("Andalucía");
+        assertThat(stateAbbrs).hasSize(17).contains("And");
+    }
+
+    @Test
+    void spanishSpeakersInUsaLiveInUsStates() {
+        BaseFaker enFaker = new BaseFaker(Locale.US);
+        BaseFaker esFaker = new BaseFaker(new Locale("es", "US"));
+        List<String> expected = enFaker.fakeValuesService().fetchObject("address.state_abbr", enFaker.getContext());
+        List<String> actual = esFaker.fakeValuesService().fetchObject("address.state_abbr", esFaker.getContext());
+        List<String> states = esFaker.fakeValuesService().fetchObject("address.state", esFaker.getContext());
+
+        assertThat(actual).isEqualTo(expected);
+        assertThat(states).hasSize(50).contains("California", "Nueva York").doesNotContain("Andalucía");
+        for (String state : actual) {
+            assertThat(esFaker.address().zipCodeByState(state)).matches("\\d{5}");
+        }
     }
 
     @Test
